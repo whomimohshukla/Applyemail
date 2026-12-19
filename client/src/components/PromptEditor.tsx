@@ -84,7 +84,7 @@ export function PromptEditor({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-stretch justify-center bg-[#16140f]/55 backdrop-blur-[3px] sm:items-center sm:p-6"
+      className="fixed inset-0 z-[80] flex items-stretch justify-center bg-[#1f331c]/55 backdrop-blur-[3px] sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
