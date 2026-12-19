@@ -126,17 +126,17 @@ function isStatusFilter(value: string): value is StatusFilter {
 }
 
 function statusStyle(status: CompanyLeadStatus) {
-  if (status === "WATCHING") return "border-sky-200 bg-sky-50 text-sky-800";
-  if (status === "CONTACTED") return "border-violet-200 bg-violet-50 text-violet-800";
-  if (status === "DISMISSED") return "border-neutral-200 bg-neutral-100 text-neutral-500";
-  return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (status === "WATCHING") return "border-[#ecd9a9] bg-[#fbf2d8] text-[#755e22]";
+  if (status === "CONTACTED") return "border-[#f3c4ab] bg-[#fce8dc] text-[#9a3a1b]";
+  if (status === "DISMISSED") return "border-neutral-200 bg-[#f0ece3] text-neutral-500";
+  return "border-[#cfe0bf] bg-[#eef5e6] text-[#435e3a]";
 }
 
 function statusCardStyle(status: CompanyLeadStatus) {
-  if (status === "WATCHING") return "border-sky-200 bg-sky-50 text-sky-950 ring-sky-300/50";
-  if (status === "CONTACTED") return "border-violet-200 bg-violet-50 text-violet-950 ring-violet-300/50";
-  if (status === "DISMISSED") return "border-slate-200 bg-slate-100 text-slate-700 ring-slate-300/50";
-  return "border-emerald-200 bg-emerald-50 text-emerald-950 ring-emerald-300/50";
+  if (status === "WATCHING") return "border-[#ecd9a9] bg-[#fbf2d8] text-[#5c4713] ring-[#f6dfa0]/60";
+  if (status === "CONTACTED") return "border-[#f3c4ab] bg-[#fce8dc] text-[#7c3517] ring-[#ef8556]/30";
+  if (status === "DISMISSED") return "border-neutral-200 bg-[#f0ece3] text-neutral-600 ring-neutral-200/60";
+  return "border-[#c2d6b2] bg-[#eef5e6] text-[#2f3d1c] ring-[#8fae78]/30";
 }
 
 function companyHost(website: string) {
@@ -159,6 +159,78 @@ function formatDateTime(value: string | null) {
   return Number.isNaN(date.getTime())
     ? ""
     : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+const PEOPLE_FIND_STEPS = [
+  "Confirming the company in public sources",
+  "Scanning founders, executives & senior team",
+  "Verifying work emails",
+  "Ranking the best people to contact first"
+];
+
+/** Staged loading card shown while people discovery runs after opening a company. */
+function PeopleLoadingPanel({ companyName, stage }: { companyName: string; stage: number }) {
+  return (
+    <div className="surface-shimmer mt-4 rounded-2xl border border-[#cfe0bf] bg-[#f4f8f0] p-5" role="status" aria-live="polite" aria-label={`Finding people at ${companyName}`}>
+      <div className="flex items-center gap-3.5">
+        <span className="relative grid size-12 shrink-0 place-items-center" aria-hidden="true">
+          <span className="absolute inset-0 animate-spin rounded-full border-2 border-[#8fae78]/25 border-t-[#4f6e44]" />
+          <span className="grid size-9 place-items-center rounded-full bg-[#4f6e44] text-white shadow-sm">
+            <Glyph icon={Users} size={17} />
+          </span>
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-neutral-900">Finding decision makers at {companyName}</p>
+          <p className="mt-0.5 text-xs leading-5 text-neutral-500">Searching public team pages and profiles, then verifying work emails. This usually takes 20–60 seconds.</p>
+        </div>
+        <span className="ml-auto hidden shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-[#435e3a] ring-1 ring-inset ring-[#cfe0bf] sm:inline-flex" aria-hidden="true">
+          {stage + 1} of {PEOPLE_FIND_STEPS.length}
+        </span>
+      </div>
+      <div className="workspace-progress mt-4 h-1.5 rounded-full" aria-hidden="true" />
+      <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+        {PEOPLE_FIND_STEPS.map((label, index) => {
+          const done = index < stage;
+          const current = index === stage;
+          return (
+            <li key={label} className={`flex items-center gap-2.5 text-xs font-medium transition-colors ${done ? "text-[#3a5033]" : current ? "text-neutral-900" : "text-neutral-400"}`}>
+              <span className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-[#4f6e44] text-white" : current ? "border-2 border-[#8fae78] border-t-transparent animate-spin" : "border border-neutral-300 bg-white"}`} aria-hidden="true">
+                {done && <Glyph icon={Check} size={11} strokeWidth={3} />}
+              </span>
+              {label}
+              {current && <span className="ml-auto text-[9px] font-bold tracking-wide text-[#9a3a1b]">IN PROGRESS</span>}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-4 text-[11px] text-neutral-400">Keep this tab open — the people appear here automatically as soon as the search finishes.</p>
+    </div>
+  );
+}
+
+/** Skeleton person cards matching the real people grid, shown while loading. */
+function PeopleSkeletonCards() {
+  return (
+    <ul className="mt-4 grid gap-3 sm:grid-cols-2" aria-hidden="true">
+      {[0, 1, 2, 3].map((item) => (
+        <li key={item} className="animate-pulse rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start gap-3">
+            <div className="size-11 shrink-0 rounded-full bg-[#e7e0cf]" />
+            <div className="min-w-0 flex-1">
+              <div className="h-3.5 w-32 max-w-full rounded bg-[#e7e0cf]" />
+              <div className="mt-2 h-3 w-44 max-w-full rounded bg-[#f1ebdd]" />
+              <div className="mt-3 h-8 w-full rounded-lg bg-[#f1ebdd]" />
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-1.5 border-t border-neutral-100 pt-3">
+            <div className="size-7 rounded-md bg-[#f1ebdd]" />
+            <div className="size-7 rounded-md bg-[#f1ebdd]" />
+            <div className="ml-auto h-8 w-24 rounded-lg bg-[#eef5e6]" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function sourceLabel(sourceProvider: string) {
@@ -303,6 +375,8 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   const [detailError, setDetailError] = useState("");
   const [discoverNotice, setDiscoverNotice] = useState("");
   const [discovering, setDiscovering] = useState(false);
+  const [openingLeadId, setOpeningLeadId] = useState<string | null>(null);
+  const [peopleStage, setPeopleStage] = useState(0);
 
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [personViewId, setPersonViewId] = useState<string | null>(null);
@@ -365,6 +439,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   const openLead = useCallback(async (leadId: string) => {
     flushDraftSave();
     activeLeadRef.current = leadId;
+    setOpeningLeadId(leadId);
     restoredContact.current = false;
     setSelectedLeadId(leadId);
     setDetail(null);
@@ -396,7 +471,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         setDetailError(loadError instanceof Error ? loadError.message : "Could not load this company.");
       }
     } finally {
-      if (activeLeadRef.current === leadId) setDetailLoading(false);
+      if (activeLeadRef.current === leadId) {
+        setDetailLoading(false);
+        setOpeningLeadId(null);
+      }
     }
   }, []);
 
@@ -443,6 +521,12 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   }, [polishing]);
 
   useEffect(() => {
+    if (!detailLoading && !discovering) { setPeopleStage(0); return; }
+    const timer = window.setInterval(() => setPeopleStage((s) => Math.min(PEOPLE_FIND_STEPS.length - 1, s + 1)), 2600);
+    return () => window.clearInterval(timer);
+  }, [detailLoading, discovering]);
+
+  useEffect(() => {
     if (!findingEmailId) { setFindingStage(0); return; }
     const timer = window.setInterval(() => setFindingStage((s) => Math.min(2, s + 1)), 1400);
     return () => window.clearInterval(timer);
@@ -475,6 +559,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setPolishError("");
     setPolishNotice("");
     window.history.replaceState({}, "", "/companies");
+    setOpeningLeadId(null);
   }
 
   // Full-screen company view behaves like a page: lock the list behind it,
@@ -592,6 +677,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     return contacts[0] ?? null;
   }, [detail]);
   const detailIntel = detail?.lead.enrichment ?? null;
+  const selectedLead = leads.find((lead) => lead.id === selectedLeadId) ?? null;
 
   async function changeStatus(lead: CompanyLead, status: CompanyLeadStatus) {
     if (lead.status === status) return;
@@ -1239,19 +1325,19 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             {[0, 1, 2, 3].map((item) => (
               <div key={item} className="animate-pulse rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
                 <div className="flex items-start gap-3">
-                  <div className="size-12 rounded-xl bg-neutral-200" />
+                  <div className="size-12 rounded-xl bg-[#e7e0cf]" />
                   <div className="min-w-0 flex-1">
-                    <div className="h-4 w-44 max-w-full rounded bg-neutral-200" />
-                    <div className="mt-2 h-3 w-56 max-w-full rounded bg-neutral-100" />
-                    <div className="mt-2 h-3 w-36 max-w-full rounded bg-neutral-100" />
+                    <div className="h-4 w-44 max-w-full rounded bg-[#e7e0cf]" />
+                    <div className="mt-2 h-3 w-56 max-w-full rounded bg-[#f1ebdd]" />
+                    <div className="mt-2 h-3 w-36 max-w-full rounded bg-[#f1ebdd]" />
                   </div>
-                  <div className="h-8 w-16 rounded-lg bg-neutral-100" />
+                  <div className="h-8 w-16 rounded-lg bg-[#f1ebdd]" />
                 </div>
                 <div className="mt-5 grid gap-2">
-                  <div className="h-3 w-full rounded bg-neutral-100" />
-                  <div className="h-3 w-11/12 rounded bg-neutral-100" />
+                  <div className="h-3 w-full rounded bg-[#f1ebdd]" />
+                  <div className="h-3 w-11/12 rounded bg-[#f1ebdd]" />
                 </div>
-                <div className="mt-5 h-9 w-full rounded-xl bg-neutral-100" />
+                <div className="mt-5 h-9 w-full rounded-xl bg-[#f1ebdd]" />
               </div>
             ))}
           </div>
@@ -1331,7 +1417,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                   <span className="relative inline-block shrink-0">
                     <select
                       aria-label={`Status for ${lead.name}`}
-                      className="field-input field-input-sm !w-auto"
+                      className="field-input field-input-sm !w-auto !min-h-9 cursor-pointer font-semibold"
                       value={lead.status}
                       disabled={savingIds.has(lead.id)}
                       onChange={(event) => {
@@ -1344,9 +1430,21 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                   <button
                     type="button"
                     onClick={() => void openLead(lead.id)}
-                    className="btn-primary btn-sm max-sm:min-h-11 max-sm:flex-1 max-sm:justify-center"
+                    disabled={openingLeadId === lead.id}
+                    aria-busy={openingLeadId === lead.id}
+                    aria-label={openingLeadId === lead.id ? `Opening ${lead.name}…` : `Find people and email at ${lead.name}`}
+                    className="btn-primary btn-sm shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition hover:shadow-[0_16px_32px_-14px_rgba(26,24,19,.75)] active:scale-[.97] max-sm:min-h-11 max-sm:flex-1 max-sm:justify-center"
                   >
-                    Find people &amp; email <Glyph icon={ArrowRight} size={13} />
+                    {openingLeadId === lead.id ? (
+                      <>
+                        <span className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                        Opening…
+                      </>
+                    ) : (
+                      <>
+                        <Glyph icon={Users} size={14} /> Find people &amp; email <Glyph icon={ArrowRight} size={13} />
+                      </>
+                    )}
                   </button>
                 </div>
               </li>
@@ -1407,26 +1505,28 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 <button
                   type="button"
                   onClick={closeDetail}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 shadow-sm transition hover:-translate-x-0.5 hover:border-[#8fae78] hover:text-[#435e3a]"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 shadow-sm transition hover:-translate-x-0.5 hover:border-[#8fae78] hover:text-[#435e3a] active:scale-95"
                 >
-                  <Glyph icon={ArrowLeft} size={14} /> Back to companies
+                  <Glyph icon={ArrowLeft} size={14} /> <span className="max-sm:hidden">Back to companies</span>
                 </button>
                 <div className="hidden h-7 w-px bg-neutral-200 sm:block" />
-                <CompanyLogo name={detail?.lead.name ?? "Company"} website={detail?.lead.website ?? null} logoUrl={detail?.lead.enrichment?.logoUrl ?? null} size="sm" />
+                <CompanyLogo name={detail?.lead.name ?? selectedLead?.name ?? "Company"} website={detail?.lead.website ?? selectedLead?.website ?? null} logoUrl={detail?.lead.enrichment?.logoUrl ?? selectedLead?.enrichment?.logoUrl ?? null} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate font-display text-lg font-semibold tracking-[-.035em]">{detail?.lead.name ?? "Loading company…"}</h2>
+                    <h2 className="truncate font-display text-lg font-semibold tracking-[-.035em]">{detail?.lead.name ?? selectedLead?.name ?? "Loading company…"}</h2>
                     {detail && detail.lead.score !== null && (
-                      <span className="rounded-md border border-[#cfe0bf] bg-white px-2 py-0.5 text-[11px] font-bold text-neutral-800">{detail.lead.score}<span className="font-medium text-neutral-500"> /100 fit</span></span>
+                      <span className="rounded-md border border-[#cfe0bf] bg-white px-2 py-0.5 text-[11px] font-bold text-neutral-800 max-sm:hidden">{detail.lead.score}<span className="font-medium text-neutral-500"> /100 fit</span></span>
                     )}
                     {detail && (
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle(detail.lead.status)}`}>{statusNames[detail.lead.status]}</span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium max-sm:hidden ${statusStyle(detail.lead.status)}`}>{statusNames[detail.lead.status]}</span>
                     )}
                   </div>
                   <p className="mt-0.5 truncate text-[11px] text-neutral-500">
                     {detail
                       ? [detail.lead.industry, detail.lead.location, detail.lead.website ? companyHost(detail.lead.website) : ""].filter(Boolean).join(" · ") || "Company research & outreach"
-                      : "Loading company details and people…"}
+                      : selectedLead
+                        ? [selectedLead.industry, selectedLead.location, selectedLead.website ? companyHost(selectedLead.website) : ""].filter(Boolean).join(" · ") || "Loading people & work emails…"
+                        : "Loading company details and people…"}
                   </p>
                 </div>
                 <button
@@ -1442,45 +1542,58 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
             <div className="mx-auto grid w-full max-w-5xl gap-5 px-4 py-5 sm:px-6 sm:py-7">
               {detailLoading ? (
-                <div className="grid gap-4" role="status" aria-busy="true" aria-live="polite">
-                  <div className="animate-pulse rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-center gap-3">
-                      <div className="size-12 rounded-xl bg-neutral-200" />
+                <div className="grid gap-5" role="status" aria-busy="true" aria-live="polite" aria-label={`Loading ${selectedLead?.name ?? "company"} and its people`}>
+                  <PeopleLoadingPanel companyName={detail?.lead.name ?? selectedLead?.name ?? "this company"} stage={peopleStage} />
+
+                  <div className="company-panel-in overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 bg-[#fcf9f4] p-5 sm:p-6">
                       <div className="min-w-0 flex-1">
-                        <div className="h-4 w-40 max-w-full rounded bg-neutral-200" />
-                        <div className="mt-2 h-3 w-64 max-w-full rounded bg-neutral-100" />
+                        <div className="h-2.5 w-24 animate-pulse rounded bg-[#e7e0cf]" aria-hidden="true" />
+                        <div className="mt-3 h-7 w-56 max-w-full animate-pulse rounded-lg bg-[#e7e0cf]" aria-hidden="true" />
+                        <div className="mt-2.5 h-3 w-72 max-w-full animate-pulse rounded bg-[#f1ebdd]" aria-hidden="true" />
                       </div>
-                      <div className="h-8 w-20 rounded-lg bg-neutral-100" />
+                      <div className="flex gap-2" aria-hidden="true">
+                        <div className="h-6 w-20 animate-pulse rounded-full bg-[#e7e0cf]" />
+                        <div className="h-6 w-24 animate-pulse rounded-full bg-[#f1ebdd]" />
+                      </div>
                     </div>
-                    <div className="mt-5 grid gap-2">
-                      <div className="h-3 w-full rounded bg-neutral-100" />
-                      <div className="h-3 w-11/12 rounded bg-neutral-100" />
-                      <div className="h-3 w-3/4 rounded bg-neutral-100" />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 px-1 text-xs font-medium text-neutral-500">
-                    <span className="size-4 animate-spin rounded-full border-2 border-neutral-300 border-t-[#5f7243]" />
-                    Opening company details, people and work emails…
-                  </div>
-                  <div className="grid animate-pulse gap-3 sm:grid-cols-2">
-                    {[0, 1, 2, 3].map((item) => (
-                      <div key={item} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-                        <div className="flex items-center gap-3">
-                          <div className="size-11 rounded-xl bg-neutral-200" />
-                          <div className="min-w-0 flex-1">
-                            <div className="h-3.5 w-32 max-w-full rounded bg-neutral-200" />
-                            <div className="mt-2 h-3 w-44 max-w-full rounded bg-neutral-100" />
-                          </div>
+                    <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" aria-hidden="true">
+                      <div className="grid gap-2.5 content-start">
+                        <div className="h-3.5 w-full animate-pulse rounded bg-[#f1ebdd]" />
+                        <div className="h-3.5 w-11/12 animate-pulse rounded bg-[#f1ebdd]" />
+                        <div className="h-3.5 w-3/4 animate-pulse rounded bg-[#f1ebdd]" />
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <div className="h-6 w-28 animate-pulse rounded-full bg-[#eef5e6]" />
+                          <div className="h-6 w-24 animate-pulse rounded-full bg-[#eef5e6]" />
+                          <div className="h-6 w-32 animate-pulse rounded-full bg-[#eef5e6]" />
                         </div>
-                        <div className="mt-4 h-8 w-full rounded-lg bg-neutral-100" />
-                        <div className="mt-3 flex gap-1.5">
-                          <div className="size-7 rounded-md bg-neutral-100" />
-                          <div className="size-7 rounded-md bg-neutral-100" />
-                          <div className="ml-auto h-7 w-20 rounded-md bg-neutral-100" />
+                        <div className="mt-2 h-16 w-full animate-pulse rounded-xl bg-[#fbf2d8]" />
+                      </div>
+                      <div className="rounded-2xl border border-neutral-200 bg-[#fcf9f4] p-4">
+                        <div className="h-2.5 w-20 animate-pulse rounded bg-[#e7e0cf]" />
+                        <div className="mt-3 grid gap-2.5">
+                          {[0, 1, 2, 3].map((row) => (
+                            <div key={row} className="flex items-center justify-between gap-3">
+                              <div className="h-3 w-16 animate-pulse rounded bg-[#f1ebdd]" />
+                              <div className="h-3 w-24 animate-pulse rounded bg-[#e7e0cf]" />
+                            </div>
+                          ))}
                         </div>
                       </div>
-                    ))}
+                    </div>
                   </div>
+
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div className="flex items-start justify-between gap-3" aria-hidden="true">
+                      <div>
+                        <div className="h-2.5 w-16 animate-pulse rounded bg-[#e7e0cf]" />
+                        <div className="mt-2.5 h-6 w-52 max-w-full animate-pulse rounded-lg bg-[#e7e0cf]" />
+                        <div className="mt-2 h-3 w-80 max-w-full animate-pulse rounded bg-[#f1ebdd]" />
+                      </div>
+                      <div className="h-10 w-40 shrink-0 animate-pulse rounded-xl bg-[#e7e0cf]" />
+                    </div>
+                    <PeopleSkeletonCards />
+                  </section>
                 </div>
               ) : detailError && !detail ? (
                 <div className="alert alert-error" role="alert">{detailError}</div>
@@ -1623,9 +1736,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     </div>
                   </section>
 
-                  <section id="people-section" className="scroll-mt-20 md:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <section id="people-section" aria-busy={discovering || undefined} className="scroll-mt-20 md:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="font-mono text-[9px] font-medium tracking-[.14em] text-neutral-500">STEP 3</p>
                         <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em]">People &amp; work emails</h3>
                         <p className="mt-1 text-xs leading-5 text-neutral-500">A research agent finds founders, executives, and senior team members from public sources. Starter and Pro then use ContactOut to resolve verified work emails.</p>
@@ -1634,9 +1747,20 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         type="button"
                         onClick={() => selectedLeadId && void discoverPeople(selectedLeadId, detail?.modelId ?? null)}
                         disabled={discovering}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-neutral-900 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        aria-busy={discovering}
+                        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-[#1a1813] px-4 text-xs font-semibold text-white shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition hover:-translate-y-0.5 hover:bg-[#111009] hover:shadow-[0_16px_32px_-14px_rgba(26,24,19,.75)] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {detail.contacts.length > 0 ? "Find more people" : "Find decision makers"}
+                        {discovering ? (
+                          <>
+                            <span className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                            Finding people…
+                          </>
+                        ) : (
+                          <>
+                            <Glyph icon={detail.contacts.length > 0 ? Search : Users} size={14} />
+                            {detail.contacts.length > 0 ? "Find more people" : "Find decision makers"}
+                          </>
+                        )}
                       </button>
                     </div>
 
@@ -1718,7 +1842,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     {discoverNotice && <div className="alert alert-success mt-3" role="status">{discoverNotice}</div>}
                     {detailError && detail && <div className="alert alert-error mt-3" role="alert">{detailError}</div>}
 
-                    {detail.contacts.length === 0 ? (
+                    {discovering && <PeopleLoadingPanel companyName={detail.lead.name} stage={peopleStage} />}
+
+                    {detail.contacts.length === 0 && discovering ? (
+                      <PeopleSkeletonCards />
+                    ) : detail.contacts.length === 0 ? (
                       <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-[#fffdfa] px-4 py-6 text-center">
                         <p className="text-xs leading-5 text-neutral-500">
                           No people found yet. Select “Find decision makers” to search public team pages and LinkedIn profiles.
@@ -1817,9 +1945,18 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       type="button"
                                       onClick={() => void findEmail(contact)}
                                       disabled={findingEmailId === contact.id}
-                                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-[10px] font-semibold text-white transition hover:bg-neutral-700 disabled:opacity-50"
+                                      aria-busy={findingEmailId === contact.id}
+                                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1a1813] px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#111009] active:scale-95 disabled:opacity-60"
                                     >
-                                      <Glyph icon={Search} size={11} /> {findingEmailId === contact.id ? "Finding…" : "Find email"}
+                                      {findingEmailId === contact.id ? (
+                                        <>
+                                          <span className="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> Finding…
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Glyph icon={Search} size={11} /> Find email
+                                        </>
+                                      )}
                                     </button>
                                   </>
                                 ) : (
@@ -1842,7 +1979,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                     <button
                                       type="button"
                                       onClick={() => selectContact(contact, { scroll: true })}
-                                      className={`${selectableEmails.length > 0 ? "" : "ml-auto "}inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#4f6e44] px-3 py-1.5 text-[10px] font-semibold text-white transition hover:bg-[#435e3a]`}
+                                      className={`${selectableEmails.length > 0 ? "" : "ml-auto "}inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#4f6e44] px-3 py-1.5 text-[10px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(63,91,54,.8)] transition hover:-translate-y-0.5 hover:bg-[#435e3a] hover:shadow-[0_12px_24px_-10px_rgba(63,91,54,.85)] active:scale-95`}
                                     >
                                       <Glyph icon={Send} size={11} /> Send email
                                     </button>
