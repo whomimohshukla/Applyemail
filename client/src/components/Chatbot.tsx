@@ -294,7 +294,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
       {open && (
         <div className="chat-panel" role="dialog" aria-label="ApplyEmail assistant">
           {/* Header */}
-          <div className="relative overflow-hidden bg-[#0f0e0a] px-4 pb-3 pt-3.5 text-white">
+          <div className="relative overflow-hidden bg-[#1f331c] px-4 pb-3 pt-3.5 text-white">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#8fae78]/50" aria-hidden="true" />
             <div className="pointer-events-none absolute -right-10 -top-16 size-32 rounded-full border border-[#8fae78]/20" aria-hidden="true" />
             <div className="relative flex items-center gap-3">

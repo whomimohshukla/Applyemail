@@ -1,48 +1,72 @@
 type LogoMarkProps = {
   size?: number;
   className?: string;
-  /** "dark" = ink tile with white glyph (default). "light" = white tile with ink glyph. */
+  /**
+   * "dark" (default) = sage tile with a paper envelope and apricot paper
+   * plane — built for light surfaces. "light" = paper tile with sage envelope
+   * and apricot plane — for dark surfaces. Neither tone uses a black tile.
+   */
   tone?: "dark" | "light";
 };
 
 /**
  * ApplyEmail brand mark.
  *
- * A bold "A" whose crossbar is replaced by the V-fold of an envelope
- * (sage), tipped with an orange spark at the apex. Geometric,
- * high-contrast and still legible at 16px.
+ * A paper envelope with a sage V-fold and an apricot paper plane lifting off
+ * its top-right corner — the whole cold-email loop (research, write, send,
+ * follow up) in one friendly mark. Warm sage/paper/apricot palette, legible
+ * from 16px favicon to presentation size, with no dark tile.
  */
 export function LogoMark({ size = 32, className = "", tone = "dark" }: LogoMarkProps) {
-  const tile = tone === "dark" ? "#16140f" : "#ffffff";
-  const glyph = tone === "dark" ? "#ffffff" : "#16140f";
-  const accent = tone === "dark" ? "#8fae78" : "#557648";
+  if (tone === "light") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 48 48"
+        fill="none"
+        className={className}
+        role="img"
+        aria-label="ApplyEmail"
+      >
+        <rect x="1" y="1" width="46" height="46" rx="14" fill="#fffdfa" stroke="#c9d8ba" strokeWidth="1.6" />
+        <rect x="4.6" y="4.6" width="38.8" height="38.8" rx="11" stroke="rgba(63, 91, 54, 0.12)" strokeWidth="1.1" />
+        <rect x="9" y="21" width="28" height="18" rx="4.6" fill="#8fae78" />
+        <path
+          d="M12 23.9 23 31.5l11-7.6"
+          stroke="#fffdfa"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d="M41 6.8 20.4 15.4l8.3 3.5Z" fill="#ef8556" />
+        <path d="M41 6.8 28.7 18.9 32 26.9Z" fill="#d9703f" />
+      </svg>
+    );
+  }
 
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 40 40"
+      viewBox="0 0 48 48"
       fill="none"
       className={className}
       role="img"
       aria-label="ApplyEmail"
     >
-      <rect width="40" height="40" rx="11" fill={tile} />
+      <rect x="1" y="1" width="46" height="46" rx="14" fill="#8fae78" stroke="#6f935b" strokeWidth="1.5" />
+      <rect x="4.6" y="4.6" width="38.8" height="38.8" rx="11" stroke="rgba(255, 253, 250, 0.36)" strokeWidth="1.1" />
+      <rect x="9.5" y="21" width="29" height="18.5" rx="4.6" fill="#fffdfa" />
       <path
-        d="M11 29.5 20 10.5l9 19"
-        stroke={glyph}
-        strokeWidth="3.4"
+        d="M12.6 23.9 24 32.3l11.4-8.4"
+        stroke="#557648"
+        strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M15 20.8 20 24.6l5-3.8"
-        stroke={accent}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="20" cy="8.6" r="1.8" fill="#ef8556" />
+      <path d="M40.2 6.9 17.4 15.9l8.6 3.7Z" fill="#ef8556" />
+      <path d="M40.2 6.9 26 19.6l3.5 8.3Z" fill="#d9703f" />
     </svg>
   );
 }

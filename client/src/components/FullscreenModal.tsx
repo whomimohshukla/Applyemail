@@ -91,7 +91,7 @@ export function FullscreenModal({
         aria-labelledby={titleId}
         className={`modal-panel modal-fullscreen ${size === "full" ? "!max-w-[96vw]" : ""}`}
       >
-        <div className="relative shrink-0 overflow-hidden rounded-t-[24px] bg-[#0f0e0a] px-5 pb-4 pt-5 text-white sm:px-9 sm:pb-6 sm:pt-7">
+        <div className="relative shrink-0 overflow-hidden rounded-t-[24px] bg-[#1f331c] px-5 pb-4 pt-5 text-white sm:px-9 sm:pb-6 sm:pt-7">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#8fae78]" aria-hidden="true" />
           <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full border border-[#8fae78]/20" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-4">

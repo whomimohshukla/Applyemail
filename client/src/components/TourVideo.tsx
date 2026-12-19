@@ -119,7 +119,7 @@ export function TourVideo({
   return (
     <div
       ref={containerRef}
-      className="group/video relative aspect-video w-full overflow-hidden rounded-[24px] border border-white/60 bg-[#0f0e0a] shadow-[0_40px_90px_-35px_rgba(26,24,19,0.65)]"
+      className="group/video relative aspect-video w-full overflow-hidden rounded-[24px] border border-white/60 bg-[#1f331c] shadow-[0_40px_90px_-35px_rgba(26,44,23,0.65)]"
     >
       <video
         ref={videoRef}
@@ -158,7 +158,7 @@ export function TourVideo({
           type="button"
           onClick={togglePlay}
           aria-label="Play product tour video"
-          className="absolute inset-0 z-10 grid place-items-center bg-black/25 transition hover:bg-black/35"
+          className="absolute inset-0 z-10 grid place-items-center bg-[#1f331c]/30 transition hover:bg-[#1f331c]/40"
         >
           <span className="grid size-16 place-items-center rounded-full bg-white text-neutral-900 shadow-2xl transition duration-300 hover:scale-110 sm:size-[72px]">
             <Play size={26} fill="currentColor" strokeWidth={0} className="ml-1" />
@@ -166,7 +166,7 @@ export function TourVideo({
         </button>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3.5 pb-3 pt-10 opacity-0 transition-opacity duration-300 group-hover/video:opacity-100 focus-within:opacity-100 max-sm:opacity-100">
+      <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#12200f]/80 via-[#1a2d17]/40 to-transparent px-3.5 pb-3 pt-10 opacity-0 transition-opacity duration-300 group-hover/video:opacity-100 focus-within:opacity-100 max-sm:opacity-100">
         <button
           type="button"
           onClick={seek}
