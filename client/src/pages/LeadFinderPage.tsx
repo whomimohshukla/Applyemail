@@ -362,7 +362,7 @@ export function LeadFinderPage({ navigate }: { navigate: Navigate }) {
         <section className="glass-card mt-6 p-5 sm:p-7">
           <div className="flex items-start gap-4">
             <span
-              className="hidden size-12 shrink-0 place-items-center rounded-2xl bg-[#16140f] text-[#f6dfa0] shadow-[0_16px_30px_-18px_rgba(26,24,19,.9)] sm:grid"
+              className="hidden size-12 shrink-0 place-items-center rounded-2xl bg-[#1f331c] text-[#f6dfa0] shadow-[0_16px_30px_-18px_rgba(26,24,19,.9)] sm:grid"
               aria-hidden="true"
             >
               <Glyph icon={Telescope} size={22} />
