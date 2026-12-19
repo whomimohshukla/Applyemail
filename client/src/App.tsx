@@ -138,8 +138,12 @@ export default function App() {
 
   const loadUser = useCallback(async () => {
     setSessionError("");
+    // Never let a sleeping/unreachable API hold the public landing page on
+    // the boot spinner forever — fail open to the landing/auth routes.
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 6000);
     try {
-      bootAuthRequest ??= request<{ user: User }>("/auth/me");
+      bootAuthRequest ??= request<{ user: User }>("/auth/me", { signal: controller.signal });
       const result = await bootAuthRequest;
       setUser(result.user);
       setName(result.user.name);
@@ -154,10 +158,21 @@ export default function App() {
         setUser(null);
       } else {
         // A rate limit, network blip, or server error is not the same as being
-        // signed out. Surface it instead of silently showing the landing page.
-        setSessionError(message);
+        // signed out. Keep the message for protected routes only — public
+        // landing/auth pages still render (see renderPage).
+        const unreachable =
+          loadError instanceof Error &&
+          (loadError.name === "AbortError" ||
+            /failed to fetch|networkerror|load failed|aborted|abort/i.test(loadError.message));
+        setUser(null);
+        setSessionError(
+          unreachable
+            ? "We couldn't reach the ApplyEmail server. Check your connection and try again."
+            : message
+        );
       }
     } finally {
+      window.clearTimeout(timeout);
       setLoading(false);
     }
   }, []);
@@ -322,43 +337,21 @@ export default function App() {
 
   function renderPage() {
     if (!user) {
-      if (sessionError) {
-        return (
-          <main className="app-aurora grid min-h-screen place-items-center px-4 py-12 text-neutral-800">
-            <div className="card-dark border-dark w-full max-w-md p-7 text-center">
-              <div className="flex items-center justify-center gap-2.5">
-                <Wordmark className="text-[21px] text-neutral-900" />
-              </div>
-              <h1 className="mt-6 text-xl font-semibold tracking-[-0.02em] text-neutral-900">
-                We could not load your workspace
-              </h1>
-              <p className="mt-2 text-sm leading-6 text-neutral-500">
-                This is usually temporary. Your data is safe — retry in a moment.
-              </p>
-              <div className="alert alert-error mt-5 text-left" role="alert">
-                <p>{sessionError}</p>
-              </div>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoading(true);
-                    void loadUser();
-                  }}
-                  className="btn-primary btn-sm"
-                >
-                  Try again
-                </button>
-                <button type="button" onClick={() => navigate("/")} className="btn-ghost btn-sm">
-                  Back to home
-                </button>
-              </div>
-            </div>
-          </main>
-        );
-      }
+      const isAuthRoute = pathname === "/login" || pathname === "/signup";
+      const isWorkspaceRoute =
+        pathname === "/workspace" ||
+        pathname === "/settings" ||
+        pathname === "/companies" ||
+        pathname === "/lead-finder" ||
+        pathname === "/quick-send" ||
+        pathname === "/billing" ||
+        pathname === "/contacts" ||
+        pathname === "/follow-ups" ||
+        pathname === "/sent" ||
+        pathname === "/campaigns" ||
+        pathname.startsWith("/campaigns/");
 
-      if (pathname === "/login" || pathname === "/signup") {
+      if (isAuthRoute) {
         return (
           <AuthPage
             mode={pathname === "/signup" ? "signup" : "login"}
@@ -379,7 +372,46 @@ export default function App() {
         );
       }
 
-      return <HomePage navigate={navigate} />;
+      // The landing page must always open, even when the API is down,
+      // unreachable, or not deployed yet. Only deep links into the signed-in
+      // workspace surface a connection error.
+      if (!sessionError || !isWorkspaceRoute) {
+        return <HomePage navigate={navigate} />;
+      }
+
+      return (
+        <main className="app-aurora grid min-h-screen place-items-center px-4 py-12 text-neutral-800">
+          <div className="card-dark border-dark w-full max-w-md p-7 text-center">
+            <div className="flex items-center justify-center gap-2.5">
+              <Wordmark className="text-[21px] text-neutral-900" />
+            </div>
+            <h1 className="mt-6 text-xl font-semibold tracking-[-0.02em] text-neutral-900">
+              We could not load your workspace
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-neutral-500">
+              This is usually temporary. Your data is safe — retry in a moment.
+            </p>
+            <div className="alert alert-error mt-5 text-left" role="alert">
+              <p>{sessionError}</p>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  void loadUser();
+                }}
+                className="btn-primary btn-sm"
+              >
+                Try again
+              </button>
+              <button type="button" onClick={() => navigate("/")} className="btn-ghost btn-sm">
+                Back to home
+              </button>
+            </div>
+          </div>
+        </main>
+      );
     }
 
     if (pathname === "/settings") {
