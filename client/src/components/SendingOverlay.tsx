@@ -59,7 +59,7 @@ export function SendingOverlay({
       aria-busy="true"
       aria-label={title}
     >
-      <div className="absolute inset-0 bg-[#16140f]/82 backdrop-blur-md" aria-hidden="true" />
+      <div className="absolute inset-0 bg-[#1f331c]/82 backdrop-blur-md" aria-hidden="true" />
       <div className="pointer-events-none absolute -left-24 -top-24 size-80 rounded-full bg-[#8fae78]/25 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute -bottom-28 -right-16 size-96 rounded-full bg-[#ef8556]/20 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#f6dfa0]/20" aria-hidden="true" />

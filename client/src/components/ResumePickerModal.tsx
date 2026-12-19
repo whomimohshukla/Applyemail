@@ -74,7 +74,7 @@ export function ResumePickerModal({
       }}
     >
       <div className="modal-panel">
-        <div className="relative overflow-hidden rounded-t-[24px] bg-[#0f0e0a] px-6 pb-5 pt-6 text-white">
+        <div className="relative overflow-hidden rounded-t-[24px] bg-[#1f331c] px-6 pb-5 pt-6 text-white">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#8fae78]" aria-hidden="true" />
           <div className="pointer-events-none absolute -right-10 -top-16 size-40 rounded-full border border-[#8fae78]/25" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-3">

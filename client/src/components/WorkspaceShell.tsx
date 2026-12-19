@@ -55,16 +55,24 @@ const navItems: Array<{ label: string; path: string; icon: LucideIcon; match: (p
 
 function formatRunDate(value: string) {
   const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
   const today = new Date();
   const sameDay = date.toDateString() === today.toDateString();
-  return sameDay
-    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (sameDay) return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
 function runLabel(run: ResearchRunSummary) {
   const prompt = run.prompt.trim().replace(/\s+/g, " ");
-  return prompt.length > 68 ? `${prompt.slice(0, 68)}…` : prompt || "Untitled search";
+  return prompt || "Untitled search";
+}
+
+function runStatus(run: ResearchRunSummary) {
+  if (run.status === "FAILED") return { label: "Failed", tone: "failed" as const };
+  if (run.status === "PENDING") return { label: "In progress", tone: "pending" as const };
+  const count = Number(run.companyCount || 0);
+  return { label: count === 1 ? "1 match" : `${count} matches`, tone: "done" as const };
 }
 
 function BrandLockup({ onClick, small = false }: { onClick: () => void; small?: boolean }) {
@@ -304,37 +312,46 @@ function SidebarContent({
           </button>
         </nav>
 
-        <div className="sidebar-scroll mt-4 flex min-h-[132px] flex-1 flex-col overflow-y-auto border-t border-white/[0.07] px-3 pb-3 pr-2">
-          <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between bg-[#16140f] px-3 pb-2 pt-4">
-            <p className="font-mono text-[10.5px] font-semibold tracking-[.16em] text-white/60">RECENT CHATS</p>
-            {runs.length > 0 && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-semibold text-white/60">{runs.length}</span>}
+        <div className="sidebar-scroll mt-3 flex min-h-[148px] flex-1 flex-col overflow-y-auto border-t border-white/[0.08] px-3 pb-3 pr-2">
+          <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between bg-[#1f331c] px-3 pb-2.5 pt-4">
+            <div className="flex items-center gap-2">
+              <p className="font-mono text-[10px] font-semibold tracking-[.16em] text-white/45">RECENT SEARCHES</p>
+              {runs.length > 0 && (
+                <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white/60">
+                  {runs.length}
+                </span>
+              )}
+            </div>
           </div>
           {runs.length === 0 ? (
-            <p className="px-3 py-2 text-[11.5px] leading-5 text-white/60">
-              Your completed company searches will appear here so you can pick up where you left off.
-            </p>
+            <div className="mx-1 mt-1 rounded-xl border border-dashed border-white/[0.1] bg-white/[0.03] px-3 py-4 text-center">
+              <p className="text-[12px] font-medium text-white/72">No searches yet</p>
+              <p className="mt-1 text-[11px] leading-5 text-white/45">Your company searches will show up here so you can reopen them later.</p>
+            </div>
           ) : (
-            <ul className="sidebar-runs grid grid-cols-1 gap-1.5 pb-2">
-              {runs.map((run) => (
-                <li key={run.id}>
-                  <button
-                    type="button"
-                    onClick={() => navigateTo(`/workspace?run=${encodeURIComponent(run.id)}`)}
-                    className="sidebar-run w-full rounded-xl px-3 py-2.5 text-left transition"
-                    title={runLabel(run)}
-                  >
-                    <span className="block truncate text-[13px] font-medium leading-4 text-white/85">{runLabel(run)}</span>
-                    <span className="mt-1 flex items-center gap-1.5 text-[10.5px] text-white/60">
-                      <span className={`size-1.5 shrink-0 rounded-full ${
-                        run.status === "FAILED" ? "bg-[#ef8556]" : run.status === "PENDING" ? "bg-[#f6dfa0]" : "bg-[#8fae78]"
-                      }`} aria-hidden="true" />
-                      {run.status === "COMPLETED" ? `${run.companyCount} matches` : run.status.toLowerCase()}
-                      <span aria-hidden="true">·</span>
-                      {formatRunDate(run.createdAt)}
-                    </span>
-                  </button>
-                </li>
-              ))}
+            <ul className="sidebar-runs grid grid-cols-1 gap-1 pb-1">
+              {runs.map((run) => {
+                const status = runStatus(run);
+                return (
+                  <li key={run.id}>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo(`/workspace?run=${encodeURIComponent(run.id)}`)}
+                      className="sidebar-run group w-full rounded-xl px-3 py-2.5 text-left"
+                      title={run.prompt.trim()}
+                    >
+                      <span className="sidebar-run-title">{runLabel(run)}</span>
+                      <span className="sidebar-run-meta">
+                        <span className={`sidebar-run-status is-${status.tone}`}>
+                          <span className="sidebar-run-dot" aria-hidden="true" />
+                          {status.label}
+                        </span>
+                        <span className="sidebar-run-time">{formatRunDate(run.createdAt)}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -350,22 +367,24 @@ function SidebarContent({
         />
       )}
 
-      <div className="sidebar-profile-footer border-t border-white/10 p-3.5" ref={profileRef}>
+      <div className="sidebar-profile-footer p-3" ref={profileRef}>
         <button
           ref={profileButtonRef}
           type="button"
           onClick={() => setProfileOpen((open) => !open)}
           aria-haspopup="menu"
           aria-expanded={profileOpen}
-          className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-white/[0.06]"
+          aria-label="Account menu"
+          className="sidebar-profile-trigger group"
         >
-          <span className="sr-only">Account menu</span>
-          <UserAvatar user={user} size={40} className="shrink-0" />
+          <UserAvatar user={user} size={38} className="shrink-0 ring-1 ring-white/10" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold text-white">{user.name}</span>
-            <span className="block truncate text-[10.5px] text-white/60">{user.email}</span>
+            <span className="block truncate text-[13px] font-semibold leading-5 text-white/92">{user.name}</span>
+            <span className="block truncate text-[11px] leading-4 text-white/48">{user.email}</span>
           </span>
-          <ChevronDown size={15} aria-hidden="true" className={`shrink-0 text-white/50 transition ${profileOpen ? "rotate-180" : ""}`} />
+          <span className={`sidebar-profile-caret ${profileOpen ? "is-open" : ""}`} aria-hidden="true">
+            <ChevronDown size={15} />
+          </span>
         </button>
 
         {profileOpen && (
@@ -599,16 +618,20 @@ export function WorkspaceShell({
         </button>
       </aside>
 
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-[#e6dfd2]/80 bg-[#f7f3eb]/92 px-3 backdrop-blur-xl lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-[#e6dfd2]/80 bg-[#f7f5f0]/94 px-3 backdrop-blur-xl lg:hidden">
         <button
           ref={hamburgerRef}
           type="button"
-          aria-label="Open navigation"
+          aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen(true)}
-          className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#e6dfd2] bg-white text-neutral-800"
+          onClick={() => setMobileOpen((open) => !open)}
+          className={`site-burger !ml-0 !h-9 !w-9 !rounded-lg ${mobileOpen ? "is-open" : ""}`}
         >
-          <Menu size={18} aria-hidden="true" />
+          <span className="site-burger-box" aria-hidden="true">
+            <span className="site-burger-line" />
+            <span className="site-burger-line" />
+            <span className="site-burger-line" />
+          </span>
         </button>
         <button type="button" onClick={() => go("/workspace")} className="inline-flex min-w-0 items-center text-neutral-900">
           <Wordmark className="text-[19px]" />
@@ -697,7 +720,7 @@ export function WorkspaceShell({
 
       {mobileOpen && createPortal(
         <div className="sidebar-backdrop fixed inset-0 z-[90] lg:hidden">
-          <div className="sidebar-backdrop-bg absolute inset-0 bg-[#16140f]/72 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+          <div className="sidebar-backdrop-bg absolute inset-0 bg-[#1f331c]/72 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
           <div
             ref={drawerRef}
             role="dialog"
@@ -712,7 +735,7 @@ export function WorkspaceShell({
               const endX = event.changedTouches[0]?.clientX;
               if (startX !== null && endX !== undefined && startX - endX > 64) setMobileOpen(false);
             }}
-            className="sidebar-drawer absolute inset-y-0 left-0 flex w-[min(320px,86vw)] flex-col bg-[#16140f] text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]"
+            className="sidebar-drawer absolute inset-y-0 left-0 flex w-[min(320px,86vw)] flex-col bg-[#1f331c] text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
               <BrandLockup small onClick={() => { setMobileOpen(false); go("/workspace"); }} />
