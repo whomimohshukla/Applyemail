@@ -559,7 +559,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         <section className="mt-6 rounded-[22px] border border-[#e8e1d4] bg-white p-5 shadow-[0_24px_60px_-50px_rgba(35,32,22,0.55)] sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-8 place-items-center rounded-lg bg-[#0f0e0a] text-[#c3d8b0]" aria-hidden="true">
+              <span className="grid size-8 place-items-center rounded-lg bg-[#1f331c] text-[#c3d8b0]" aria-hidden="true">
                 <Glyph icon={ClipboardPaste} size={15} />
               </span>
               <div>
@@ -800,7 +800,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
             </div>
 
             <aside className="min-w-0 space-y-5">
-              <div className="rounded-[22px] border border-[#e8e1d4] bg-[#0f0e0a] p-5 text-white shadow-[0_24px_60px_-45px_rgba(17,16,9,0.7)]">
+              <div className="rounded-[22px] border border-[#e8e1d4] bg-[#1f331c] p-5 text-white shadow-[0_24px_60px_-45px_rgba(17,16,9,0.7)]">
                 <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c3d8b0]">
                   <Building2 size={12} /> Company snapshot
                 </div>
@@ -896,7 +896,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
           <div ref={draftRef} className="mt-5 scroll-mt-24 rounded-[22px] border border-[#e8e1d4] bg-white p-5 shadow-[0_24px_60px_-50px_rgba(35,32,22,0.55)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-lg bg-[#0f0e0a] text-[#c3d8b0]" aria-hidden="true">
+                <span className="grid size-8 place-items-center rounded-lg bg-[#1f331c] text-[#c3d8b0]" aria-hidden="true">
                   <Mail size={15} />
                 </span>
                 <div>
