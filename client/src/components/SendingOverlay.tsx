@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Send, type LucideIcon } from "lucide-react";
-import { Glyph } from "./Glyph.js";
 
 const DEFAULT_STEPS = [
   "Preparing your message",
@@ -11,8 +10,8 @@ const DEFAULT_STEPS = [
 ];
 
 /**
- * A calm but clearly visible sending state. The global loader bar is easy to
- * miss during a Gmail call, so this owns the screen until the request settles.
+ * Calm, clear sending state. Owns the screen until the request settles so
+ * the user never wonders whether the Gmail call is still running.
  */
 export function SendingOverlay({
   open,
@@ -20,7 +19,7 @@ export function SendingOverlay({
   subtitle,
   steps = DEFAULT_STEPS,
   eyebrow = "SENDING",
-  icon = Send,
+  icon: Icon = Send,
   stepIntervalMs = 1100
 }: {
   open: boolean;
@@ -51,66 +50,92 @@ export function SendingOverlay({
 
   if (!open) return null;
 
+  const progress = Math.round(((Math.min(stage, steps.length - 1) + 1) / Math.max(steps.length, 1)) * 100);
+
   return createPortal(
     <div
-      className="fixed inset-0 z-[85] grid place-items-center overflow-hidden px-4"
+      className="fixed inset-0 z-[85] grid place-items-center px-4 py-6"
       role="status"
       aria-live="polite"
       aria-busy="true"
       aria-label={title}
     >
-      <div className="absolute inset-0 bg-[#1f331c]/82 backdrop-blur-md" aria-hidden="true" />
-      <div className="pointer-events-none absolute -left-24 -top-24 size-80 rounded-full bg-[#8fae78]/25 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute -bottom-28 -right-16 size-96 rounded-full bg-[#ef8556]/20 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#f6dfa0]/20" aria-hidden="true" />
+      <div className="sending-backdrop absolute inset-0 bg-[#1a1813]/45 backdrop-blur-[6px]" aria-hidden="true" />
 
-      <div className="sending-panel relative w-full max-w-md overflow-hidden rounded-[28px] border border-white/10 bg-[#201d17] p-7 text-white shadow-[0_50px_140px_-40px_rgba(0,0,0,.85)] sm:p-8">
-        <div className="absolute inset-x-0 top-0 h-1 bg-[#ef8556]" aria-hidden="true" />
-        <p className="font-mono text-[10px] font-semibold tracking-[.22em] text-[#c8d6b1]">{eyebrow}</p>
-        <h2 className="mt-2 font-display text-2xl font-semibold tracking-[-.04em]">{title}</h2>
-        {subtitle && <p className="mt-1.5 text-sm leading-6 text-white/55">{subtitle}</p>}
-
-        <div className="relative mx-auto mt-7 grid size-28 place-items-center" aria-hidden="true">
-          <span className="absolute inset-0 rounded-full border-2 border-[#8fae78]/20" />
-          <span className="absolute inset-2 animate-spin rounded-full border-2 border-transparent border-t-[#8fae78] border-r-[#ef8556]" />
-          <span className="absolute inset-5 rounded-full border border-dashed border-[#f6dfa0]/35" />
-          <span className="grid size-12 place-items-center rounded-full bg-white/10 text-[#ef8556] ring-1 ring-white/15">
-            <Glyph icon={icon} size={20} />
-          </span>
+      <div className="sending-panel relative w-full max-w-[440px] overflow-hidden rounded-[24px] border border-[#e7e1d6] bg-[#fffdfa] p-6 shadow-[0_32px_90px_-36px_rgba(23,21,15,0.55)] sm:p-7">
+        <div className="absolute inset-x-0 top-0 h-[3px] bg-[#a4b885]" aria-hidden="true">
+          <span
+            className="block h-full bg-[#3f5b36] transition-[width] duration-500 ease-out"
+            style={{ width: `${progress}%` }}
+          />
         </div>
 
-        <ol className="mt-7 grid gap-2.5">
+        <div className="flex items-start gap-4">
+          <div className="relative mt-0.5 grid size-12 shrink-0 place-items-center" aria-hidden="true">
+            <span className="absolute inset-0 rounded-full border border-[#dce6d1]" />
+            <span className="sending-ring absolute inset-0 rounded-full border-2 border-transparent border-t-[#8fae78] border-r-[#dce6d1]" />
+            <span className="relative grid size-9 place-items-center rounded-full bg-[#f3f7ee] text-[#3f5b36] ring-1 ring-[#dbe7cc]">
+              <Icon size={18} />
+            </span>
+          </div>
+
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="font-mono text-[10px] font-semibold tracking-[0.18em] text-[#6b7a5c]">{eyebrow}</p>
+            <h2 className="mt-1.5 text-[22px] font-semibold leading-tight tracking-[-0.03em] text-[#1a1813]">
+              {title}
+            </h2>
+            {subtitle && <p className="mt-2 text-[13px] leading-6 text-[#6a655a]">{subtitle}</p>}
+          </div>
+        </div>
+
+        <ol className="mt-6 grid gap-2">
           {steps.map((step, index) => {
             const done = index < stage;
             const current = index === stage;
             return (
               <li
                 key={step}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-colors ${
-                  current ? "bg-white/[0.08] text-white" : done ? "text-white/70" : "text-white/35"
+                className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-[13px] transition-all duration-300 ${
+                  current
+                    ? "border-[#d7e3c7] bg-[#f6f9f2] text-[#1f2a19]"
+                    : done
+                      ? "border-transparent bg-transparent text-[#6a655a]"
+                      : "border-transparent bg-transparent text-[#a39d90]"
                 }`}
               >
                 <span
-                  className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] ${
+                  className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold transition-all duration-300 ${
                     done
-                      ? "bg-[#8fae78] text-[#16140f]"
+                      ? "bg-[#8fae78] text-white"
                       : current
-                        ? "bg-[#ef8556] text-[#16140f]"
-                        : "border border-white/15 bg-white/[0.04]"
+                        ? "bg-[#3f5b36] text-white shadow-[0_0_0_4px_rgba(164,184,133,0.16)]"
+                        : "border border-[#e3ddd1] bg-[#fbfaf7] text-[#9a9487]"
                   }`}
                 >
-                  {done ? <Glyph icon={Check} size={12} strokeWidth={3} /> : current ? <span className="size-2 animate-pulse rounded-full bg-[#16140f]" /> : index + 1}
+                  {done ? (
+                    <Check size={12} strokeWidth={2.8} />
+                  ) : current ? (
+                    <span className="size-1.5 animate-pulse rounded-full bg-[#f6dfa0]" />
+                  ) : (
+                    index + 1
+                  )}
                 </span>
                 <span className="min-w-0 flex-1">{step}</span>
-                {current && <span className="text-[10px] font-semibold tracking-wide text-[#f6dfa0]">IN PROGRESS</span>}
+                {current && (
+                  <span className="shrink-0 font-mono text-[9px] font-semibold tracking-[0.08em] text-[#6b7a5c]">
+                    IN PROGRESS
+                  </span>
+                )}
+                {done && <span className="shrink-0 text-[11px] text-[#8fae78]">Done</span>}
               </li>
             );
           })}
         </ol>
 
-        <p className="mt-6 text-center text-[11px] text-white/40">
-          Keep this tab open — this usually takes just a few seconds.
-        </p>
+        <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#ece7dc] pt-4">
+          <p className="text-[11px] leading-5 text-[#8a8476]">Keep this tab open. This usually takes a few seconds.</p>
+          <span className="shrink-0 font-mono text-[10px] font-semibold text-[#7a8a67]">{progress}%</span>
+        </div>
       </div>
     </div>,
     document.body
