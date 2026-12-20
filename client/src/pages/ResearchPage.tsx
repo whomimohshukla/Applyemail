@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { request, uploadFile } from "../lib/api.js";
-import { toast, RUNS_CHANGED_EVENT } from "../lib/feedback.js";
+import { toast } from "../lib/feedback.js";
+import {
+  clearFinishedResearchRun,
+  getResearchRunState,
+  hasResearchRunState,
+  startResearchRun,
+  type ResearchRunResponse
+} from "../lib/research-run-store.js";
 import type { ResearchFilters, ResearchModel, ResearchRun, ResearchRunSummary, ResumeProfile, ResumeRecord } from "../types/research.js";
 import { Glyph } from "../components/Glyph.js";
 import { AlertCircle, ArrowLeft, ArrowRight, BadgeCheck, Building2, Check, Circle, Compass, Database, Expand, Eye, FileText, Fish, Globe, ListChecks, MapPin, RefreshCw, RotateCcw, Search, Server, ShieldCheck, SlidersHorizontal, Sparkles, Target } from "lucide-react";
@@ -146,7 +153,10 @@ export function ResearchPage({
   // "New search" deep link: clear the saved draft before it is read so the
   // workspace opens on a genuinely fresh brief instead of the previous chat.
   const startingFresh = new URLSearchParams(window.location.search).get("new") === "1";
-  if (startingFresh) window.localStorage.removeItem(draftKey);
+  if (startingFresh) {
+    window.localStorage.removeItem(draftKey);
+    clearFinishedResearchRun(user.id);
+  }
   const savedDraftRef = useRef<ResearchDraft | null | undefined>(undefined);
   if (savedDraftRef.current === undefined) savedDraftRef.current = startingFresh ? null : readResearchDraft(draftKey);
   const savedDraft = savedDraftRef.current;
@@ -302,6 +312,9 @@ export function ResearchPage({
 
   useEffect(() => {
     let active = true;
+    // A live or just-finished background run is newer than the saved draft;
+    // the reattach effect below restores it once the page mounts again.
+    const storeHasRun = hasResearchRunState(user.id);
     void Promise.allSettled([
       request<{ resume: ResumeRecord | null }>("/research/resume"),
       request<{ runs: ResearchRunSummary[] }>("/research/runs"),
@@ -322,7 +335,7 @@ export function ResearchPage({
       }
       if (runResult.status === "fulfilled") {
         setRuns(runResult.value.runs);
-        const restoreRunId = savedDraft?.completedRunId;
+        const restoreRunId = storeHasRun ? null : savedDraft?.completedRunId;
         const restoreSummary = restoreRunId
           ? runResult.value.runs.find((run) => run.id === restoreRunId)
           : undefined;
@@ -497,6 +510,88 @@ export function ResearchPage({
     }
   }
 
+  function applyRunResult(result: ResearchRunResponse) {
+    setProvidersUsed(result.providersUsed ?? []);
+    setCompletedRun(result.run);
+    setRuns((current) => [{
+      id: result.run.id,
+      prompt: result.run.prompt,
+      filters: result.run.filters,
+      modelId: result.run.modelId,
+      status: result.run.status,
+      error: result.run.error,
+      createdAt: result.run.createdAt,
+      companyCount: result.run.companies.length
+    }, ...current.filter((run) => run.id !== result.run.id)].slice(0, 20));
+  }
+
+  function applyRunError(researchError: unknown) {
+    const message = researchError instanceof Error ? researchError.message : "Company research could not be completed.";
+    const code = (researchError as Error & { code?: string }).code;
+    const limitHit = code === "RESEARCH_LIMIT";
+    setLimitReached(limitHit);
+    setError(message);
+    // Pull the latest history so a failed run doesn't leave stale chips.
+    void request<{ runs: ResearchRunSummary[] }>("/research/runs")
+      .then((history) => setRuns(history.runs))
+      .catch(() => undefined);
+  }
+
+  // A run started before a sidebar detour keeps going in the background store.
+  // On returning to this page, pick its progress — or its finished result —
+  // back up instead of making the user think the search was lost.
+  useEffect(() => {
+    const state = getResearchRunState(user.id);
+    if (state.active) {
+      setResearching(true);
+      setActiveStep("results");
+      setError("");
+      setLimitReached(false);
+      const elapsed = Date.now() - state.active.startedAt;
+      setResearchStage(Math.min(4, Math.floor(elapsed / 5500)));
+      if (researchStageTimer.current) clearInterval(researchStageTimer.current);
+      researchStageTimer.current = setInterval(() => {
+        setResearchStage((stage) => (stage >= 4 ? stage : stage + 1));
+      }, 5500);
+      let cancelled = false;
+      void state.active.promise
+        .then((result) => {
+          if (!cancelled) applyRunResult(result);
+        })
+        .catch((researchError: unknown) => {
+          if (!cancelled) applyRunError(researchError);
+        })
+        .finally(() => {
+          if (cancelled) return;
+          if (researchStageTimer.current) {
+            clearInterval(researchStageTimer.current);
+            researchStageTimer.current = null;
+          }
+          setResearching(false);
+          onRefreshBilling();
+        });
+      return () => {
+        cancelled = true;
+        if (researchStageTimer.current) {
+          clearInterval(researchStageTimer.current);
+          researchStageTimer.current = null;
+        }
+      };
+    }
+    if (state.finished) {
+      setActiveStep("results");
+      setError("");
+      setLimitReached(false);
+      applyRunResult(state.finished.result);
+      return;
+    }
+    if (state.failed) {
+      setActiveStep("results");
+      setLimitReached(state.failed.code === "RESEARCH_LIMIT");
+      setError(state.failed.message);
+    }
+  }, [user.id]);
+
   async function startResearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!reviewingCriteria) {
@@ -546,66 +641,20 @@ export function ResearchPage({
       setResearchStage((stage) => (stage >= 4 ? stage : stage + 1));
     }, 5500);
     try {
-      const result = await request<{ run: ResearchRun; providersUsed?: string[] }>("/research/run", {
-        method: "POST",
-        body: JSON.stringify({
-          prompt,
-          modelId: selectedModel,
-          filters: {
-            maxTeamSize: maxTeamSize.trim() ? Number(maxTeamSize) : null,
-            industries: splitList(industries),
-            locations: splitList(locations),
-            remoteFriendly,
-            resultLimit: Number(resultLimit)
-          }
-        })
+      const result = await startResearchRun(user.id, {
+        prompt,
+        modelId: selectedModel,
+        filters: {
+          maxTeamSize: maxTeamSize.trim() ? Number(maxTeamSize) : null,
+          industries: splitList(industries),
+          locations: splitList(locations),
+          remoteFriendly,
+          resultLimit: Number(resultLimit)
+        }
       });
-      setProvidersUsed(result.providersUsed ?? []);
-      setCompletedRun(result.run);
-      const foundCount = result.run.companies.length;
-      if (result.run.status === "COMPLETED" && foundCount > 0) {
-        toast.success(`Found ${foundCount} ${foundCount === 1 ? "company" : "companies"} for your brief`, {
-          description: "Ranked by fit with sources cited — review each match below."
-        });
-      } else if (result.run.status === "COMPLETED") {
-        toast.info("Search finished with no matches", {
-          description: "Try widening your filters or rewording the brief, then run it again."
-        });
-      } else {
-        toast.warning("Search finished without matches", {
-          description: result.run.error || "Review the brief and filters, then try again."
-        });
-      }
-      setRuns((current) => [{
-        id: result.run.id,
-        prompt: result.run.prompt,
-        filters: result.run.filters,
-        modelId: result.run.modelId,
-        status: result.run.status,
-        error: result.run.error,
-        createdAt: result.run.createdAt,
-        companyCount: result.run.companies.length
-      }, ...current.filter((run) => run.id !== result.run.id)].slice(0, 20));
-      window.dispatchEvent(new Event(RUNS_CHANGED_EVENT));
+      applyRunResult(result);
     } catch (researchError) {
-      const message = researchError instanceof Error ? researchError.message : "Company research could not be completed.";
-      const code = (researchError as Error & { code?: string }).code;
-      const limitHit = code === "RESEARCH_LIMIT";
-      if (limitHit) setLimitReached(true);
-      toast.error(message, {
-        description: limitHit
-          ? "Open Plans to keep searching now, or wait for your allowance to reset."
-          : "Your brief and filters are saved — adjust them and try again."
-      });
-      try {
-        const history = await request<{ runs: ResearchRunSummary[] }>("/research/runs");
-        setRuns(history.runs);
-      } catch (historyError) {
-        const historyMessage = historyError instanceof Error ? historyError.message : "Recent research history could not be refreshed.";
-        setError(`${message} ${historyMessage}`);
-        return;
-      }
-      setError(message);
+      applyRunError(researchError);
     } finally {
       if (researchStageTimer.current) {
         clearInterval(researchStageTimer.current);
@@ -617,6 +666,7 @@ export function ResearchPage({
   }
 
   async function openRun(run: ResearchRunSummary) {
+    clearFinishedResearchRun(user.id);
     setPrompt(run.prompt);
     setSelectedModel(models?.models.some((model) => model.id === run.modelId)
       ? run.modelId
@@ -650,6 +700,7 @@ export function ResearchPage({
   }
 
   function startNewSearch() {
+    clearFinishedResearchRun(user.id);
     setPrompt("");
     setMaxTeamSize("");
     setIndustries("");
