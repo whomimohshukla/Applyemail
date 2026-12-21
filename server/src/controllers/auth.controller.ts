@@ -354,7 +354,7 @@ export const getCurrentUser: RequestHandler = async (req, res, next) => {
     // /auth/me runs on every app boot (and several pages refetch it), so the
     // public profile is cached briefly. Name changes invalidate it in the
     // profile-update handler.
-    const payload = await cached(`me:${userId}`, 60, async () => {
+    const payload = await cached(`me:${userId}`, 300, async () => {
       const found = await userModel.findById(userId);
       if (!found) return null;
       return { user: toPublicUser(found, found.identities.map((identity) => identity.provider)) };
