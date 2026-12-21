@@ -33,6 +33,7 @@ import {
   generateReplyDraftController,
   getFollowUpInbox,
   getFollowUpThreadController,
+  getInboxActivity,
   scheduleFollowUpController,
   sendReplyController
 } from "../controllers/followup-inbox.controller.js";
@@ -74,6 +75,7 @@ researchRouter.post("/follow-ups/:followUpId/cancel", outreachRateLimiter, requi
 
 // Follow-ups inbox: sent emails with their follow-up state and Gmail replies.
 researchRouter.get("/inbox", getFollowUpInbox);
+researchRouter.get("/inbox/activity", getInboxActivity);
 researchRouter.post("/inbox/:messageId/follow-up/draft", outreachRateLimiter, requirePremium, generateFollowUpDraftController);
 researchRouter.post("/inbox/:messageId/follow-up", outreachRateLimiter, requirePremium, scheduleFollowUpController);
 researchRouter.post("/inbox/:messageId/reply/draft", outreachRateLimiter, requirePremium, generateReplyDraftController);

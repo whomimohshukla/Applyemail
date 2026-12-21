@@ -1,5 +1,6 @@
 import { Queue, Worker, type Job } from "bullmq";
 import { redis } from "../config/redis.js";
+import { logErrorOnce } from "../utils/log-error-once.js";
 import { emailAuthCache, hashEmailCode } from "../models/email-auth.cache.js";
 import {
   deliverEmailVerificationCode,
@@ -30,7 +31,7 @@ const emailQueue = new Queue<EmailJob>(queueName, {
 let worker: Worker<EmailJob> | undefined;
 
 emailQueue.on("error", (error) => {
-  console.error("ApplyEmail email queue error.", error);
+  logErrorOnce("ApplyEmail email queue error.", error);
 });
 
 export async function queueVerificationEmail(email: string, name: string, deliveryId: string) {
@@ -92,7 +93,7 @@ export async function startEmailWorker() {
     concurrency: 5
   });
   worker.on("failed", (job, error) => {
-    console.error(`ApplyEmail email job ${job?.id ?? "unknown"} failed.`, error);
+    logErrorOnce(`ApplyEmail email job ${job?.id ?? "unknown"} failed.`, error);
     if (job?.data.type === "verification" && job.attemptsMade >= (job.opts.attempts ?? 1)) {
       void redis.del(`applyemail:verification-email:${job.data.deliveryId}`).catch((cleanupError: unknown) => {
         console.error("Could not remove expired ApplyEmail verification delivery data.", cleanupError);
@@ -100,7 +101,7 @@ export async function startEmailWorker() {
     }
   });
   worker.on("error", (error) => {
-    console.error("ApplyEmail email worker error.", error);
+    logErrorOnce("ApplyEmail email worker error.", error);
   });
   await worker.waitUntilReady();
 }
