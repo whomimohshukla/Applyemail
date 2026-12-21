@@ -1,5 +1,6 @@
 import { Queue, Worker } from "bullmq";
 import { redis } from "../config/redis.js";
+import { logErrorOnce } from "../utils/log-error-once.js";
 import { processScheduledEmails, processFollowUps } from "../services/campaign.service.js";
 
 /**
@@ -67,11 +68,11 @@ function getWorker() {
     });
 
     campaignWorker.on("failed", (job, err) => {
-      console.error(`Campaign job ${job?.id} failed:`, err);
+      logErrorOnce(`Campaign job ${job?.id} failed:`, err);
     });
 
     campaignWorker.on("error", (err) => {
-      console.error("Campaign worker error:", err);
+      logErrorOnce("Campaign worker error:", err);
     });
   }
   return campaignWorker;
