@@ -7,6 +7,7 @@ import { WorkspaceShell } from "./components/WorkspaceShell.js";
 import { PlanSelectionPage } from "./components/PlanSelectionPage.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { Chatbot } from "./components/Chatbot.js";
+import { LoadingScreen } from "./components/LoadingScreen.js";
 import { Wordmark } from "./components/Logo.js";
 import type { User } from "./types/user.js";
 
@@ -31,16 +32,7 @@ const FollowUpsPage = lazy(() => import("./pages/FollowUpsPage.js"));
 const BillingPage = lazy(() => named(import("./pages/BillingPage.js"), "BillingPage"));
 
 function PageLoader() {
-  return (
-    <main className="app-aurora grid min-h-screen place-items-center" aria-label="Loading page">
-      <div className="flex flex-col items-center gap-5">
-        <div className="flex items-center gap-2.5">
-          <Wordmark className="text-[23px] text-neutral-900" />
-        </div>
-        <span className="size-4 animate-spin rounded-full border-2 border-[#cfe0bf] border-t-[#557648]" aria-hidden="true" />
-      </div>
-    </main>
-  );
+  return <LoadingScreen label="Loading page" caption="Opening your page" />;
 }
 
 // Shared across StrictMode's double effect run so a visitor's landing-page
@@ -301,14 +293,7 @@ export default function App() {
   if (loading) {
     return (
       <ToastProvider>
-        <main className="grid min-h-screen place-items-center" aria-label="Loading ApplyEmail">
-          <div className="flex flex-col items-center gap-5">
-            <div className="flex items-center gap-2.5">
-                  <Wordmark className="text-[23px] text-neutral-900" />
-            </div>
-            <span className="size-4 animate-spin rounded-full border-2 border-[#cfe0bf] border-t-[#557648]" aria-hidden="true" />
-          </div>
-        </main>
+        <LoadingScreen label="Loading ApplyEmail" caption="Checking your session" />
       </ToastProvider>
     );
   }

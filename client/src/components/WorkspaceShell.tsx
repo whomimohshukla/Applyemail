@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
+  Bell,
   Building2,
   ChevronDown,
   ClipboardPaste,
@@ -23,8 +24,9 @@ import { UserAvatar } from "./UserAvatar.js";
 import { FlowShowcase } from "./FlowShowcase.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { request } from "../lib/api.js";
-import { RUNS_CHANGED_EVENT } from "../lib/feedback.js";
+import { ACTIVITY_CHANGED_EVENT, RUNS_CHANGED_EVENT, toast } from "../lib/feedback.js";
 import type { BillingSummary } from "../lib/billing-api.js";
+import { getInboxActivity, type InboxActivityItem, type InboxActivityResponse } from "../lib/inbox-api.js";
 import type { ResearchRunSummary } from "../types/research.js";
 import type { User } from "../types/user.js";
 
@@ -35,6 +37,7 @@ const MAX_SIDEBAR_WIDTH = 360;
 const DEFAULT_SIDEBAR_WIDTH = 280;
 const SIDEBAR_WIDTH_KEY = "applyemail:sidebar-width";
 const SIDEBAR_PLAN_MODE_KEY = "applyemail:sidebar-plan-mode";
+const ACTIVITY_SEEN_KEY_PREFIX = "applyemail:activity-seen:";
 
 type SidebarPlanMode = "expanded" | "strip" | "hidden";
 
@@ -42,16 +45,31 @@ function clampSidebarWidth(value: number) {
   return Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, Math.round(value)));
 }
 
-const navItems: Array<{ label: string; path: string; icon: LucideIcon; match: (path: string) => boolean }> = [
+const navItems: Array<{ label: string; path: string; icon: LucideIcon; match: (path: string) => boolean; badge?: "followUps" }> = [
   { label: "Research", path: "/workspace", icon: Sparkles, match: (path) => path === "/workspace" || path === "/" },
   { label: "Lead Finder", path: "/lead-finder", icon: Telescope, match: (path) => path === "/lead-finder" },
   { label: "Quick send", path: "/quick-send", icon: ClipboardPaste, match: (path) => path === "/quick-send" },
   { label: "Companies", path: "/companies", icon: Building2, match: (path) => path === "/companies" },
   { label: "Campaigns", path: "/campaigns", icon: Send, match: (path) => path.startsWith("/campaigns") },
-  { label: "Follow-ups", path: "/follow-ups", icon: Inbox, match: (path) => path === "/follow-ups" },
+  { label: "Follow-ups", path: "/follow-ups", icon: Inbox, match: (path) => path === "/follow-ups", badge: "followUps" },
   { label: "Sent", path: "/sent", icon: History, match: (path) => path === "/sent" },
   { label: "Contacts", path: "/contacts", icon: UsersRound, match: (path) => path === "/contacts" }
 ];
+
+function relativeTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const diff = Date.now() - date.getTime();
+  const future = diff < 0;
+  const seconds = Math.abs(diff) / 1000;
+  if (seconds < 60) return future ? "soon" : "now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return future ? `in ${minutes}m` : `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return future ? `in ${hours}h` : `${hours}h`;
+  const days = Math.round(hours / 24);
+  return future ? `in ${days}d` : `${days}d`;
+}
 
 function formatRunDate(value: string) {
   const date = new Date(value);
@@ -189,6 +207,9 @@ function SidebarContent({
   pathname,
   runs,
   billing,
+  activity,
+  unreadCount,
+  onMarkSeen,
   go,
   onOpenTour,
   onRequestSignOut,
@@ -199,6 +220,9 @@ function SidebarContent({
   pathname: string;
   runs: ResearchRunSummary[];
   billing: BillingSummary | null;
+  activity: InboxActivityResponse | null;
+  unreadCount: number;
+  onMarkSeen: () => void;
   go: (path: string) => void;
   onOpenTour: () => void;
   onRequestSignOut: () => void;
@@ -262,7 +286,7 @@ function SidebarContent({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
         {showBrand && (
           <div className="mx-4 mt-4">
             <BrandLockup onClick={() => navigateTo("/workspace")} />
@@ -287,6 +311,11 @@ function SidebarContent({
                       <Icon size={17} strokeWidth={1.9} />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {item.badge === "followUps" && unreadCount > 0 && (
+                      <span className="sidebar-nav-badge" aria-label={`${unreadCount} new ${unreadCount === 1 ? "activity" : "activities"}`}>
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    )}
                     {active && <span className="size-1.5 shrink-0 rounded-full bg-[#ef8556]" aria-hidden="true" />}
                   </button>
                 </li>
@@ -312,7 +341,54 @@ function SidebarContent({
           </button>
         </nav>
 
-        <div className="sidebar-scroll mt-3 flex min-h-[148px] flex-1 flex-col overflow-y-auto border-t border-white/[0.08] px-3 pb-3 pr-2">
+        {(unreadCount > 0 || (activity && activity.recent.length > 0)) && (
+          <div className="sidebar-activity-mt mx-4 mt-3">
+            <div className="flex items-center justify-between gap-2 px-1 pb-2">
+              <p className="font-mono text-[10px] font-semibold tracking-[.16em] text-white/60">ACTIVITY</p>
+              <button
+                type="button"
+                onClick={onMarkSeen}
+                className="text-[10.5px] font-semibold text-[#cfe0bf] transition hover:text-white"
+              >
+                Mark seen
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setProfileOpen(false); onNavigate?.(); go("/follow-ups"); onMarkSeen(); }}
+              className="sidebar-activity-summary w-full"
+            >
+              <span className="sidebar-activity-summary-icon" aria-hidden="true"><Bell size={15} /></span>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-[12.5px] font-semibold text-white/90">
+                  {unreadCount > 0 ? `${unreadCount} new ${unreadCount === 1 ? "activity" : "activities"}` : "Latest activity"}
+                </span>
+                <span className="block truncate text-[11px] text-white/50">
+                  {activity?.recent[0]?.title || "Replies, follow-ups and reminders"}
+                </span>
+              </span>
+              {unreadCount > 0 && <span className="sidebar-activity-dot" aria-hidden="true" />}
+            </button>
+            {activity && activity.recent.length > 0 && (
+              <ul className="sidebar-activity-list mt-1.5 grid gap-0.5">
+                {activity.recent.slice(0, 3).map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => { onNavigate?.(); go(item.href); onMarkSeen(); }}
+                      className="sidebar-activity-row"
+                    >
+                      <span className={`sidebar-activity-kind is-${item.type}`} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                      <span className="sidebar-activity-time">{relativeTime(item.at)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <div className="mt-3 flex flex-col border-t border-white/[0.08] px-3 pb-3 pr-2">
           <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between bg-[#1f331c] px-3 pb-2.5 pt-4">
             <div className="flex items-center gap-2">
               <p className="font-mono text-[10px] font-semibold tracking-[.16em] text-white/45">RECENT SEARCHES</p>
@@ -374,16 +450,17 @@ function SidebarContent({
           onClick={() => setProfileOpen((open) => !open)}
           aria-haspopup="menu"
           aria-expanded={profileOpen}
-          aria-label="Account menu"
+          aria-label={`Account menu for ${user.name}`}
+          title={`${user.name} · ${user.email}`}
           className="sidebar-profile-trigger group"
         >
-          <UserAvatar user={user} size={38} className="shrink-0 ring-1 ring-white/10" />
+          <UserAvatar user={user} size={40} className="shrink-0 ring-1 ring-white/15" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold leading-5 text-white/92">{user.name}</span>
-            <span className="block truncate text-[11px] leading-4 text-white/48">{user.email}</span>
+            <span className="sidebar-profile-name">{user.name}</span>
+            <span className="sidebar-profile-email">{user.email}</span>
           </span>
           <span className={`sidebar-profile-caret ${profileOpen ? "is-open" : ""}`} aria-hidden="true">
-            <ChevronDown size={15} />
+            <ChevronDown size={16} />
           </span>
         </button>
 
@@ -394,6 +471,14 @@ function SidebarContent({
             onKeyDown={onMenuKeyDown}
             className="sidebar-account-menu"
           >
+            <div className="sidebar-account-identity">
+              <UserAvatar user={user} size={38} className="shrink-0 ring-1 ring-white/15" />
+              <span className="min-w-0 flex-1">
+                <span className="sidebar-profile-name">{user.name}</span>
+                <span className="sidebar-profile-email">{user.email}</span>
+              </span>
+            </div>
+            <div className="mx-2 my-1 h-px bg-white/10" aria-hidden="true" />
             <button type="button" role="menuitem" onClick={() => navigateTo("/settings")} className="sidebar-menu-item">
               <Settings size={15} aria-hidden="true" /> Settings
             </button>
@@ -434,6 +519,11 @@ export function WorkspaceShell({
   children: ReactNode;
 }) {
   const [runs, setRuns] = useState<ResearchRunSummary[]>([]);
+  const [activity, setActivity] = useState<InboxActivityResponse | null>(null);
+  const [activitySeenAt, setActivitySeenAt] = useState<number>(() => {
+    const saved = Number(window.localStorage.getItem(`${ACTIVITY_SEEN_KEY_PREFIX}${user.id}`));
+    return Number.isFinite(saved) && saved > 0 ? saved : 0;
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -472,6 +562,30 @@ export function WorkspaceShell({
     return () => {
       cancelled = true;
       window.removeEventListener(RUNS_CHANGED_EVENT, loadRuns);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadActivity() {
+      try {
+        const result = await getInboxActivity();
+        if (!cancelled) setActivity(result);
+      } catch {
+        // Activity is a convenience; a failed lookup must not block work.
+      }
+    }
+    void loadActivity();
+    const interval = window.setInterval(() => void loadActivity(), 60_000);
+    const refresh = () => void loadActivity();
+    window.addEventListener(ACTIVITY_CHANGED_EVENT, refresh);
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener(ACTIVITY_CHANGED_EVENT, refresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -583,11 +697,44 @@ export function WorkspaceShell({
     window.location.href = "/";
   }
 
+  const unreadActivities = (activity?.recent ?? []).filter((item) => {
+    if (!["reply_received", "needs_follow_up", "follow_up_scheduled"].includes(item.type)) return false;
+    const at = new Date(item.at).getTime();
+    if (!Number.isFinite(at)) return false;
+    if (!activitySeenAt) return Date.now() - at <= 7 * 24 * 60 * 60 * 1000;
+    return at > activitySeenAt;
+  });
+  const unreadCount = Math.min(9, unreadActivities.length);
+  const previousUnreadRef = useRef<number | null>(null);
+  useEffect(() => {
+    const previous = previousUnreadRef.current;
+    previousUnreadRef.current = unreadCount;
+    if (previous === null || unreadCount <= previous) return;
+    toast.info(`${unreadCount} new ${unreadCount === 1 ? "activity" : "activities"}`, {
+      description: activity?.recent[0]?.title || "See your latest follow-up activity.",
+      duration: 5000
+    });
+  }, [unreadCount, activity?.recent]);
+
+  function markActivitySeen() {
+    const seenAt = Date.now();
+    setActivitySeenAt(seenAt);
+    window.localStorage.setItem(`${ACTIVITY_SEEN_KEY_PREFIX}${user.id}`, String(seenAt));
+  }
+
+  useEffect(() => {
+    if (pathname !== "/follow-ups" || !activity) return;
+    markActivitySeen();
+  }, [pathname, activity?.generatedAt]);
+
   const shared = {
     user,
     pathname,
     runs,
     billing,
+    activity,
+    unreadCount,
+    onMarkSeen: markActivitySeen,
     go,
     onOpenTour: () => setTourOpen(true),
     onRequestSignOut: () => setSignOutOpen(true)
@@ -638,6 +785,15 @@ export function WorkspaceShell({
           <span className="sr-only">Home</span>
         </button>
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { go("/follow-ups"); markActivitySeen(); }}
+            aria-label={unreadCount > 0 ? `${unreadCount} new activities` : "Activity"}
+            className="workspace-activity-bell"
+          >
+            <Bell size={17} aria-hidden="true" />
+            {unreadCount > 0 && <span className="workspace-activity-bell-dot" aria-hidden="true" />}
+          </button>
           {billing && !billing.premium && (
             <button
               type="button"
@@ -669,11 +825,11 @@ export function WorkspaceShell({
             </button>
             {mobileAccountOpen && (
               <div role="menu" aria-label="Account menu" className="mobile-account-menu">
-                <div className="flex items-center gap-2.5 px-3 pb-2.5 pt-2">
-                  <UserAvatar user={user} size={36} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-semibold text-white">{user.name}</span>
-                    <span className="block truncate text-[10.5px] text-white/60">{user.email}</span>
+                <div className="sidebar-account-identity">
+                  <UserAvatar user={user} size={38} className="shrink-0 ring-1 ring-white/15" />
+                  <span className="min-w-0 flex-1">
+                    <span className="sidebar-profile-name">{user.name}</span>
+                    <span className="sidebar-profile-email">{user.email}</span>
                   </span>
                 </div>
                 <div className="mx-2 my-1 h-px bg-white/10" aria-hidden="true" />
