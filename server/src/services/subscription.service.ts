@@ -268,7 +268,7 @@ export async function getBillingSummary(
   // for a few seconds; plan changes and new research runs invalidate it,
   // and quota checks pass `fresh` to always recount.
   if (!options?.fresh) {
-    return cached(`billing:${userId}`, 20, () => computeBillingSummary(userId));
+    return cached(`billing:${userId}`, 60, () => computeBillingSummary(userId));
   }
   const summary = await computeBillingSummary(userId);
   return summary;
