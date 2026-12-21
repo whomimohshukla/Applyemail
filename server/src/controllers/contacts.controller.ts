@@ -251,7 +251,7 @@ export const searchUserContacts: RequestHandler = async (req, res, next) => {
       `pos:${filters.position ?? ""}`,
       `has:${filters.hasEmail ?? ""}`
     ].join(":");
-    const result = await cachedVersioned("contacts", userId, suffix, 20, () =>
+    const result = await cachedVersioned("contacts", userId, suffix, 60, () =>
       searchContacts(userId, searchFilters, { page, limit })
     );
     res.json(result);
