@@ -43,7 +43,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FullscreenModal } from "../components/FullscreenModal";
 import { Glyph } from "../components/Glyph.js";
 import { LogoMark } from "../components/Logo.js";
-import { toast } from "../lib/feedback.js";
+import { notifyActivityChanged, toast } from "../lib/feedback.js";
 
 type FilterKey = "all" | "needs_follow_up" | "scheduled" | "sent" | "replied" | "cancelled";
 
@@ -733,11 +733,11 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
   const [replyComposer, setReplyComposer] = useState<ReplyComposerState | null>(null);
   const threadRequestRef = useRef(0);
 
-  const loadInbox = useCallback(async () => {
+  const loadInbox = useCallback(async (refresh = false) => {
     setLoadingInbox(true);
     setInboxError("");
     try {
-      const result = await getFollowUpInbox();
+      const result = await getFollowUpInbox({ refresh });
       setInbox(result);
       setSelectedId((current) => {
         if (current && result.conversations.some((item) => item.id === current)) return current;
@@ -842,7 +842,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
   );
 
   async function refreshConversation(messageId: string) {
-    await Promise.all([loadInbox(), loadThread(messageId)]);
+    await Promise.all([loadInbox(true), loadThread(messageId)]);
   }
 
   function openComposer(conversation: InboxConversation) {
@@ -1037,6 +1037,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
         body: state.body.trim()
       });
       toast.success(`Reply sent to ${result.reply.to}.`);
+      notifyActivityChanged();
       setConfirmAction(null);
       setReplyComposer(null);
       await refreshConversation(state.conversation.id);
@@ -1057,6 +1058,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
     try {
       await cancelScheduledFollowUp(action.followUpId);
       toast.success("Follow-up cancelled. It won't send.");
+      notifyActivityChanged();
       setConfirmAction(null);
       if (selectedId) await refreshConversation(selectedId);
     } catch (error) {
@@ -1081,6 +1083,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
         body: followUp?.body ?? undefined
       });
       toast.success("Follow-up sent.");
+      notifyActivityChanged();
       setConfirmAction(null);
       await refreshConversation(conversation.id);
     } catch (error) {
@@ -1193,7 +1196,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                   <button
                     type="button"
                     onClick={() => {
-                      void loadInbox();
+                      void loadInbox(true);
                       if (selectedId) void loadThread(selectedId);
                     }}
                     disabled={loadingInbox}
@@ -1254,7 +1257,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
           {inboxError && (
             <div className="alert alert-error mt-5" role="alert">
               <p>{inboxError}</p>
-              <button type="button" onClick={() => void loadInbox()} className="btn-ghost btn-sm !min-h-8 shrink-0">
+              <button type="button" onClick={() => void loadInbox(true)} className="btn-ghost btn-sm !min-h-8 shrink-0">
                 Retry
               </button>
             </div>
@@ -1458,7 +1461,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                               type="button"
                               onClick={() => {
                                 void loadThread(activeConversation.id);
-                                void loadInbox();
+                                void loadInbox(true);
                               }}
                               disabled={threadLoading}
                               className="btn-ghost btn-sm !min-h-9 !px-3 disabled:opacity-50"

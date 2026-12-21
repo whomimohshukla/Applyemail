@@ -3,7 +3,7 @@ import { getCampaigns, type Campaign } from '../lib/campaigns-api';
 import CampaignCard from '../components/CampaignCard';
 import { ArrowRight } from '../components/Icons.js';
 import { Glyph } from '../components/Glyph.js';
-import { Mail, MailCheck, Plus, Users } from 'lucide-react';
+import { ListPlus, Mail, MailCheck, Plus, Users } from 'lucide-react';
 import { toast } from '../lib/feedback.js';
 
 const filters = ['', 'DRAFT', 'RUNNING', 'PAUSED', 'COMPLETED'] as const;
@@ -77,6 +77,13 @@ export default function CampaignsPage({ navigate }: { navigate: (path: string) =
               className="btn-ghost !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
             >
               <Glyph icon={Users} size={15} /> Contacts
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/campaigns/create?mode=bulk')}
+              className="btn-secondary !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
+            >
+              <Glyph icon={ListPlus} size={15} /> Bulk email list
             </button>
             <button
               type="button"
