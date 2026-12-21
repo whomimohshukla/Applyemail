@@ -1,4 +1,11 @@
 import { prisma } from "../config/database.js";
+import {
+  companyDomain,
+  companyIdentityKey,
+  companyIdentityKeys,
+  normalizeCompanyName
+} from "./company-identity.service.js";
+import { bumpCacheVersion } from "./cache.service.js";
 import type { Prisma } from "@prisma/client";
 import {
   sendGmailMessage,
@@ -36,6 +43,14 @@ export interface CampaignDraftInput {
   followUpBody?: string;
 }
 
+export interface BulkRecipientInput {
+  email: string;
+  /** Person's name when the pasted line included one (e.g. "Sara Khan <sara@acme.com>"). */
+  name?: string;
+  /** Company name when the pasted line included one; otherwise derived from the domain. */
+  company?: string;
+}
+
 export interface CreateCampaignInput {
   userId: string;
   name: string;
@@ -47,6 +62,11 @@ export interface CreateCampaignInput {
   followUpDays?: number;
   followUpTemplate?: string;
   contactIds: string[];
+  /**
+   * Bulk email-list recipients (pasted HR/careers inboxes). Contacts and their
+   * companies are found or created automatically, deduped by address.
+   */
+  bulkRecipients?: BulkRecipientInput[];
   /** Optional per-person emails. When absent, every recipient starts from the template. */
   drafts?: CampaignDraftInput[];
 }
@@ -61,31 +81,356 @@ export interface CampaignStats {
   replyRate: number;
 }
 
+// ---------------------------------------------------------------------------
+// Bulk email-list imports
+//
+// A pasted list of HR/careers inboxes (one per line, optionally with a name
+// or company). Each address becomes a real Contact linked to its company
+// lead — derived from the domain when the line has no company — so the
+// normal campaign personalization ({{companyName}}, {{firstName}}, ...),
+// per-recipient drafts, delays and follow-ups all work exactly as they do
+// for hand-picked contacts. Addresses are deduped case-insensitively and
+// matched to existing contacts first, so re-importing a list never creates
+// duplicates.
+// ---------------------------------------------------------------------------
+
+const FREE_EMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "hotmail.com",
+  "outlook.com",
+  "live.com",
+  "yahoo.com",
+  "icloud.com",
+  "proton.me",
+  "protonmail.com",
+  "aol.com",
+  "gmx.com",
+  "mail.com"
+]);
+
+const TWO_PART_DOMAIN_SUFFIXES = new Set([
+  "com.sa", "co.uk", "com.au", "co.in", "com.br", "com.mx", "co.za", "com.tr",
+  "com.sg", "com.hk", "co.jp", "com.tw", "com.ar", "com.eg", "com.ng", "com.pk",
+  "com.bd", "com.ph", "com.vn", "com.my", "co.nz", "com.pl", "com.cn", "co.kr"
+]);
+
+function titleCaseWords(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/** "abdulla-fouad.com" -> "Abdulla Fouad", "alesayi_motors.com" -> "Alesayi Motors", "fakeeh.care" -> "Fakeeh". */
+export function bulkCompanyNameFromDomain(domain: string): string {
+  const parts = domain.toLowerCase().split(".").filter(Boolean);
+  if (parts.length === 0) return "";
+  let label: string;
+  if (parts.length <= 2) {
+    label = parts[0];
+  } else if (TWO_PART_DOMAIN_SUFFIXES.has(parts.slice(-2).join("."))) {
+    label = parts[parts.length - 3];
+  } else if (parts[parts.length - 2].length === 2 && ["com", "net", "org", "edu", "biz"].includes(parts[parts.length - 1])) {
+    // "musk.sa.com" style: a 2-letter country label under a generic TLD.
+    label = parts[parts.length - 3];
+  } else {
+    label = parts[parts.length - 2];
+  }
+  return titleCaseWords(label ?? "");
+}
+
+function bulkContactPosition(email: string): string | null {
+  const local = email.split("@")[0]?.toLowerCase() ?? "";
+  if (/^(hr|human|recruit|career|jobs?|talent|hiring|people|cv|resume)/.test(local)) return "HR Team";
+  if (/^(info|contact|hello|enquiries|inquiries)/.test(local)) return "General Enquiries";
+  return null;
+}
+
+function splitBulkName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+}
+
+type BulkLead = { id: string; name: string; website: string | null; domain: string | null };
+
+async function resolveBulkRecipients(userId: string, recipients: BulkRecipientInput[]) {
+  const byEmail = new Map<string, BulkRecipientInput>();
+  for (const recipient of recipients) {
+    const email = recipient.email.trim().toLowerCase();
+    if (!email.includes("@") || byEmail.has(email)) continue;
+    byEmail.set(email, {
+      email,
+      name: recipient.name?.trim() || undefined,
+      company: recipient.company?.trim() || undefined
+    });
+  }
+  const unique = [...byEmail.values()];
+  if (unique.length === 0) return [];
+
+  const existingContacts = await prisma.contact.findMany({
+    where: { userId, email: { in: unique.map((r) => r.email) } },
+    include: { companyLead: true }
+  });
+  const existingByEmail = new Map(
+    existingContacts.map((contact) => [(contact.email ?? "").toLowerCase(), contact])
+  );
+
+  // Plan one company lead per distinct identity key, for recipients whose
+  // existing contact (if any) has no lead yet.
+  type LeadPlan = { normalizedKey: string; name: string; website: string | null; domain: string | null; identityKeys: string[] };
+  const leadPlans = new Map<string, LeadPlan>();
+  const leadKeyByEmail = new Map<string, string | null>();
+  for (const recipient of unique) {
+    if (existingByEmail.get(recipient.email)?.companyLeadId) {
+      leadKeyByEmail.set(recipient.email, null);
+      continue;
+    }
+    const domain = recipient.email.split("@")[1]?.toLowerCase() ?? null;
+    const isFreeMail = !domain || FREE_EMAIL_DOMAINS.has(domain);
+    const companyName = recipient.company || (isFreeMail ? "" : bulkCompanyNameFromDomain(domain));
+    if (!companyName) {
+      leadKeyByEmail.set(recipient.email, null);
+      continue;
+    }
+    const website = !isFreeMail && domain ? `https://${domain}` : null;
+    const identityKeys = companyIdentityKeys(companyName, website);
+    const normalizedKey = companyIdentityKey(companyName, website);
+    if (!leadPlans.has(normalizedKey)) {
+      leadPlans.set(normalizedKey, {
+        normalizedKey,
+        name: companyName,
+        website,
+        domain: isFreeMail ? null : domain,
+        identityKeys
+      });
+    }
+    leadKeyByEmail.set(recipient.email, normalizedKey);
+  }
+
+  // Match planned leads against saved companies in two batch queries:
+  // domain identity wins; a name match only counts when the domains agree
+  // (or one side has none) so same-name companies on other domains never merge.
+  const leadByNormalizedKey = new Map<string, BulkLead>();
+  if (leadPlans.size > 0) {
+    const allKeys = [...new Set([...leadPlans.values()].flatMap((plan) => plan.identityKeys))];
+    const identities = await prisma.companyLeadIdentity.findMany({
+      where: { userId, normalizedValue: { in: allKeys } },
+      include: { companyLead: true }
+    });
+    const leadOrNull = (lead: (typeof identities)[number]["companyLead"]): BulkLead => ({
+      id: lead.id,
+      name: lead.name,
+      website: lead.website,
+      domain: companyDomain(lead.website)
+    });
+    const byIdentityKey = new Map(identities.map((identity) => [identity.normalizedValue, leadOrNull(identity.companyLead)]));
+    const missingPlans: LeadPlan[] = [];
+    for (const plan of leadPlans.values()) {
+      const domainKey = plan.identityKeys.find((key) => key.startsWith("domain:"));
+      let lead = domainKey ? byIdentityKey.get(domainKey) : undefined;
+      if (!lead) {
+        const nameKey = plan.identityKeys.find((key) => key.startsWith("name:"));
+        const candidate = nameKey ? byIdentityKey.get(nameKey) : undefined;
+        if (candidate && (!plan.domain || !candidate.domain || candidate.domain === plan.domain)) {
+          lead = candidate;
+        }
+      }
+      if (lead) leadByNormalizedKey.set(plan.normalizedKey, lead);
+      else missingPlans.push(plan);
+    }
+
+    if (missingPlans.length > 0) {
+      const created = await prisma.companyLead.createManyAndReturn({
+        data: missingPlans.map((plan) => ({
+          userId,
+          normalizedKey: plan.normalizedKey,
+          name: plan.name,
+          website: plan.website
+        })),
+        skipDuplicates: true
+      });
+      const planByKey = new Map(missingPlans.map((plan) => [plan.normalizedKey, plan]));
+      const identityRows = created.flatMap((lead) =>
+        (planByKey.get(lead.normalizedKey)?.identityKeys ?? []).map((normalizedValue) => ({
+          userId,
+          companyLeadId: lead.id,
+          normalizedValue
+        }))
+      );
+      if (identityRows.length > 0) {
+        await prisma.companyLeadIdentity.createMany({ data: identityRows, skipDuplicates: true });
+      }
+      for (const lead of created) {
+        leadByNormalizedKey.set(lead.normalizedKey, {
+          id: lead.id,
+          name: lead.name,
+          website: lead.website,
+          domain: companyDomain(lead.website)
+        });
+      }
+      // A skipped duplicate (same normalizedKey already saved) resolves by key.
+      const unresolved = missingPlans.filter((plan) => !leadByNormalizedKey.has(plan.normalizedKey));
+      if (unresolved.length > 0) {
+        const saved = await prisma.companyLead.findMany({
+          where: { userId, normalizedKey: { in: unresolved.map((plan) => plan.normalizedKey) } }
+        });
+        for (const lead of saved) {
+          leadByNormalizedKey.set(lead.normalizedKey, {
+            id: lead.id,
+            name: lead.name,
+            website: lead.website,
+            domain: companyDomain(lead.website)
+          });
+        }
+      }
+    }
+  }
+
+  // Create contacts for addresses not already saved.
+  const newRecipients = unique.filter((recipient) => !existingByEmail.has(recipient.email));
+  const createdContacts = newRecipients.length > 0
+    ? await prisma.contact.createManyAndReturn({
+        data: newRecipients.map((recipient) => {
+          const lead = leadKeyByEmail.get(recipient.email)
+            ? leadByNormalizedKey.get(leadKeyByEmail.get(recipient.email)!)
+            : undefined;
+          const companyName = recipient.company || lead?.name || "";
+          const fullName = recipient.name
+            || (companyName ? `${companyName} HR Team` : titleCaseWords(recipient.email.split("@")[0] ?? "") || recipient.email);
+          const { firstName, lastName } = splitBulkName(fullName);
+          return {
+            userId,
+            companyLeadId: lead?.id ?? null,
+            firstName,
+            lastName,
+            fullName,
+            email: recipient.email,
+            emails: [recipient.email],
+            emailVerified: false,
+            emailSource: "bulk-import",
+            position: recipient.name ? null : bulkContactPosition(recipient.email),
+            sourceProvider: "bulk-import",
+            sourceData: { bulkImport: true, domain: recipient.email.split("@")[1] ?? null } as Prisma.InputJsonValue,
+            apiCreditsUsed: 0
+          };
+        }),
+        skipDuplicates: true
+      })
+    : [];
+  const createdByEmail = new Map(
+    createdContacts.map((contact) => [(contact.email ?? "").toLowerCase(), contact])
+  );
+  // A racing duplicate may have been skipped; refetch anything still missing.
+  const stillMissing = unique.filter(
+    (recipient) => !existingByEmail.has(recipient.email) && !createdByEmail.has(recipient.email)
+  );
+  if (stillMissing.length > 0) {
+    const refetched = await prisma.contact.findMany({
+      where: { userId, email: { in: stillMissing.map((r) => r.email) } },
+      include: { companyLead: true }
+    });
+    for (const contact of refetched) {
+      existingByEmail.set((contact.email ?? "").toLowerCase(), contact);
+    }
+  }
+
+  // Link pre-existing contacts that had no company to their resolved lead.
+  const toLink = unique.filter((recipient) => {
+    const contact = existingByEmail.get(recipient.email);
+    return contact && !contact.companyLeadId && leadKeyByEmail.get(recipient.email);
+  });
+  await Promise.all(toLink.map(async (recipient) => {
+    const contact = existingByEmail.get(recipient.email)!;
+    const lead = leadByNormalizedKey.get(leadKeyByEmail.get(recipient.email)!);
+    if (!lead) return;
+    await prisma.contact.update({ where: { id: contact.id }, data: { companyLeadId: lead.id } });
+    contact.companyLeadId = lead.id;
+    (contact as { companyLead?: unknown }).companyLead = lead;
+  }));
+
+  return unique.flatMap((recipient) => {
+    const existing = existingByEmail.get(recipient.email);
+    if (existing) {
+      const leadKey = leadKeyByEmail.get(recipient.email);
+      const lead = leadKey ? leadByNormalizedKey.get(leadKey) : undefined;
+      return [{
+        ...existing,
+        companyLead: existing.companyLead ?? (lead ? { ...lead, website: lead.website } : null)
+      }];
+    }
+    const created = createdByEmail.get(recipient.email);
+    if (!created) return [];
+    const leadKey = leadKeyByEmail.get(recipient.email);
+    const lead = leadKey ? leadByNormalizedKey.get(leadKey) : undefined;
+    return [{ ...created, companyLead: lead ?? null }];
+  });
+}
+
 /**
  * Create a new email campaign
  */
 export async function createCampaign(input: CreateCampaignInput) {
-  // Verify contacts belong to user
-  const contacts = await prisma.contact.findMany({
-    where: {
-      id: { in: input.contactIds },
-      userId: input.userId,
-    },
-    include: { companyLead: true },
-  });
+  const bulkRecipients = input.bulkRecipients ?? [];
+  let contacts: Array<any>;
 
-  if (contacts.length !== input.contactIds.length) {
-    throw new CampaignValidationError("Some contacts not found or don't belong to user");
-  }
+  if (bulkRecipients.length > 0) {
+    // Bulk email list: find-or-create contacts (and their companies) from the
+    // pasted addresses. Multi-company campaigns are the point of this mode —
+    // every recipient still gets their own personalized, editable email.
+    contacts = await resolveBulkRecipients(input.userId, bulkRecipients);
 
-  // One campaign = one company. This keeps every email genuinely aligned to
-  // the same company and makes the recipient list easy to reason about.
-  const companyIds = [...new Set(contacts.map((contact) => contact.companyLeadId).filter(Boolean))];
-  if (contacts.some((contact) => !contact.companyLeadId)) {
-    throw new CampaignValidationError("Every person in a campaign must be linked to a company. Remove contacts without a company.");
-  }
-  if (companyIds.length !== 1) {
-    throw new CampaignValidationError("A campaign can only include people from one company. Remove the contacts from other companies.");
+    // Saved contacts picked alongside the list are merged in, deduped by id.
+    if (input.contactIds.length > 0) {
+      const selected = await prisma.contact.findMany({
+        where: { id: { in: input.contactIds }, userId: input.userId },
+        include: { companyLead: true }
+      });
+      if (selected.length !== input.contactIds.length) {
+        throw new CampaignValidationError("Some contacts not found or don't belong to user");
+      }
+      const seenIds = new Set(contacts.map((contact) => contact.id));
+      for (const contact of selected) {
+        if (!seenIds.has(contact.id)) contacts.push(contact);
+      }
+    }
+
+    if (contacts.length === 0) {
+      throw new CampaignValidationError("Add at least one valid email address to send to.");
+    }
+    if (contacts.length > 1000) {
+      throw new CampaignValidationError("A campaign can include at most 1,000 recipients. Split your list into smaller campaigns.");
+    }
+  } else {
+    if (input.contactIds.length === 0) {
+      throw new CampaignValidationError("Select at least one person, or paste a bulk email list.");
+    }
+    // Verify contacts belong to user
+    contacts = await prisma.contact.findMany({
+      where: {
+        id: { in: input.contactIds },
+        userId: input.userId,
+      },
+      include: { companyLead: true },
+    });
+
+    if (contacts.length !== input.contactIds.length) {
+      throw new CampaignValidationError("Some contacts not found or don't belong to user");
+    }
+
+    // One campaign = one company. This keeps every email genuinely aligned to
+    // the same company and makes the recipient list easy to reason about.
+    const companyIds = [...new Set(contacts.map((contact) => contact.companyLeadId).filter(Boolean))];
+    if (contacts.some((contact) => !contact.companyLeadId)) {
+      throw new CampaignValidationError("Every person in a campaign must be linked to a company. Remove contacts without a company.");
+    }
+    if (companyIds.length !== 1) {
+      throw new CampaignValidationError("A campaign can only include people from one company. Remove the contacts from other companies.");
+    }
   }
 
   const resume = input.includeResume ? await prisma.resume.findUnique({ where: { userId: input.userId } }) : null;
@@ -1098,9 +1443,10 @@ export async function cancelCampaign(campaignId: string, userId: string) {
  * Early reply sweep: a follow-up that isn't due yet is cancelled as soon
  * as the recipient replies — not only when its due time arrives — so its
  * status in Sent/activity is truthful and it can never fire afterwards.
- * Bounded to the 10 soonest-due pending rows per run (the worker ticks
+ * Bounded to the 200 soonest-due pending rows per run (the worker ticks
  * every 10 minutes); atomic status flips avoid racing the due processor
- * or a manual cancel.
+ * or a manual cancel. The old cap of 10 re-checked the same 10 soonest rows
+ * every cycle, so replies to later-scheduled follow-ups went unnoticed.
  */
 async function cancelRepliedPendingFollowUps(now: Date) {
   const pending = await prisma.followUp.findMany({
@@ -1117,7 +1463,7 @@ async function cancelRepliedPendingFollowUps(now: Date) {
       }
     },
     orderBy: { scheduledFor: "asc" },
-    take: 10
+    take: 200
   });
 
   const credentialsByAccount = new Map<string, Promise<GmailCredentials>>();
@@ -1153,6 +1499,7 @@ async function cancelRepliedPendingFollowUps(now: Date) {
           where: { id: followUp.messageId, status: { not: "REPLIED" } },
           data: { status: "REPLIED", repliedAt: now }
         });
+        void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
       }
     } catch (error) {
       console.error(`Early reply sweep failed for follow-up ${followUp.id}:`, error);
@@ -1273,6 +1620,7 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
             data: { status: "REPLIED", repliedAt: new Date() }
           })
         ]);
+        void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
         continue;
       }
 
@@ -1349,6 +1697,7 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
           sentAt: new Date(),
         },
       });
+      void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
     } catch (error) {
       console.error(`Failed to send follow-up ${followUp.id}:`, error);
 
@@ -1365,6 +1714,7 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
       }).catch((updateError) => {
         console.error(`Failed to mark follow-up ${followUp.id} as skipped:`, updateError);
       });
+      void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
     }
   }
 }

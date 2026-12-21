@@ -15,6 +15,15 @@ import path from "path";
  * - Email status tracking
  */
 
+/** True when Google permanently rejected the refresh token (invalid_grant). */
+export function isGmailReconnectRequired(error: unknown): boolean {
+  return (
+    error instanceof GmailError &&
+    error.code === "TOKEN_EXPIRED" &&
+    /reconnect Gmail/i.test(error.message)
+  );
+}
+
 export interface GmailCredentials {
   accessToken: string;
   refreshToken: string;
@@ -196,9 +205,20 @@ export async function refreshGmailToken(refreshToken: string): Promise<{
       expiryDate: credentials.expiry_date || Date.now() + 3600 * 1000,
     };
   } catch (error: any) {
+    const detail = String(error?.message ?? error);
+    if (/invalid_grant/i.test(detail)) {
+      // The stored refresh token was revoked — app access removed at
+      // myaccount.google.com, a password change, or the token was issued by
+      // a different OAuth client than the one configured now. Retrying can
+      // never succeed; only a fresh OAuth consent reconnects the account.
+      throw new GmailError(
+        "TOKEN_EXPIRED",
+        "Your Gmail connection has expired or was revoked by Google. Please reconnect Gmail in Settings, then try again."
+      );
+    }
     throw new GmailError(
       "TOKEN_EXPIRED",
-      `Failed to refresh Gmail token: ${error.message}`
+      `Failed to refresh Gmail token: ${detail}`
     );
   }
 }
@@ -574,6 +594,104 @@ export async function hasRecipientReplied(
     console.error("Failed to check recipient replies:", error);
     return false;
   }
+}
+
+export interface InboxReplyMatch {
+  senderEmail: string;
+  messageId: string;
+  threadId: string;
+  from: string;
+  receivedAt: Date;
+}
+
+/**
+ * Find real (non-automated) replies from many recipient addresses in one pass.
+ * One targeted `from:` Gmail search per address and at most a few metadata
+ * reads, so the whole Follow-ups inbox can be refreshed without opening every
+ * thread one at a time. Replies that started a brand-new thread are covered
+ * because the search looks at the sender rather than the original thread id.
+ */
+export async function findInboxRepliesBySender(
+  credentials: GmailCredentials,
+  senders: Array<{ email: string; since: Date }>,
+  options?: { concurrency?: number }
+): Promise<InboxReplyMatch[]> {
+  const oauth2Client = createOAuth2Client(credentials);
+  const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+  const results: InboxReplyMatch[] = [];
+  const unique = new Map<string, Date>();
+  for (const sender of senders) {
+    const email = sender.email.trim().toLowerCase();
+    if (!email || !email.includes("@")) continue;
+    const previous = unique.get(email);
+    if (!previous || sender.since.getTime() < previous.getTime()) unique.set(email, sender.since);
+  }
+  const list = [...unique.entries()];
+  const concurrency = Math.max(1, Math.min(options?.concurrency ?? 6, list.length || 1));
+  let cursor = 0;
+
+  async function checkSender(email: string, since: Date) {
+    const afterEpoch = Math.max(0, Math.floor((since.getTime() - 60_000) / 1000));
+    try {
+      const response = await gmail.users.messages.list({
+        userId: "me",
+        q: `from:${email} after:${afterEpoch}`,
+        maxResults: 5
+      });
+      for (const stub of response.data.messages ?? []) {
+        if (!stub?.id) continue;
+        try {
+          const detail = await gmail.users.messages.get({
+            userId: "me",
+            id: stub.id,
+            format: "metadata",
+            metadataHeaders: [
+              "From",
+              "Auto-Submitted",
+              "X-Autoreply",
+              "X-Automated-Reply",
+              "Precedence",
+              "List-Id"
+            ]
+          });
+          const labels = detail.data.labelIds ?? [];
+          if (labels.includes("SPAM") || labels.includes("TRASH")) continue;
+          const headers = detail.data.payload?.headers ?? [];
+          if (emailAddressOf(messageHeaderValue(headers, "From")) !== email) continue;
+          if (isAutomatedMail(headers)) continue;
+          const internal = Number(detail.data.internalDate ?? 0);
+          const receivedAt = internal > 0
+            ? new Date(internal)
+            : new Date(messageHeaderValue(headers, "Date") || Date.now());
+          if (!Number.isFinite(receivedAt.getTime())) continue;
+          if (receivedAt.getTime() <= since.getTime() - 60_000) continue;
+          results.push({
+            senderEmail: email,
+            messageId: stub.id,
+            threadId: detail.data.threadId ?? stub.threadId ?? "",
+            from: messageHeaderValue(headers, "From"),
+            receivedAt
+          });
+          // The newest genuine reply is enough to know this person replied.
+          break;
+        } catch {
+          // One unreadable message must not hide the other search results.
+        }
+      }
+    } catch {
+      // One failed sender lookup must not abort the whole inbox sync.
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (cursor < list.length) {
+        const entry = list[cursor++];
+        if (entry) await checkSender(entry[0], entry[1]);
+      }
+    })
+  );
+  return results;
 }
 
 export interface GmailThreadMessage {

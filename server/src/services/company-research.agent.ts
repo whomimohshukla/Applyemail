@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getResearchChatModel } from "./resume.service.js";
+import { invokeWithModelFallback } from "./resume.service.js";
 import {
   researchedCompaniesSchema,
   type CompanyEnrichment,
@@ -773,7 +773,7 @@ export async function researchCompanies(input: {
         ? promptParts.join("\n\n")
         : `${promptParts.join("\n\n")}\n\nYour previous reply could not be parsed. Return ONLY one valid JSON object with no markdown, no code fences, no commentary, and no trailing text.`;
       try {
-        const response = await getResearchChatModel(input.modelId).invoke(prompt);
+        const response = await invokeWithModelFallback(input.modelId, (model) => model.invoke(prompt));
         const rawResults = modelResponseSchema.safeParse(parseJsonResponse(extractModelText(response.content)));
         if (rawResults.success) {
           parsedCompanies = rawResults.data.companies;
