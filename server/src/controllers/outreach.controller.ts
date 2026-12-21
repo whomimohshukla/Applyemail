@@ -113,7 +113,7 @@ export const getCompanyDetail: RequestHandler = async (req, res, next) => {
     // Opening a company runs ~8 database lookups; they only depend on the
     // user and lead, so the assembled detail is cached briefly and bumped
     // by every mutation handler below (discover, email/phone save, send).
-    const detail = await cachedVersioned(detailNamespace(leadId.data), req.session.userId!, "detail", 30, () =>
+    const detail = await cachedVersioned(detailNamespace(leadId.data), req.session.userId!, "detail", 120, () =>
       getCompanyOutreachDetail(req.session.userId!, leadId.data)
     );
     if (!detail) {
@@ -399,7 +399,8 @@ const saveDraftSchema = z.object({
   subject: z.string().trim().max(200).default(""),
   body: z.string().trim().max(10_000).default(""),
   followUpSubject: z.string().trim().max(200).optional().default(""),
-  followUpBody: z.string().trim().max(4_000).optional().default("")
+  followUpBody: z.string().trim().max(4_000).optional().default(""),
+  allowAfterRecentSend: z.boolean().optional().default(false)
 }).strict();
 
 /** Auto-save (or clear) the direct draft for one person. */

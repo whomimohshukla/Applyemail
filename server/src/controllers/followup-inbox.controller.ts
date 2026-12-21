@@ -4,6 +4,7 @@ import {
   generateFollowUpDraftForMessage,
   generateReplyDraftForMessage,
   getFollowUpThread,
+  getInboxSummary,
   listFollowUpInbox,
   scheduleOrSendFollowUp,
   sendReplyToConversation
@@ -35,8 +36,23 @@ export const getFollowUpInbox: RequestHandler = async (req, res, next) => {
       res.status(401).json({ error: "Authentication required" });
       return;
     }
-    const inbox = await listFollowUpInbox(userId);
+    const refresh = String(req.query.refresh ?? "") === "1" || String(req.query.refresh ?? "") === "true";
+    const inbox = await listFollowUpInbox(userId, { refresh });
     res.json(inbox);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Lightweight activity summary for the sidebar/notification badge. */
+export const getInboxActivity: RequestHandler = async (req, res, next) => {
+  try {
+    const userId = req.session.userId;
+    if (!userId) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    res.json(await getInboxSummary(userId));
   } catch (error) {
     next(error);
   }

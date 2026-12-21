@@ -5,11 +5,13 @@ import {
   getGmailAuthUrl, 
   getGmailTokens, 
   getGmailRedirectUri,
+  isGmailReconnectRequired,
   refreshGmailToken,
   GmailError 
 } from "../services/gmail.service.js";
-import { prisma } from "../config/database.js";
+import { prisma, sessionPool } from "../config/database.js";
 import { env } from "../config/env.js";
+import { cacheDel, cached } from "../services/cache.service.js";
 import { ContactOutError, probeContactOutKey, runContactOutDiagnostic } from "../services/contactout.service.js";
 import { saveMobileGmailAuth, takeMobileGmailAuth } from "../models/gmail-mobile.cache.js";
 
@@ -227,7 +229,10 @@ export const getEmailAccount: RequestHandler = async (req, res, next) => {
       redirectUri: getGmailRedirectUri()
     };
 
-    if (!emailAccount) {
+    if (!emailAccount || !emailAccount.isActive) {
+      // isActive=false means disconnected, or that Google revoked the
+      // refresh token (invalid_grant) and we marked the account dead — the
+      // UI should offer Connect Gmail again in both cases.
       res.json({ connected: false, oauth });
       return;
     }
@@ -275,16 +280,39 @@ export const disconnectEmailAccount: RequestHandler = async (req, res, next) => 
   }
 };
 
+const contactOutKeyCacheKey = (userId: string) => `integrations:contactout-key:${userId}`;
+
+/**
+ * Settings loads this key alongside several other requests. Use the small
+ * session connection pool and a short cache instead of the Prisma pool, which
+ * long research/campaign queries can saturate (P2024) and break the page.
+ */
+async function loadContactOutKey(userId: string): Promise<string | null> {
+  try {
+    const { rows } = await sessionPool.query<{ apiKey: string }>(
+      `SELECT "apiKey" FROM "ApiCredit"
+       WHERE "userId" = $1 AND provider = 'contactout' AND "isActive" = true
+       ORDER BY "createdAt" DESC LIMIT 1`,
+      [userId]
+    );
+    return rows[0]?.apiKey ?? null;
+  } catch {
+    const key = await prisma.apiCredit.findFirst({
+      where: { userId, provider: "contactout", isActive: true },
+      orderBy: { createdAt: "desc" }
+    });
+    return key?.apiKey ?? null;
+  }
+}
+
 /**
  * Get the user's saved ContactOut API key
  */
 export const getContactOutKey: RequestHandler = async (req, res, next) => {
   try {
-    const key = await prisma.apiCredit.findFirst({
-      where: { userId: req.session.userId!, provider: "contactout", isActive: true },
-      orderBy: { createdAt: "desc" }
-    });
-    res.json({ apiKey: key?.apiKey ?? null });
+    const userId = req.session.userId!;
+    const apiKey = await cached(contactOutKeyCacheKey(userId), 300, () => loadContactOutKey(userId));
+    res.json({ apiKey });
   } catch (error) {
     next(error);
   }
@@ -346,6 +374,7 @@ export const saveContactOutKey: RequestHandler = async (req, res, next) => {
         }
       });
     }
+    await cacheDel(contactOutKeyCacheKey(userId));
     res.json({
       success: true,
       sandbox,
@@ -454,6 +483,12 @@ export const refreshEmailTokens: RequestHandler = async (req, res, next) => {
       message: "Tokens refreshed successfully",
     });
   } catch (error) {
+    if (isGmailReconnectRequired(error) && req.session.userId) {
+      await prisma.emailAccount.update({
+        where: { userId: req.session.userId },
+        data: { isActive: false }
+      }).catch(() => undefined);
+    }
     if (error instanceof GmailError) {
       res.status(400).json({ error: error.message });
       return;

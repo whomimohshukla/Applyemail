@@ -1,5 +1,4 @@
-import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { getConfiguredModels, getResearchChatModel } from "./resume.service.js";
+import { getConfiguredModels, invokeWithModelFallback } from "./resume.service.js";
 
 export type AssistantMessage = { role: "user" | "assistant"; content: string };
 
@@ -73,11 +72,10 @@ export async function replyToAssistant(input: {
     PRODUCT_CONTEXT
   ].join("\n");
 
-  const model: BaseChatModel = getResearchChatModel(modelId);
-  const response = await model.invoke([
+  const response = await invokeWithModelFallback(modelId, (model) => model.invoke([
     { role: "system", content: system },
     ...history
-  ]);
+  ]));
   const reply = modelText(response.content).trim();
   if (!reply) throw new Error("The assistant returned an empty reply.");
   return { reply, model: modelId };
