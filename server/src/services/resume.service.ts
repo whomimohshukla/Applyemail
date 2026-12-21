@@ -19,8 +19,13 @@ function createGeminiModel(model: string, options: ModelOptions = {}) {
     model,
     apiKey: getGeminiApiKey(),
     temperature: options.temperature ?? 0,
-    ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
-    ...(options.timeout !== undefined ? { timeout: options.timeout } : {})
+    // Never let the SDK retry a quota-exhausted (429) request: Google sends a
+    // Retry-After that can be hours long for daily free-tier quotas, which
+    // made single AI actions appear to hang indefinitely. Fail fast instead
+    // and let `invokeWithModelFallback` move to the next model immediately.
+    // (This LangChain version has no `timeout` field for the Google model;
+    // callers enforce per-attempt timeouts with a race.)
+    maxRetries: options.maxRetries ?? 0
   });
 }
 
@@ -33,7 +38,9 @@ const providerOptions = [
     model: (options: ModelOptions = {}) => new ChatOpenAI({
       model: "gpt-4.1-mini",
       apiKey: env.OPENAI_API_KEY,
-      temperature: options.temperature ?? 0
+      temperature: options.temperature ?? 0,
+      maxRetries: options.maxRetries ?? 0,
+      timeout: options.timeout ?? 30_000
     })
   },
   {
@@ -97,6 +104,96 @@ export function getBestFreeGeminiModelIds(): string[] {
  */
 export function getBestFreeGeminiModelId(): string | null {
   return getBestFreeGeminiModelIds()[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Model fallback chain
+//
+// Free-tier Gemini quotas are per model (currently as low as 20 requests/day
+// for the newest Flash models), so a single exhausted model used to fail —
+// or, with SDK retries enabled, hang — every AI action. This chain tries the
+// requested model first, then every other configured model, and remembers
+// quota-exhausted models for a cooldown so later requests skip the dead
+// endpoint instead of paying a wasted round-trip every time.
+// ---------------------------------------------------------------------------
+
+const MODEL_FALLBACK_ORDER = [
+  "google/gemini-2.5-flash",
+  "google/gemini-3.8-flash",
+  "google/gemini-3.6-flash",
+  "google/gemini-2.5-flash-lite",
+  "openai/gpt-4.1-mini"
+] as const;
+
+const RATE_LIMITED_MODEL_COOLDOWN_MS = 10 * 60_000;
+const MODEL_CALL_TIMEOUT_MS = 30_000;
+const rateLimitedModelCooldownUntil = new Map<string, number>();
+
+/** Preferred model first, then the rest of the configured chain. */
+export function getModelFallbackChain(preferredModelId: string): string[] {
+  const configured = new Set<string>(getConfiguredModels().map((model) => model.id));
+  const chain = [preferredModelId, ...MODEL_FALLBACK_ORDER].filter(
+    (id, index, all) => all.indexOf(id) === index && configured.has(id)
+  );
+  return chain.length > 0 ? chain : [...configured];
+}
+
+function isModelCoolingDown(modelId: string): boolean {
+  return (rateLimitedModelCooldownUntil.get(modelId) ?? 0) > Date.now();
+}
+
+/**
+ * Run a chat-model call against the fallback chain. Each attempt is bounded
+ * by a timeout and runs with SDK retries disabled, so a quota-exhausted or
+ * overloaded model fails over to the next configured model in well under a
+ * second instead of holding the request open.
+ */
+export async function invokeWithModelFallback<T>(
+  preferredModelId: string,
+  run: (model: BaseChatModel) => Promise<T>,
+  options: { writing?: boolean; timeoutMs?: number } = {}
+): Promise<T> {
+  const chain = getModelFallbackChain(preferredModelId);
+  const ready = chain.filter((id) => !isModelCoolingDown(id));
+  const order = ready.length > 0 ? ready : chain;
+  const timeoutMs = options.timeoutMs ?? MODEL_CALL_TIMEOUT_MS;
+  let lastError: unknown;
+  for (const modelId of order) {
+    try {
+      const model = options.writing
+        ? getWritingChatModel(modelId, { maxRetries: 0, timeout: timeoutMs })
+        : getConfiguredModel(modelId);
+      const call = run(model);
+      // The abandoned request must not surface as an unhandled rejection
+      // when the timeout wins the race.
+      call.catch(() => undefined);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${modelId} timed out after ${timeoutMs}ms.`)),
+          timeoutMs
+        );
+      });
+      try {
+        return await Promise.race([call, timeout]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch (error) {
+      lastError = error;
+      const category = getModelErrorCategory(error);
+      if (category === "rate_limited") {
+        rateLimitedModelCooldownUntil.set(modelId, Date.now() + RATE_LIMITED_MODEL_COOLDOWN_MS);
+        continue;
+      }
+      // A rejected request (400) fails identically on every model; retrying
+      // it elsewhere would only burn quota.
+      if (category === "request_rejected") throw error;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("No configured AI model could complete this request.");
 }
 
 export function isModelConfigured(modelId: string) {
@@ -436,8 +533,9 @@ export async function extractResumeText(buffer: Buffer, mimeType: string) {
 
 export async function analyzeResume(text: string, modelId: string): Promise<ResumeProfile> {
   assertAiConfigured();
-  const model = getConfiguredModel(modelId).withStructuredOutput(resumeProfileSchema);
-  const profile = await model.invoke([
+  const profile = await invokeWithModelFallback(modelId, (model) =>
+    model.withStructuredOutput(resumeProfileSchema).invoke(
+    [
       "Extract a professional profile from this resume.",
       "Use only information stated in the resume. Do not infer missing facts.",
       "Use empty strings and arrays when information is absent. Use null for unknown yearsExperience.",
@@ -448,6 +546,7 @@ export async function analyzeResume(text: string, modelId: string): Promise<Resu
       "Put the candidate's own email address in `email` and phone number in `phone` exactly as printed in the resume header/contact line (or the extracted contact block). Do not repeat email/phone anywhere else in the profile.",
       `RESUME TEXT:\n${text.slice(0, maximumResumeCharacters)}`
     ].join("\n\n")
+    )
   );
   return resumeProfileSchema.parse(profile);
 }
@@ -508,7 +607,7 @@ export function getModelErrorMessage(error: unknown, modelId: string) {
     return `The selected AI provider rejected ${keyName}. Replace it in server/.env with a valid key, then restart the API.`;
   }
   if (category === "rate_limited") {
-    return "The selected AI provider is rate-limiting requests or has reached its quota. Check the provider account and try again later.";
+    return "Every configured AI model is currently out of quota (Gemini free-tier limits are per model per day). Wait for the daily quota to reset, switch model if another is offered in the dropdown, or add a paid OPENAI_API_KEY / billing on the Gemini project.";
   }
   if (category === "permission_denied") {
     return `The AI provider denied access to the selected model. Check ${keyName}, enable the provider API for this project, and confirm the model is available to your account.`;
