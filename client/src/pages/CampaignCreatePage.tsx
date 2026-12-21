@@ -7,14 +7,21 @@ import {
   ChevronDown,
   Expand,
   FileText,
+  ListPlus,
   Mail,
   MapPin,
   Paperclip,
   Send,
   Sparkles,
-  User
+  User,
+  Users
 } from "lucide-react";
 import { createCampaign, generateCampaignTemplate } from "../lib/campaigns-api";
+import {
+  bulkRecipientCompany,
+  formatBulkDuration,
+  parseBulkRecipients
+} from "../lib/bulk-recipients.js";
 import { getContacts, setPrimaryEmail, type Contact } from "../lib/contacts-api";
 import { emailsOf } from "../lib/contact-emails.js";
 import { getEmailAccount } from "../lib/integrations-api";
@@ -51,6 +58,20 @@ const templateVariables = [
   "{{myExperience}}"
 ];
 
+/** Professional HR-inbox template used as the bulk-mode starting point. */
+const BULK_TEMPLATE_BODY = [
+  "Dear {{companyName}} HR team,",
+  "",
+  "I hope this message finds you well. I am {{myName}}, and I would like to express my interest in opportunities at {{companyName}} that match my background.",
+  "",
+  "I have attached my resume for your review. I would be grateful if you could consider my profile for a suitable role, or point me to the right person on your team.",
+  "",
+  "Thank you for your time and consideration. If this is not relevant to you, please feel free to disregard this message.",
+  "",
+  "Best regards,",
+  "{{myName}}"
+].join("\n");
+
 function hostOf(website?: string | null) {
   if (!website) return "";
   try {
@@ -72,13 +93,22 @@ export default function CampaignCreatePage({
   locationState
 }: {
   navigate: (path: string) => void;
-  locationState?: { contactIds?: string[] };
+  locationState?: { contactIds?: string[]; mode?: string };
 }) {
   const preselectedContactIds = locationState?.contactIds ?? [];
+  const initialRecipientMode: "contacts" | "bulk" =
+    locationState?.mode === "bulk" ||
+    new URLSearchParams(window.location.search).get("mode") === "bulk"
+      ? "bulk"
+      : "contacts";
 
   const [name, setName] = useState("");
-  const [subject, setSubject] = useState("");
-  const [templateBody, setTemplateBody] = useState("");
+  const [subject, setSubject] = useState(
+    initialRecipientMode === "bulk" ? "Application enquiry — {{myName}}" : ""
+  );
+  const [templateBody, setTemplateBody] = useState(
+    initialRecipientMode === "bulk" ? BULK_TEMPLATE_BODY : ""
+  );
   const [includeResume, setIncludeResume] = useState(true);
   const [delayBetweenEmails, setDelayBetweenEmails] = useState(300);
   const [followUpEnabled, setFollowUpEnabled] = useState(false);
@@ -86,6 +116,15 @@ export default function CampaignCreatePage({
   const [followUpTemplate, setFollowUpTemplate] = useState("");
 
   const [contacts, setContacts] = useState<Contact[]>([]);
+  // Recipient source: hand-picked saved contacts for one company (classic
+  // flow), or a pasted bulk email list matched to many companies at once.
+  const [recipientMode, setRecipientMode] = useState<"contacts" | "bulk">(initialRecipientMode);
+  const [bulkText, setBulkText] = useState("");
+  const isBulk = recipientMode === "bulk";
+  const bulkParsed = useMemo(() => parseBulkRecipients(bulkText), [bulkText]);
+  const bulkFirst = bulkParsed.recipients[0] ?? null;
+  const bulkFirstCompany = bulkFirst ? bulkRecipientCompany(bulkFirst) : "";
+  const bulkEta = formatBulkDuration(bulkParsed.recipients.length * delayBetweenEmails);
   const [selectedCompanyId, setSelectedCompanyId] = useState("");
   const [selectedContactIds, setSelectedContactIds] = useState<Set<string>>(new Set(preselectedContactIds));
   const [loading, setLoading] = useState(true);
@@ -220,6 +259,16 @@ export default function CampaignCreatePage({
     });
   }
 
+  function switchRecipientMode(mode: "contacts" | "bulk") {
+    setRecipientMode(mode);
+    setError("");
+    if (mode === "bulk") {
+      // Start from a professional HR template, but never overwrite writing.
+      setSubject((current) => (current.trim() ? current : "Application enquiry — {{myName}}"));
+      setTemplateBody((current) => (current.trim() ? current : BULK_TEMPLATE_BODY));
+    }
+  }
+
   const profile = resume?.profile ?? null;
   const myName = user?.name?.trim() || profile?.fullName?.trim() || "";
   const firstName = primary?.firstName?.trim() || primary?.fullName?.trim().split(/\s+/)[0] || "";
@@ -297,17 +346,37 @@ export default function CampaignCreatePage({
     autoValues.current = { subject: nextSubject, body: nextBody };
   }, [primary, user?.id, resume?.updatedAt, leadIntel, gmailAddress, companyName, firstName, role, industry, description, skills, years, myName, name]);
 
+  // Live preview follows the first recipient: the picked person in contacts
+  // mode, or the first parsed address (with its derived company) in bulk mode.
+  const bulkPreviewPerson: Contact | null = isBulk && bulkFirst ? ({
+    id: "bulk-preview",
+    fullName: bulkFirst.name || (bulkFirstCompany ? `${bulkFirstCompany} HR Team` : bulkFirst.email),
+    firstName: bulkFirst.name?.trim().split(/\s+/)[0] || "HR Team",
+    lastName: "",
+    email: bulkFirst.email,
+    emails: [bulkFirst.email],
+    position: "HR Team",
+    companyLeadId: null
+  } as unknown as Contact) : null;
+  const previewPerson: Contact | null = bulkPreviewPerson ?? primary;
+  const previewCompanyName = isBulk ? bulkFirstCompany : companyName;
+  const previewCompanyWebsite = isBulk && bulkFirst
+    ? `https://${bulkFirst.email.split("@")[1] ?? ""}`
+    : companyWebsite;
+
   const previewValues: Record<string, string> = {
-    firstName,
-    lastName: primary?.lastName ?? "",
-    fullName: primary?.fullName ?? "",
-    position: role,
-    email: primary?.email ?? "",
-    companyName: companyName || "the company",
-    companyWebsite: hostOf(companyWebsite),
-    companyIndustry: industry,
-    companyLocation: location,
-    companyDescription: description,
+    firstName: isBulk ? (bulkFirst?.name?.trim().split(/\s+/)[0] ?? "HR Team") : firstName,
+    lastName: isBulk ? "" : primary?.lastName ?? "",
+    fullName: isBulk ? (previewPerson?.fullName ?? "") : primary?.fullName ?? "",
+    position: isBulk ? "HR Team" : role,
+    email: isBulk ? (bulkFirst?.email ?? "") : primary?.email ?? "",
+    companyName: isBulk ? (bulkFirstCompany || "the company") : companyName || "the company",
+    companyWebsite: isBulk
+      ? (bulkFirst?.email.split("@")[1] ?? "")
+      : hostOf(companyWebsite),
+    companyIndustry: isBulk ? "" : industry,
+    companyLocation: isBulk ? "" : location,
+    companyDescription: isBulk ? "" : description,
     myName: myName || "Your name",
     myHeadline: profile?.headline ?? "",
     mySkills: skills,
@@ -339,6 +408,10 @@ export default function CampaignCreatePage({
   async function generateWithAi() {
     setError("");
     setGenerationNote("");
+    if (isBulk) {
+      setError("AI writing is tailored to one company at a time. In bulk mode, the {{companyName}} template personalizes itself for every company instead.");
+      return;
+    }
     if (!selectedCompanyId) {
       setError("Choose the company for this campaign first.");
       return;
@@ -392,15 +465,26 @@ export default function CampaignCreatePage({
 
   async function handleCreate() {
     setError("");
-    if (!selectedCompanyId) return setError("Choose the company this campaign is for.");
+    if (isBulk) {
+      if (bulkParsed.recipients.length === 0) {
+        return setError(bulkText.trim()
+          ? "No valid email addresses found in that list. Paste one email per line, for example hr@company.com."
+          : "Paste at least one email address to send to.");
+      }
+      if (bulkParsed.recipients.length > 200) {
+        return setError("Bulk campaigns take up to 200 recipients at a time. Split your list into smaller campaigns.");
+      }
+    } else {
+      if (!selectedCompanyId) return setError("Choose the company this campaign is for.");
+      if (selectedContacts.length === 0) return setError("Select at least one person at this company to email.");
+      const missingEmail = selectedContacts.find((contact) => !contact.email);
+      if (missingEmail) {
+        return setError(`${missingEmail.fullName} has no email yet. Find an email for them, or remove them from this campaign.`);
+      }
+    }
     if (!name.trim()) return setError("Give this campaign a name so you can find it later.");
     if (!subject.trim()) return setError("Add an email subject.");
     if (!templateBody.trim()) return setError("Write the email body.");
-    if (selectedContacts.length === 0) return setError("Select at least one person at this company to email.");
-    const missingEmail = selectedContacts.find((contact) => !contact.email);
-    if (missingEmail) {
-      return setError(`${missingEmail.fullName} has no email yet. Find an email for them, or remove them from this campaign.`);
-    }
     if (!gmailConnected) return setError("Connect Gmail before creating the campaign.");
 
     setCreating(true);
@@ -414,7 +498,8 @@ export default function CampaignCreatePage({
         followUpEnabled,
         followUpDays,
         followUpTemplate: followUpEnabled ? followUpTemplate : undefined,
-        contactIds: selectedContacts.map((contact) => contact.id)
+        contactIds: isBulk ? [] : selectedContacts.map((contact) => contact.id),
+        ...(isBulk ? { bulkRecipients: bulkParsed.recipients } : {})
       });
       toast.success("Campaign created.");
       navigate(`/campaigns/${result.campaign.id}`);
@@ -442,7 +527,7 @@ export default function CampaignCreatePage({
 
   const checklist = [
     { label: "Campaign name", done: Boolean(name.trim()) },
-    { label: "Recipients selected", done: selectedContacts.length > 0 },
+    { label: "Recipients ready", done: isBulk ? bulkParsed.recipients.length > 0 : selectedContacts.length > 0 },
     { label: "Subject line", done: Boolean(subject.trim()) },
     { label: "Email body", done: Boolean(templateBody.trim()) },
     { label: "Gmail connected", done: gmailConnected }
@@ -457,7 +542,7 @@ export default function CampaignCreatePage({
             <p className="eyebrow">Campaign builder</p>
             <h1 className="page-title mt-1">Create a campaign</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-              Pick one company, choose the people to contact, then let ApplyEmail write a company-aligned email from your resume. Every recipient gets an editable copy before anything sends.
+              Pick one company, choose the people to contact, then let ApplyEmail write a company-aligned email from your resume. Every recipient gets an editable copy before anything sends. Or switch to <strong className="font-semibold text-neutral-800">Bulk email list</strong> and paste HR addresses from many companies at once — each email is personalized with its own company and sent individually from your Gmail.
             </p>
           </div>
           <button type="button" onClick={() => navigate("/campaigns")} className="btn-secondary btn-sm max-sm:w-full max-sm:justify-center">
@@ -484,7 +569,11 @@ export default function CampaignCreatePage({
                   <p className="eyebrow">01 · Setup</p>
                   <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-neutral-900">Name &amp; recipients</h2>
                 </div>
-                <span className="pill pill-sage">{selectedContacts.length} selected</span>
+                <span className="pill pill-sage">
+                  {isBulk
+                    ? `${bulkParsed.recipients.length} recipient${bulkParsed.recipients.length === 1 ? "" : "s"}`
+                    : `${selectedContacts.length} selected`}
+                </span>
               </div>
 
               <label className="mt-4 grid gap-1.5 text-[11px] font-medium text-neutral-600">
@@ -498,6 +587,37 @@ export default function CampaignCreatePage({
                 />
               </label>
 
+              <div className="mt-4 grid gap-2">
+                <span className="text-[11px] font-medium text-neutral-600">Who is this campaign for?</span>
+                <div className="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-2xl border border-neutral-200 bg-[#fcf9f4] p-1" role="tablist" aria-label="Recipient source">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!isBulk}
+                    onClick={() => switchRecipientMode("contacts")}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${!isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
+                  >
+                    <Glyph icon={Users} size={13} /> Saved contacts
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isBulk}
+                    onClick={() => switchRecipientMode("bulk")}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
+                  >
+                    <Glyph icon={ListPlus} size={13} /> Bulk email list
+                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${isBulk ? "bg-white/20 text-white" : "bg-[#f6dfa0] text-[#75561f]"}`}>New</span>
+                  </button>
+                </div>
+                <p className="text-[11px] leading-5 text-neutral-500">
+                  {isBulk
+                    ? "Paste HR or careers addresses from any number of companies. We dedupe the list, match each address to its company, and send one personal email at a time."
+                    : "Hand-picked people at one saved company, with AI writing tailored to that company."}
+                </p>
+              </div>
+
+              {!isBulk && (<>
               <div className="mt-4 grid gap-2">
                 <label htmlFor="campaign-company" className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
                   Company
@@ -635,6 +755,103 @@ export default function CampaignCreatePage({
                   </button>
                 </div>
               )}
+              </>
+              )}
+
+              {isBulk && (
+                <div className="mt-4 grid gap-3">
+                  <label htmlFor="bulk-email-list" className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+                    Email addresses — one per line
+                  </label>
+                  <textarea
+                    id="bulk-email-list"
+                    value={bulkText}
+                    onChange={(event) => setBulkText(event.target.value)}
+                    rows={9}
+                    spellCheck={false}
+                    placeholder={"hr@alarayan.com\nrecruitment@acme.com\nSara Khan <sara@acme.com>\ncareers@acme.com, Acme Ltd"}
+                    className="w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 font-mono text-xs leading-5 text-neutral-800 outline-none transition focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
+                  />
+                  <p className="text-[11px] leading-5 text-neutral-500">
+                    Numbered lists (1- hr@…), “Name &lt;email&gt;” and “email, Company” all work. Duplicates are
+                    removed automatically and each company is picked up from its domain — use{" "}
+                    <span className="font-mono font-semibold text-neutral-700">{"{{companyName}}"}</span> in your
+                    message and it fills in per recipient.
+                  </p>
+
+                  {bulkText.trim() && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="pill pill-sage">
+                        {bulkParsed.recipients.length} recipient{bulkParsed.recipients.length === 1 ? "" : "s"}
+                      </span>
+                      {bulkParsed.duplicateCount > 0 && (
+                        <span className="rounded-full bg-[#eef3e6] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a]">
+                          {bulkParsed.duplicateCount} duplicate{bulkParsed.duplicateCount === 1 ? "" : "s"} removed
+                        </span>
+                      )}
+                      {bulkParsed.invalidLines.length > 0 && (
+                        <span className="rounded-full bg-[#fbf2d8] px-2.5 py-1 text-[10px] font-semibold text-[#75561f]">
+                          {bulkParsed.invalidLines.length} line{bulkParsed.invalidLines.length === 1 ? "" : "s"} skipped
+                        </span>
+                      )}
+                      {bulkParsed.recipients.length > 200 && (
+                        <span className="rounded-full bg-[#fdecea] px-2.5 py-1 text-[10px] font-semibold text-[#b3261e]">
+                          Maximum 200 per campaign — split your list
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {bulkParsed.invalidLines.length > 0 && (
+                    <p className="break-words text-[11px] leading-5 text-[#75561f]">
+                      Skipped (no valid email): {bulkParsed.invalidLines.slice(0, 3).join(" · ")}
+                      {bulkParsed.invalidLines.length > 3 ? " …" : ""}
+                    </p>
+                  )}
+
+                  {bulkParsed.recipients.length > 0 && (
+                    <ul className="grid max-h-56 gap-1.5 overflow-y-auto pr-1">
+                      {bulkParsed.recipients.slice(0, 12).map((recipient) => {
+                        const company = bulkRecipientCompany(recipient);
+                        return (
+                          <li key={recipient.email} className="flex items-center gap-2.5 rounded-xl border border-neutral-200 bg-white px-2.5 py-1.5">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[10px] font-bold text-[#435e3a]">
+                              {initialsOf(company || recipient.name || recipient.email)}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-medium text-neutral-900">
+                                {recipient.name || recipient.email}
+                              </span>
+                              <span className="block truncate text-[10px] text-neutral-500">
+                                {recipient.name ? recipient.email : company || "No company from this domain"}
+                              </span>
+                            </span>
+                            {company && (
+                              <span className="shrink-0 rounded-full bg-[#fcf9f4] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a] ring-1 ring-[#dfe8d2]">
+                                {company}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                      {bulkParsed.recipients.length > 12 && (
+                        <li className="px-1 text-[11px] text-neutral-400">
+                          + {bulkParsed.recipients.length - 12} more recipient{bulkParsed.recipients.length - 12 === 1 ? "" : "s"}
+                        </li>
+                      )}
+                    </ul>
+                  )}
+
+                  <div className="rounded-xl border border-[#f6dfa0] bg-[#fefaee] px-3 py-2.5 text-[11px] leading-5 text-[#75561f]">
+                    <span className="font-semibold">Professional sending:</span> each recipient gets their own
+                    individual email from your Gmail — never a CC/BCC blast. Keep the delay at 120 seconds or
+                    more in Delivery below so Gmail doesn't flag your account.
+                    {bulkParsed.recipients.length > 0 && (
+                      <> Your list of {bulkParsed.recipients.length} at {delayBetweenEmails}s per email takes about {bulkEta}.</>
+                    )}
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="card-dark p-5" data-reveal>
@@ -643,18 +860,21 @@ export default function CampaignCreatePage({
                   <p className="eyebrow">02 · Message</p>
                   <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-neutral-900">Subject &amp; body</h2>
                   <p className="mt-1 text-xs leading-5 text-neutral-500">
-                    Written for {primary ? `${primary.fullName}${companyName ? ` at ${companyName}` : ""}` : "your first selected person"}, from {myName || "your profile"}.
+                    {isBulk
+                      ? `One template for ${bulkParsed.recipients.length > 0 ? `${bulkParsed.recipients.length} companies` : "many companies"} — {{companyName}} fills in each company name per recipient, from ${myName || "your profile"}.`
+                      : <>Written for {primary ? `${primary.fullName}${companyName ? ` at ${companyName}` : ""}` : "your first selected person"}, from {myName || "your profile"}.</>}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void generateWithAi()}
-                    disabled={generating || !primary || !selectedCompanyId}
+                    disabled={generating || !primary || !selectedCompanyId || isBulk}
+                    title={isBulk ? "AI writing is tailored to one company at a time — in bulk mode, {{companyName}} personalizes the template for each company." : undefined}
                     className="btn-primary btn-xs disabled:opacity-50"
                   >
                     <Glyph icon={Sparkles} size={13} />
-                    {generating ? "Writing for the company…" : "Write the best email"}
+                    {isBulk ? "Per-company writing" : generating ? "Writing for the company…" : "Write the best email"}
                   </button>
                   <button
                     type="button"
@@ -767,7 +987,11 @@ export default function CampaignCreatePage({
                     min={60}
                     max={3600}
                   />
-                  <span className="text-[10px] font-normal text-neutral-400">300 seconds (5 minutes) avoids spam flags.</span>
+                  <span className="text-[10px] font-normal text-neutral-400">
+                    {isBulk && bulkParsed.recipients.length > 0
+                      ? `${bulkParsed.recipients.length} emails at this delay takes about ${bulkEta}. 120s+ is safest for Gmail.`
+                      : "300 seconds (5 minutes) avoids spam flags."}
+                  </span>
                 </label>
                 {followUpEnabled && (
                   <label className="grid gap-1.5 text-[11px] font-medium text-neutral-600">
@@ -819,21 +1043,23 @@ export default function CampaignCreatePage({
               </div>
 
               <div className="p-4">
-                {primary ? (
+                {previewPerson ? (
                   <div className="flex items-center gap-2.5 border-b border-neutral-100 pb-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[11px] font-bold text-[#435e3a]">{initialsOf(primary.fullName)}</span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[11px] font-bold text-[#435e3a]">{initialsOf(previewPerson.fullName)}</span>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-neutral-900">{primary.fullName}</p>
-                      <p className="truncate text-[10px] text-neutral-500">{emailsOf(primary).join(' · ') || "No email yet"}</p>
+                      <p className="truncate text-xs font-semibold text-neutral-900">{previewPerson.fullName}</p>
+                      <p className="truncate text-[10px] text-neutral-500">{previewPerson.email || emailsOf(previewPerson).join(' · ') || "No email yet"}</p>
                     </div>
                   </div>
                 ) : (
-                  <p className="border-b border-neutral-100 pb-3 text-[11px] text-neutral-500">Select a person to preview the email.</p>
+                  <p className="border-b border-neutral-100 pb-3 text-[11px] text-neutral-500">
+                    {isBulk ? "Paste your email list to preview the first recipient." : "Select a person to preview the email."}
+                  </p>
                 )}
 
                 <div className="mt-3 grid gap-1 text-[11px] text-neutral-500">
                   <p className="flex items-center gap-1 truncate"><GmailIcon className="size-3 shrink-0" /><span className="font-semibold text-neutral-700">From:</span> {gmailAddress || "your Gmail"}</p>
-                  <p className="truncate"><span className="font-semibold text-neutral-700">To:</span> {primary?.email || primary?.fullName || "recipient"}</p>
+                  <p className="truncate"><span className="font-semibold text-neutral-700">To:</span> {previewPerson?.email || previewPerson?.fullName || "recipient"}</p>
                 </div>
 
                 <p className="mt-3 text-sm font-semibold leading-5 text-neutral-900">
@@ -843,12 +1069,12 @@ export default function CampaignCreatePage({
                   {resolve(templateBody) || "Your message appears here as you type."}
                 </div>
 
-                {primary && companyName && (
+                {previewPerson && previewCompanyName && (
                   <div className="mt-3 flex items-center gap-2 rounded-xl border border-neutral-200 bg-[#fcf9f4] p-2.5">
-                    <CompanyLogo name={companyName} website={companyWebsite} size="xs" />
+                    <CompanyLogo name={previewCompanyName} website={previewCompanyWebsite} size="xs" />
                     <div className="min-w-0">
-                      <p className="truncate text-[11px] font-semibold text-neutral-800">{companyName}</p>
-                      <p className="truncate text-[10px] text-neutral-500">{[industry, location || hostOf(companyWebsite)].filter(Boolean).join(" · ") || "Company"}</p>
+                      <p className="truncate text-[11px] font-semibold text-neutral-800">{previewCompanyName}</p>
+                      <p className="truncate text-[10px] text-neutral-500">{isBulk ? hostOf(previewCompanyWebsite) : [industry, location || hostOf(previewCompanyWebsite)].filter(Boolean).join(" · ") || "Company"}</p>
                     </div>
                   </div>
                 )}
