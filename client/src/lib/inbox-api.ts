@@ -148,8 +148,36 @@ export interface SavedFollowUp {
   cancelReason: string | null;
 }
 
-export async function getFollowUpInbox(): Promise<InboxResponse> {
-  const response = await fetch(`${API_BASE}/research/inbox`, {
+export interface InboxActivityItem {
+  id: string;
+  type: "reply_received" | "follow_up_sent" | "follow_up_scheduled" | "follow_up_closed" | "needs_follow_up";
+  messageId: string;
+  at: string;
+  title: string;
+  description: string;
+  href: string;
+}
+
+export interface InboxActivityResponse {
+  totals: InboxResponse["totals"];
+  recent: InboxActivityItem[];
+  actionable: InboxActivityItem[];
+  generatedAt: string;
+  emailAccount: { connected: boolean; email: string | null };
+}
+
+export async function getInboxActivity(): Promise<InboxActivityResponse> {
+  const response = await fetch(`${API_BASE}/research/inbox/activity`, {
+    credentials: "include"
+  });
+  return parseResponse<InboxActivityResponse>(response, "Could not load your activity.");
+}
+
+export async function getFollowUpInbox(options?: { refresh?: boolean }): Promise<InboxResponse> {
+  const url = options?.refresh
+    ? `${API_BASE}/research/inbox?refresh=1`
+    : `${API_BASE}/research/inbox`;
+  const response = await fetch(url, {
     credentials: "include"
   });
   return parseResponse<InboxResponse>(response, "Could not load your follow-ups.");
