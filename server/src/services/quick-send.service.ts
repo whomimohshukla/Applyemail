@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "../config/database.js";
 import type { Prisma } from "@prisma/client";
-import { getWritingChatModel } from "./resume.service.js";
+import { invokeWithModelFallback } from "./resume.service.js";
 import { searchTavily, type SearchEvidence } from "./company-research.agent.js";
 import { findOrCreateCompanyLead } from "./company-leads.service.js";
 import { NO_COMPANY_NAME, normalizeCompanyName } from "./company-identity.service.js";
@@ -423,8 +423,8 @@ export async function analyzePastedPost(input: {
 
   let extracted: ExtractedPost = extractionSchema.parse({});
   try {
-    const model = getWritingChatModel(modelId).withStructuredOutput(extractionSchema);
-    extracted = extractionSchema.parse(await model.invoke([
+    extracted = extractionSchema.parse(await invokeWithModelFallback(modelId, (model) =>
+      model.withStructuredOutput(extractionSchema).invoke([
       "You extract contact and company details from a paste of a job post, LinkedIn post or email thread so a candidate can send one personal outreach email.",
       "Use ONLY facts stated in the post. Never invent a person, company, role, website, email or phone number. If something is not stated, return an empty string for it.",
       "The email address must be copied character-for-character from the post. Prefer a person's address over a generic careers/hello address when both appear, unless the post is clearly a job advert asking applicants to write to the generic address.",
@@ -437,7 +437,7 @@ export async function analyzePastedPost(input: {
       "postSummary: one sentence on why this post is relevant to a candidate reaching out (what they build, the role, or the ask).",
       "Return the JSON fields defined by the schema.",
       `POST TEXT:\n${text}`
-    ].join("\n\n")));
+    ].join("\n\n")), { writing: true }));
   } catch {
     warnings.push("AI extraction was unavailable, so we only used the details that could be read directly from the text.");
   }
@@ -527,8 +527,8 @@ export async function analyzePastedPost(input: {
   });
   if (companyName && scopedSearchResults.length > 0) {
     try {
-      const model = getWritingChatModel(modelId).withStructuredOutput(companyProfileSchema);
-      const synthesized = await model.invoke([
+      const synthesized = await invokeWithModelFallback(modelId, (model) =>
+        model.withStructuredOutput(companyProfileSchema).invoke([
         "You summarise a company for a candidate writing one personal cold email. Use ONLY the search evidence below; never add facts, funding, headcount, customers or news that the evidence does not state.",
         anchorDomain ? `This company is ${anchorDomain}. Never describe a same-name company on another domain.` : "",
         "description: 1-2 plain sentences on what the company builds and who it serves. industry: a short label (for example 'property technology', 'healthcare software'). location: headquarters or primary market only if stated. hiringRole: the specific open role if the post or evidence names one, otherwise empty.",
@@ -537,7 +537,7 @@ export async function analyzePastedPost(input: {
         `Role the candidate is replying about: ${merged.hiringRole || "not stated"}`,
         `Post text:\n${text.slice(0, 4_000)}`,
         `Search evidence:\n${scopedSearchResults.map((result, index) => `${index + 1}. ${result.title} (${result.url})\n${result.content.slice(0, 900)}`).join("\n\n")}`
-      ].join("\n\n"));
+      ].join("\n\n")), { writing: true });
       profile = companyProfileSchema.parse({
         industry: synthesized.industry || profile.industry,
         description: synthesized.description || profile.description,
@@ -637,8 +637,8 @@ export async function createQuickOutreachDraft(input: QuickDraftInput) {
         : summary || "Reached out after seeing their post.",
       score: 100,
       evidence: evidence.length > 0 ? (evidence as unknown as Prisma.InputJsonValue) : undefined
-    })
-  );
+    }),
+  { maxWait: 10000, timeout: 30000 });
 
   const existing = await prisma.contact.findFirst({ where: { userId: input.userId, email } });
   const existingSourceData =

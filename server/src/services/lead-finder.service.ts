@@ -13,7 +13,7 @@ import {
   resumeProfileSchema,
   type ResumeProfile
 } from "./research.schemas.js";
-import { getResearchChatModel } from "./resume.service.js";
+import { invokeWithModelFallback } from "./resume.service.js";
 import { hasPremiumAccess } from "./subscription.service.js";
 import {
   companyNameFromDomain,
@@ -817,7 +817,6 @@ export async function findLead(input: {
     );
   }
 
-  const stageOneModel = getResearchChatModel(input.modelId).withStructuredOutput(stageOneSchema);
   const pinnedDomain = parsed.kind === "website" ? parsed.domain : null;
   const stageOneEvidence = selectEvidenceForModel(store, {
     domain: pinnedDomain,
@@ -828,7 +827,8 @@ export async function findLead(input: {
     limit: 12
   });
 
-  const stageOne = stageOneSchema.parse(await stageOneModel.invoke([
+  const stageOne = stageOneSchema.parse(await invokeWithModelFallback(input.modelId, (model) =>
+    model.withStructuredOutput(stageOneSchema).invoke([
     "You resolve ONE real company and its key people from public web evidence for a job-seeker's outreach tool.",
     "Use ONLY facts stated in the supplied evidence. Never invent names, roles, domains, LinkedIn URLs, descriptions, locations, or headcount. If a field is not supported, return an empty string (or null for teamSize).",
     "entityType: return 'person' when the user's input is a specific individual (a LinkedIn /in/ profile URL or a person's name); otherwise return 'company'.",
@@ -851,7 +851,7 @@ export async function findLead(input: {
       industries: profile.industries.slice(0, 5)
     } : null)}`,
     `Evidence:\n${formatEvidenceForPrompt(stageOneEvidence)}`
-  ].filter(Boolean).join("\n\n")));
+  ].filter(Boolean).join("\n\n"))));
 
   const isPersonInput =
     parsed.kind === "person-linkedin" ||
@@ -1012,8 +1012,8 @@ export async function findLead(input: {
     limit: 14
   });
   try {
-    const stageTwoModel = getResearchChatModel(input.modelId).withStructuredOutput(stageTwoSchema);
-    const stageTwo = stageTwoSchema.parse(await stageTwoModel.invoke([
+    const stageTwo = stageTwoSchema.parse(await invokeWithModelFallback(input.modelId, (model) =>
+      model.withStructuredOutput(stageTwoSchema).invoke([
       "You identify real senior people at ONE specific company using only the supplied public evidence.",
       "Use ONLY facts stated in the supplied evidence. Never invent names, roles, LinkedIn URLs, locations, or employers. If not supported by the evidence, omit the person or return an empty string.",
       "STRICT IDENTITY: many unrelated companies share the same or similar names on different domains. A person belongs to this company only when the evidence clearly connects them to THIS company (a page on the company's own domain, or evidence naming this company as their employer). If evidence could belong to a same-name company, EXCLUDE the person.",
@@ -1032,7 +1032,7 @@ export async function findLead(input: {
       } : null)}`,
       `Evidence:\n${formatEvidenceForPrompt(stageTwoEvidence)}`,
       "Return up to 8 named people connected to THIS company, including the target person if the evidence supports them."
-    ].filter(Boolean).join("\n\n")));
+    ].filter(Boolean).join("\n\n"))));
     stageTwoPeople = stageTwo.people;
   } catch {
     warnings.push("We couldn't run the full people ranking pass, so only people already visible in the first results are shown.");
@@ -1244,8 +1244,8 @@ export async function saveLeadFinderPeople(userId: string, input: LeadFinderSave
         : "Found via Lead Finder.",
       score: input.people[0]?.fitScore ?? null,
       evidence: evidence.length > 0 ? (evidence as unknown as Prisma.InputJsonValue) : undefined
-    })
-  );
+    }),
+  { maxWait: 10000, timeout: 30000 });
 
   const apiKey = premium ? await getContactOutKey(userId) : null;
   const saved = await saveDiscoveredContacts({
