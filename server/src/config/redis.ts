@@ -1,4 +1,5 @@
 import { Redis } from "ioredis";
+import { logErrorOnce } from "../utils/log-error-once.js";
 import { env } from "./env.js";
 
 // Long-lived queue/worker connection. BullMQ requires `maxRetriesPerRequest:
@@ -51,13 +52,9 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): 
 }
 
 redis.on("error", (error: Error) => {
-  console.error("ApplyEmail Redis connection error.", error);
+  logErrorOnce("ApplyEmail Redis connection error.", error);
 });
 
 cacheRedis.on("error", (error: Error) => {
-  // Log once per distinct failure state to keep reconnect loops quiet.
-  if ((cacheRedis as Redis & { lastErrorMessage?: string }).lastErrorMessage !== error.message) {
-    (cacheRedis as Redis & { lastErrorMessage?: string }).lastErrorMessage = error.message;
-    console.error("ApplyEmail cache Redis connection error.", error.message);
-  }
+  logErrorOnce("ApplyEmail cache Redis connection error.", error);
 });
