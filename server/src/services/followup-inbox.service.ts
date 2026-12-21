@@ -1,9 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
+import { bumpCacheVersion, cachedVersioned } from "./cache.service.js";
 import { processFollowUps } from "./campaign.service.js";
 import {
   cleanReplyBody,
   fetchThreadConversation,
+  findInboxRepliesBySender,
   sendGmailMessage,
   type GmailThreadMessage
 } from "./gmail.service.js";
@@ -203,44 +205,336 @@ function conversationFromMessage(message: ConversationMessage, accountActive: bo
 
 export type FollowUpConversation = ReturnType<typeof conversationFromMessage>;
 
-export async function listFollowUpInbox(userId: string) {
+const inboxMessageInclude = {
+  contact: {
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      emails: true,
+      position: true,
+      companyLead: { select: { id: true, name: true, website: true, industry: true } }
+    }
+  },
+  campaign: { select: { id: true, name: true, status: true } },
+  followUps: {
+    orderBy: { scheduledFor: "asc" as const },
+    select: {
+      id: true,
+      status: true,
+      scheduledFor: true,
+      sentAt: true,
+      subject: true,
+      body: true,
+      cancelReason: true,
+      cancelledAt: true
+    }
+  }
+};
+
+async function loadInboxMessages(userId: string, take = 250) {
   const [messages, account] = await Promise.all([
     prisma.outreachMessage.findMany({
       where: { contact: { userId }, sentAt: { not: null } },
       orderBy: { sentAt: "desc" },
-      take: 250,
-      include: {
-        contact: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            emails: true,
-            position: true,
-            companyLead: { select: { id: true, name: true, website: true, industry: true } }
-          }
-        },
-        campaign: { select: { id: true, name: true, status: true } },
-        followUps: {
-          orderBy: { scheduledFor: "asc" },
-          select: {
-            id: true,
-            status: true,
-            scheduledFor: true,
-            sentAt: true,
-            subject: true,
-            body: true,
-            cancelReason: true,
-            cancelledAt: true
-          }
-        }
-      }
+      take,
+      include: inboxMessageInclude
     }),
     prisma.emailAccount.findUnique({
       where: { userId },
       select: { email: true, isActive: true }
     })
   ]);
+  return { messages, account };
+}
+
+
+function activityForConversation(item: FollowUpConversation) {
+  const at = item.lastActivityAt;
+  if (item.replied) {
+    return {
+      id: `reply:${item.id}`,
+      type: "reply_received" as const,
+      messageId: item.id,
+      at: item.repliedAt || at,
+      title: `${item.contact.fullName} replied`,
+      description: item.company?.name ? `${item.company.name} · ${item.subject}` : item.subject,
+      href: "/follow-ups"
+    };
+  }
+  if (item.followUpState === "sent" && item.followUp?.sentAt) {
+    return {
+      id: `followup-sent:${item.followUp.id}`,
+      type: "follow_up_sent" as const,
+      messageId: item.id,
+      at: item.followUp.sentAt,
+      title: `Follow-up sent to ${item.contact.fullName}`,
+      description: item.company?.name ? `${item.company.name} · ${item.followUp.subject || item.subject}` : (item.followUp.subject || item.subject),
+      href: "/follow-ups"
+    };
+  }
+  if (item.followUpState === "scheduled" && item.followUp?.scheduledFor) {
+    return {
+      id: `followup-scheduled:${item.followUp.id}`,
+      type: "follow_up_scheduled" as const,
+      messageId: item.id,
+      at: item.followUp.scheduledFor,
+      title: `Follow-up scheduled for ${item.contact.fullName}`,
+      description: item.company?.name ? `${item.company.name} · scheduled ${new Date(item.followUp.scheduledFor).toLocaleString()}` : `Scheduled ${new Date(item.followUp.scheduledFor).toLocaleString()}`,
+      href: "/follow-ups"
+    };
+  }
+  if (item.followUpState === "skipped" || item.followUpState === "cancelled") {
+    return {
+      id: `followup-closed:${item.followUp?.id || item.id}`,
+      type: "follow_up_closed" as const,
+      messageId: item.id,
+      at: item.followUp?.sentAt || at,
+      title: `Follow-up closed for ${item.contact.fullName}`,
+      description: item.followUp?.cancelReason || (item.company?.name ? item.company.name : item.subject),
+      href: "/follow-ups"
+    };
+  }
+  return {
+    id: `needs-followup:${item.id}`,
+    type: "needs_follow_up" as const,
+    messageId: item.id,
+    at,
+    title: `Follow up with ${item.contact.fullName}`,
+    description: item.company?.name ? `${item.company.name} · no follow-up scheduled` : "No follow-up scheduled yet",
+    href: "/follow-ups"
+  };
+}
+
+const replySyncInFlight = new Map<string, Promise<number>>();
+const replySyncCheckedAt = new Map<string, number>();
+const REPLY_SYNC_INTERVAL_MS = 30_000;
+
+/**
+ * Cheap background check that every conversation in the Follow-ups inbox has
+ * its real reply status. Previously replies were only fetched when one
+ * thread was opened (or by the follow-up sweep), so the list showed almost
+ * nobody as replied even when Gmail was full of replies. One Gmail search
+ * per unique recipient address covers all threads, including replies that
+ * started a new thread. Throttled so page loads and sidebar polling stay
+ * light; `force` is used by the Refresh buttons.
+ */
+export async function syncInboxReplies(
+  userId: string,
+  options?: { force?: boolean }
+): Promise<number> {
+  const now = Date.now();
+  const last = replySyncCheckedAt.get(userId) ?? 0;
+  if (!options?.force && now - last < REPLY_SYNC_INTERVAL_MS) return 0;
+  const inFlight = replySyncInFlight.get(userId);
+  if (inFlight) return inFlight;
+  const run = (async () => {
+    try {
+      return await syncInboxRepliesNow(userId);
+    } catch (error) {
+      console.warn("[inbox] reply sync failed:", error instanceof Error ? error.message : error);
+      return 0;
+    } finally {
+      replySyncCheckedAt.set(userId, Date.now());
+      replySyncInFlight.delete(userId);
+    }
+  })();
+  replySyncInFlight.set(userId, run);
+  return run;
+}
+
+async function syncInboxRepliesNow(userId: string): Promise<number> {
+  const account = await prisma.emailAccount.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      email: true,
+      isActive: true,
+      accessToken: true,
+      refreshToken: true,
+      tokenExpiry: true
+    }
+  });
+  if (!account?.isActive) return 0;
+
+  const repliedClauses: Prisma.OutreachMessageWhereInput[] = [
+    { status: "REPLIED" },
+    { repliedAt: { not: null } },
+    { followUps: { some: { status: "SKIPPED", cancelReason: { contains: "Reply", mode: "insensitive" } } } }
+  ];
+  const candidates = await prisma.outreachMessage.findMany({
+    where: {
+      contact: { userId },
+      sentAt: { not: null },
+      NOT: repliedClauses
+    },
+    orderBy: { sentAt: "desc" },
+    take: 400,
+    select: {
+      id: true,
+      metadata: true,
+      sentAt: true,
+      contact: { select: { email: true, emails: true } },
+      followUps: {
+        where: { status: "PENDING" },
+        select: { id: true }
+      }
+    }
+  });
+  if (candidates.length === 0) return 0;
+
+  type CandidateInfo = {
+    id: string;
+    sentAt: Date;
+    pendingFollowUpIds: string[];
+  };
+  const infos = new Map<string, CandidateInfo>();
+  const senders = new Map<string, { since: Date; messageIds: string[] }>();
+  for (const message of candidates) {
+    if (!message.sentAt) continue;
+    infos.set(message.id, {
+      id: message.id,
+      sentAt: message.sentAt,
+      pendingFollowUpIds: message.followUps.map((item) => item.id)
+    });
+    const addresses = new Set<string>();
+    const pinned = messageRecipientEmail(message.metadata, message.contact.email);
+    for (const value of [pinned, message.contact.email, ...(message.contact.emails ?? [])]) {
+      const email = value?.trim().toLowerCase();
+      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) addresses.add(email);
+    }
+    for (const email of addresses) {
+      const existing = senders.get(email);
+      if (existing) {
+        existing.messageIds.push(message.id);
+        if (message.sentAt.getTime() < existing.since.getTime()) existing.since = message.sentAt;
+      } else {
+        senders.set(email, { since: message.sentAt, messageIds: [message.id] });
+      }
+    }
+  }
+  if (senders.size === 0) return 0;
+
+  const credentials = await getFreshGmailCredentials(account);
+  const matches = await findInboxRepliesBySender(
+    credentials,
+    [...senders.entries()].map(([email, info]) => ({ email, since: info.since }))
+  );
+  if (matches.length === 0) return 0;
+
+  const repliedAt = new Map<string, Date>();
+  for (const match of matches) {
+    const sender = senders.get(match.senderEmail);
+    if (!sender) continue;
+    for (const messageId of sender.messageIds) {
+      const info = infos.get(messageId);
+      if (!info) continue;
+      if (info.sentAt.getTime() > match.receivedAt.getTime() + 60_000) continue;
+      const previous = repliedAt.get(messageId);
+      if (!previous || match.receivedAt.getTime() < previous.getTime()) {
+        repliedAt.set(messageId, match.receivedAt);
+      }
+    }
+  }
+  if (repliedAt.size === 0) return 0;
+
+  const pendingFollowUpIds: string[] = [];
+  for (const [messageId, at] of repliedAt) {
+    const info = infos.get(messageId);
+    if (info) pendingFollowUpIds.push(...info.pendingFollowUpIds);
+    await prisma.outreachMessage.updateMany({
+      where: {
+        id: messageId,
+        OR: [
+          { status: { not: "REPLIED" } },
+          { repliedAt: null },
+          { repliedAt: { gt: at } }
+        ]
+      },
+      data: { status: "REPLIED", repliedAt: at }
+    }).catch(() => undefined);
+  }
+  if (pendingFollowUpIds.length > 0) {
+    await prisma.followUp.updateMany({
+      where: { id: { in: pendingFollowUpIds }, status: "PENDING" },
+      data: {
+        status: "SKIPPED",
+        cancelReason: "Reply detected — follow-up cancelled before it was due",
+        cancelledAt: new Date()
+      }
+    }).catch(() => undefined);
+  }
+  void bumpCacheVersion("inbox-activity", userId);
+  return repliedAt.size;
+}
+
+export async function getInboxSummary(userId: string) {
+  return cachedVersioned("inbox-activity", userId, "summary", 30, async () => {
+  await syncInboxReplies(userId);
+  const { messages, account } = await loadInboxMessages(userId, 80);
+  const accountActive = Boolean(account?.isActive);
+  const conversations = messages
+    .map((message) => conversationFromMessage(message as unknown as ConversationMessage, accountActive))
+    .sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime());
+  const sentWhere: Prisma.OutreachMessageWhereInput = { contact: { userId }, sentAt: { not: null } };
+  const repliedClauses: Prisma.OutreachMessageWhereInput[] = [
+    { status: "REPLIED" },
+    { repliedAt: { not: null } },
+    { followUps: { some: { status: "SKIPPED", cancelReason: { contains: "Reply" } } } }
+  ];
+  const [allCount, repliedCount, scheduledCount, sentCount, cancelledCount] = await Promise.all([
+    prisma.outreachMessage.count({ where: sentWhere }),
+    prisma.outreachMessage.count({ where: { ...sentWhere, OR: repliedClauses } }),
+    prisma.outreachMessage.count({
+      where: { ...sentWhere, NOT: repliedClauses, followUps: { some: { status: { in: ["PENDING", "SCHEDULED"] } } } }
+    }),
+    prisma.outreachMessage.count({ where: { ...sentWhere, followUps: { some: { status: "SENT" } } } }),
+    prisma.outreachMessage.count({ where: { ...sentWhere, followUps: { some: { status: "CANCELLED" } } } })
+  ]);
+  const needsCount = await prisma.outreachMessage.count({
+    where: {
+      ...sentWhere,
+      NOT: [
+        ...repliedClauses,
+        { followUps: { some: { status: { in: ["PENDING", "SCHEDULED", "SENT"] } } } }
+      ]
+    }
+  });
+  const totals = {
+    all: allCount,
+    needsFollowUp: needsCount,
+    scheduled: scheduledCount,
+    sent: sentCount,
+    replied: repliedCount,
+    cancelled: cancelledCount
+  };
+  const recent = conversations
+    .slice()
+    .sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime())
+    .slice(0, 8)
+    .map(activityForConversation);
+  const actionable = conversations
+    .filter((item) => item.replied || (!item.replied && ["none", "cancelled", "skipped"].includes(item.followUpState)))
+    .slice(0, 8)
+    .map((item) => {
+      const a = activityForConversation(item);
+      return { ...a, unread: true };
+    });
+  return {
+    totals,
+    recent,
+    actionable: recent.filter((item) => ["reply_received", "needs_follow_up", "follow_up_scheduled"].includes(item.type)),
+    generatedAt: new Date().toISOString(),
+    emailAccount: account
+      ? { connected: account.isActive, email: account.email }
+      : { connected: false, email: null }
+  };
+  });
+}
+
+export async function listFollowUpInbox(userId: string, options?: { refresh?: boolean }) {
+  await syncInboxReplies(userId, { force: options?.refresh });
+  const { messages, account } = await loadInboxMessages(userId, 250);
 
   const accountActive = Boolean(account?.isActive);
   const conversations = messages
@@ -930,6 +1224,7 @@ export async function scheduleOrSendFollowUp(input: {
     }
     followUp = result;
   }
+  void bumpCacheVersion("inbox-activity", input.userId);
 
   return {
     followUp: {

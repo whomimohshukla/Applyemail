@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../config/database.js";
+import { prisma, retryDbRead } from "../config/database.js";
 import { env } from "../config/env.js";
 import {
   extractContactFromText,
   getBestFreeGeminiModelIds,
   getConfiguredModels,
-  getResearchChatModel,
   getWritingChatModel,
+  invokeWithModelFallback,
   isModelConfigured
 } from "./resume.service.js";
 import {
@@ -19,6 +19,7 @@ import type { ResumeLinks, ResumeProfile } from "./research.schemas.js";
 import { findContact, ContactOutError } from "./contactout.service.js";
 import { selectBestApiKey } from "./contact-management.service.js";
 import {
+  isGmailReconnectRequired,
   refreshGmailToken,
   sendGmailMessage,
   type GmailCredentials
@@ -341,11 +342,13 @@ export async function resolveEmailModelId(
 }
 
 async function getResearchContext(userId: string, leadId: string) {
-  const researchCompany = await prisma.researchCompany.findFirst({
-    where: { leadId, run: { userId } },
-    orderBy: { run: { createdAt: "desc" } },
-    include: { run: { select: { prompt: true, modelId: true } } }
-  });
+  const researchCompany = await retryDbRead(() =>
+    prisma.researchCompany.findFirst({
+      where: { leadId, run: { userId } },
+      orderBy: { run: { createdAt: "desc" } },
+      include: { run: { select: { prompt: true, modelId: true } } }
+    })
+  );
   return {
     prompt: researchCompany?.run.prompt ?? "",
     modelId: researchCompany?.run.modelId ?? null
@@ -411,8 +414,8 @@ export async function discoverCompanyPeople(input: {
     content: content.slice(0, 2_000)
   }));
 
-  const model = getResearchChatModel(input.modelId).withStructuredOutput(discoveredPeopleSchema);
-  const response = await model.invoke([
+  const response = await invokeWithModelFallback(input.modelId, (model) =>
+    model.withStructuredOutput(discoveredPeopleSchema).invoke([
     "You identify real senior people at a specific company using only the supplied public web search results.",
     "Prefer founders, CEOs, CTOs, VPs, heads of engineering/product, HR/people leads, hiring managers, and talent/recruiting leads.",
     "Do not invent names, roles, or LinkedIn URLs. Only return a person when the supplied evidence names them and connects them to the company.",
@@ -433,7 +436,7 @@ export async function discoverCompanyPeople(input: {
     })}`,
     `Search results: ${JSON.stringify(evidence)}`,
     "Return up to 8 people, strongest outreach targets first."
-  ].join("\n\n"));
+  ].join("\n\n")));
 
   const seen = new Set<string>();
   const people: DiscoveredPerson[] = [];
@@ -1644,9 +1647,17 @@ let primaryEmailModelCooldownUntil = 0;
 
 function getEmailWritingModelIds(requestedModelId?: string | null): string[] {
   const gemini = getBestFreeGeminiModelIds();
+  // OpenAI (when a key is configured) is the last-resort fallback after every
+  // free Gemini model, so email writing keeps working when all Gemini
+  // free-tier daily quotas are exhausted.
+  const openAiFallbacks = getConfiguredModels()
+    .map((model) => model.id)
+    .filter((id) => id.startsWith("openai/"));
   if (gemini.length > 0) {
-    if (Date.now() < primaryEmailModelCooldownUntil && gemini.length > 1) return gemini.slice(1);
-    return gemini;
+    const ordered = Date.now() < primaryEmailModelCooldownUntil && gemini.length > 1
+      ? gemini.slice(1)
+      : gemini;
+    return [...ordered, ...openAiFallbacks];
   }
   if (requestedModelId && isModelConfigured(requestedModelId)) return [requestedModelId];
   const configured = getConfiguredModels();
@@ -1928,8 +1939,8 @@ export async function generateOutreachEmail(input: {
 }): Promise<EmailDraft> {
   const [resume, lead, contact, research] = await Promise.all([
     prisma.resume.findUnique({ where: { userId: input.userId } }),
-    prisma.companyLead.findFirst({ where: { id: input.leadId, userId: input.userId } }),
-    prisma.contact.findFirst({ where: { id: input.contactId, userId: input.userId, companyLeadId: input.leadId } }),
+    retryDbRead(() => prisma.companyLead.findFirst({ where: { id: input.leadId, userId: input.userId } })),
+    retryDbRead(() => prisma.contact.findFirst({ where: { id: input.contactId, userId: input.userId, companyLeadId: input.leadId } })),
     getResearchContext(input.userId, input.leadId)
   ]);
   if (!resume) throw new Error("Upload a resume before writing an outreach email.");
@@ -2677,6 +2688,8 @@ export async function saveDirectDraft(input: {
   body: string;
   followUpSubject?: string;
   followUpBody?: string;
+  /** Allow saving even when this exact email was just sent (partial retry). */
+  allowAfterRecentSend?: boolean;
 }) {
   const contact = await prisma.contact.findFirst({
     where: { id: input.contactId, userId: input.userId, companyLeadId: input.leadId },
@@ -2713,6 +2726,31 @@ export async function saveDirectDraft(input: {
     return { draft: null as null | { id: string; subject: string; body: string; followUpSubject: string; followUpBody: string; updatedAt: Date } };
   }
 
+  // A late auto-save that lands just after a successful send must not
+  // resurrect the email that was just sent as a DRAFT. A caller retrying a
+  // partially failed multi-address send explicitly opts back into saving.
+  if (!input.allowAfterRecentSend) {
+    const justSent = await prisma.outreachMessage.findFirst({
+      where: {
+        contactId: contact.id,
+        status: "SENT",
+        subject,
+        body,
+        sentAt: { gte: new Date(Date.now() - 5 * 60 * 1000) }
+      },
+      select: { id: true }
+    });
+    if (justSent) {
+      // Only clear a draft that is itself the just-sent copy; never delete a
+      // different draft the user has already started writing afterwards.
+      if (existing && existing.subject.trim() === subject && existing.body.trim() === body) {
+        await prisma.outreachMessage.delete({ where: { id: existing.id } });
+        return { draft: null as null | { id: string; subject: string; body: string; followUpSubject: string; followUpBody: string; updatedAt: Date } };
+      }
+      return { draft: existing ?? null };
+    }
+  }
+
   if (existing && existing.subject.trim() === subject && existing.body.trim() === body) {
     const meta = existing.metadata as Record<string, unknown>;
     if ((meta.followUpSubject ?? "") === draftMetadata.followUpSubject && (meta.followUpBody ?? "") === draftMetadata.followUpBody) {
@@ -2737,12 +2775,29 @@ export async function getFreshGmailCredentials(account: {
   accessToken: string;
   refreshToken: string | null;
   tokenExpiry: Date | null;
+  isActive?: boolean;
 }): Promise<GmailCredentials> {
+  if (account.isActive === false) {
+    throw new Error("Your Gmail connection is disconnected. Please reconnect Gmail in Settings, then try again.");
+  }
   if (account.tokenExpiry && account.tokenExpiry.getTime() < Date.now() + 60_000) {
     if (!account.refreshToken) {
       throw new Error("Gmail access expired. Reconnect Gmail in Settings.");
     }
-    const tokens = await refreshGmailToken(account.refreshToken);
+    let tokens: Awaited<ReturnType<typeof refreshGmailToken>>;
+    try {
+      tokens = await refreshGmailToken(account.refreshToken);
+    } catch (error) {
+      if (isGmailReconnectRequired(error)) {
+        // Google revoked this refresh token for good. Mark the account dead
+        // so sweeps/campaigns stop retrying it and the UI prompts reconnect.
+        await prisma.emailAccount.update({
+          where: { id: account.id },
+          data: { isActive: false }
+        }).catch(() => undefined);
+      }
+      throw error;
+    }
     await prisma.emailAccount.update({
       where: { id: account.id },
       data: {
@@ -2970,6 +3025,7 @@ export async function sendOutreachEmail(input: {
     data: { status: "CONTACTED" }
   });
   await bumpCacheVersion("leads", input.userId);
+  void bumpCacheVersion("inbox-activity", input.userId);
 
   return { message: firstMessage, followUp: firstFollowUp, recipients: recipientResults };
 }
@@ -2980,7 +3036,7 @@ export async function getCompanyOutreachDetail(userId: string, leadId: string) {
   // depends on userId/leadId, so run all eight queries together and bail
   // afterwards if the lead does not belong to this user.
   const [lead, research, messages, emailAccount, apiKey, contactOutCredit, resume, premium] = await Promise.all([
-    prisma.companyLead.findFirst({
+    retryDbRead(() => prisma.companyLead.findFirst({
       where: { id: leadId, userId },
       include: {
         contacts: {
@@ -2990,30 +3046,30 @@ export async function getCompanyOutreachDetail(userId: string, leadId: string) {
           ]
         }
       }
-    }),
+    })),
     getResearchContext(userId, leadId),
-    prisma.outreachMessage.findMany({
+    retryDbRead(() => prisma.outreachMessage.findMany({
       where: { contact: { userId, companyLeadId: leadId } },
       orderBy: { createdAt: "desc" },
       include: {
         contact: { select: { id: true, fullName: true, email: true } },
         followUps: { orderBy: { scheduledFor: "asc" } }
       }
-    }),
-    prisma.emailAccount.findUnique({
+    })),
+    retryDbRead(() => prisma.emailAccount.findUnique({
       where: { userId },
       select: { email: true, isActive: true, tokenExpiry: true }
-    }),
+    })),
     getContactOutKey(userId),
-    prisma.apiCredit.findFirst({
+    retryDbRead(() => prisma.apiCredit.findFirst({
       where: { userId, provider: "contactout", isActive: true },
       orderBy: { createdAt: "desc" },
       select: { metadata: true }
-    }),
-    prisma.resume.findUnique({
+    })),
+    retryDbRead(() => prisma.resume.findUnique({
       where: { userId },
       select: { fileName: true, filePath: true }
-    }),
+    })),
     hasPremiumAccess(userId)
   ]);
   if (!lead) return null;

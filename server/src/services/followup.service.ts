@@ -1,4 +1,5 @@
 import { prisma } from "../config/database.js";
+import { bumpCacheVersion } from "./cache.service.js";
 
 /**
  * Follow-up scheduling rules shared by direct outreach and campaigns.
@@ -155,6 +156,7 @@ export async function cancelFollowUp(userId: string, followUpId: string) {
     const current = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { status: true } });
     return { id: followUpId, status: current?.status ?? existing.status };
   }
+  void bumpCacheVersion("inbox-activity", userId);
   return { id: followUpId, status: "CANCELLED" as const };
 }
 
