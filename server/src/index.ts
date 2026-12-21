@@ -1,6 +1,6 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
-import { prisma, sessionPool } from "./config/database.js";
+import { prisma, sessionPool, startDatabaseKeepAlive, stopDatabaseKeepAlive, warmDatabase } from "./config/database.js";
 import { closeEmailQueue, startEmailWorker } from "./services/email-queue.service.js";
 import { startCampaignWorker, stopCampaignWorker } from "./workers/campaign.worker.js";
 
@@ -13,6 +13,7 @@ async function shutdown() {
   if (server) {
     await new Promise<void>((resolve) => server?.close(() => resolve()));
   }
+  stopDatabaseKeepAlive();
   await Promise.all([
     closeEmailQueue(),
     stopCampaignWorker(),
@@ -23,6 +24,15 @@ async function shutdown() {
 
 process.on("SIGINT", () => void shutdown().then(() => process.exit(0)));
 process.on("SIGTERM", () => void shutdown().then(() => process.exit(0)));
+
+// Prime pooled database connections in the background while the listener
+// comes up, and keep them alive so the first page load does not pay remote
+// TLS/pooler handshakes.
+void warmDatabase()
+  .catch(() => undefined)
+  .then(() => {
+    if (!shuttingDown) startDatabaseKeepAlive();
+  });
 
 void Promise.all([/*startEmailWorker(), startCampaignWorker()*/])
   .then(() => {

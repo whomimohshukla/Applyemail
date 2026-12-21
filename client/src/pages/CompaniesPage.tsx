@@ -418,6 +418,12 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   const draftRequest = useRef(0);
   const lastSavedDraftSig = useRef("");
   const draftSnapshotRef = useRef<{ leadId: string; contactId: string; draft: EmailDraft } | null>(null);
+  const sendingRef = useRef(false);
+  const draftEpoch = useRef(0);
+  const pendingDraftSaves = useRef<Set<Promise<void>>>(new Set());
+  // Set after a partial multi-address send, when the remaining recipients
+  // legitimately need the draft saved even though a SENT copy exists.
+  const allowDraftSaveAfterSend = useRef(false);
   const activeLeadRef = useRef<string | null>(null);
   const autoDiscoveryAttempts = useRef<Set<string>>(new Set());
   const restoredContact = useRef(false);
@@ -448,6 +454,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setDiscoverNotice("");
     setSelectedContactId(null);
     setDraft(null);
+    allowDraftSaveAfterSend.current = false;
     setComposerError("");
     setSendNotice("");
     setManualEmail("");
@@ -546,6 +553,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
   function closeDetail() {
     flushDraftSave();
+    allowDraftSaveAfterSend.current = false;
     activeLeadRef.current = null;
     setSelectedLeadId(null);
     setDetail(null);
@@ -779,46 +787,61 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   }
 
   async function saveDraftNow(leadId: string, contactId: string, snapshot: EmailDraft) {
+    // Once a send starts, never write another draft: the send deletes it.
+    if (sendingRef.current) return;
     const signature = draftSignature(contactId, snapshot);
     if (lastSavedDraftSig.current === signature) return;
     if (!snapshot.subject.trim() && !snapshot.body.trim()) return;
+    const epoch = draftEpoch.current;
     setSavingDraft(true);
-    try {
-      const result = await request<{ draft: OutreachMessageRecord | null }>(
-        `/research/leads/${encodeURIComponent(leadId)}/contacts/${encodeURIComponent(contactId)}/draft-save`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            subject: snapshot.subject,
-            body: snapshot.body,
-            followUpSubject: snapshot.followUpSubject ?? "",
-            followUpBody: snapshot.followUpBody ?? ""
-          })
-        }
-      );
-      lastSavedDraftSig.current = signature;
-      setDraftSavedAt(new Date());
-      setDetail((current) => {
-        if (!current || current.lead.id !== leadId) return current;
-        const contact = current.contacts.find((item) => item.id === contactId);
-        const withoutOld = current.messages.filter((message) => {
-          const meta = message.metadata as Record<string, unknown> | null | undefined;
-          return !(message.contactId === contactId && message.status === "DRAFT" && meta?.directDraft === true);
+    const pending = (async () => {
+      try {
+        const result = await request<{ draft: OutreachMessageRecord | null }>(
+          `/research/leads/${encodeURIComponent(leadId)}/contacts/${encodeURIComponent(contactId)}/draft-save`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              subject: snapshot.subject,
+              body: snapshot.body,
+              followUpSubject: snapshot.followUpSubject ?? "",
+              followUpBody: snapshot.followUpBody ?? "",
+              allowAfterRecentSend: allowDraftSaveAfterSend.current
+            })
+          }
+        );
+        // A send may have finished while this save was in flight. Ignore the
+        // late response so it can't resurrect the draft in the Activity list.
+        if (draftEpoch.current !== epoch) return;
+        lastSavedDraftSig.current = signature;
+        setDraftSavedAt(new Date());
+        setDetail((current) => {
+          if (!current || current.lead.id !== leadId) return current;
+          const contact = current.contacts.find((item) => item.id === contactId);
+          const withoutOld = current.messages.filter((message) => {
+            const meta = message.metadata as Record<string, unknown> | null | undefined;
+            return !(message.contactId === contactId && message.status === "DRAFT" && meta?.directDraft === true);
+          });
+          if (!result.draft) return { ...current, messages: withoutOld };
+          const row: OutreachMessageRecord = {
+            ...result.draft,
+            contact: result.draft.contact?.id
+              ? result.draft.contact
+              : { id: contactId, fullName: contact?.fullName ?? "Contact", email: contact?.email ?? null },
+            followUps: result.draft.followUps ?? []
+          };
+          return { ...current, messages: [row, ...withoutOld] };
         });
-        if (!result.draft) return { ...current, messages: withoutOld };
-        const row: OutreachMessageRecord = {
-          ...result.draft,
-          contact: result.draft.contact?.id
-            ? result.draft.contact
-            : { id: contactId, fullName: contact?.fullName ?? "Contact", email: contact?.email ?? null },
-          followUps: result.draft.followUps ?? []
-        };
-        return { ...current, messages: [row, ...withoutOld] };
-      });
-    } catch {
-      // Leave the signature unchanged so the next edit/flush retries.
+      } catch {
+        // Leave the signature unchanged so the next edit/flush retries.
+      } finally {
+        if (draftEpoch.current === epoch) setSavingDraft(false);
+      }
+    })();
+    pendingDraftSaves.current.add(pending);
+    try {
+      await pending;
     } finally {
-      setSavingDraft(false);
+      pendingDraftSaves.current.delete(pending);
     }
   }
 
@@ -847,6 +870,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   /** Discarding never loses work: the draft is saved first, then closed. */
   function discardDraft() {
     flushDraftSave();
+    allowDraftSaveAfterSend.current = false;
     toast.success("Saved as a draft — reopen this person anytime to continue it.");
     setDraft(null);
     setDraftSavedAt(null);
@@ -863,6 +887,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   function selectContact(contact: OutreachContact, options: { scroll?: boolean } = {}) {
     // Switching person must never lose unsaved writing: flush first.
     if (selectedContact && selectedContact.id !== contact.id) flushDraftSave();
+    if (!selectedContact || selectedContact.id !== contact.id) allowDraftSaveAfterSend.current = false;
     draftRequest.current += 1;
     setSelectedContactId(contact.id);
     setDrafting(false);
@@ -1118,15 +1143,25 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
   async function sendEmail() {
     if (!selectedLeadId || !selectedContact || !draft) return;
+    if (sendingRef.current) return;
     if (selectedSendEmails.length === 0) {
       setComposerError("Tick at least one email address on the left to send to.");
       return;
     }
     const targets = [...selectedSendEmails];
+    sendingRef.current = true;
+    draftEpoch.current += 1;
+    allowDraftSaveAfterSend.current = false;
     setSending(true);
+    setSavingDraft(false);
     setComposerError("");
     setSendNotice("");
     try {
+      // Let any draft save already in flight finish before sending, so it
+      // can't land after the send deletes the draft and recreate it.
+      if (pendingDraftSaves.current.size > 0) {
+        await Promise.allSettled([...pendingDraftSaves.current]);
+      }
       const result = await request<{
         recipients?: Array<{ email: string; status: string; error?: string }>;
       }>(`/research/leads/${encodeURIComponent(selectedLeadId)}/contacts/${encodeURIComponent(selectedContact.id)}/send`, {
@@ -1156,6 +1191,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         const detailText = failed.map((item) => `${item.email}${item.error ? ` — ${item.error}` : ""}`).join(" · ");
         setComposerError(`Sent to ${delivered.length} of ${targets.length} addresses. Couldn't send to: ${detailText}. The draft is still here — fix those and send again.`);
         toast.error(`Sent to ${delivered.length} of ${targets.length} addresses.`);
+        // The send cleared the server draft; persist the retry copy again
+        // through the normal auto-save path now that sending is ending.
+        allowDraftSaveAfterSend.current = true;
+        lastSavedDraftSig.current = "";
         return;
       }
 
@@ -1169,6 +1208,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         targets.length > 1 ? `Email sent to all ${targets.length} addresses.` : `Email sent to ${selectedContact.fullName}.`,
         { description: "A follow-up is scheduled in 4 days if there's no reply." }
       );
+      draftSnapshotRef.current = null;
+      lastSavedDraftSig.current = "";
+      setDraftSavedAt(null);
       setSelectedContactId(null);
       setDraft(null);
       setComposerStep(1);
@@ -1176,9 +1218,13 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
       setPolishNotice("");
       setPolishError("");
     } catch (sendError) {
+      // If the send failed after the server cleared the draft (or before it
+      // reached Gmail), make sure the next auto-save persists the copy again.
+      lastSavedDraftSig.current = "";
       setComposerError(sendError instanceof Error ? sendError.message : "Could not send this email.");
       toast.error(sendError instanceof Error ? sendError.message : "Could not send this email.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -3037,6 +3083,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
           "Sending from your Gmail",
           "Scheduling the follow-up"
         ]}
+        footnote={
+          selectedSendEmails.length > 1
+            ? "Each ticked address gets its own copy and follow-up. Keep this tab open."
+            : "Sending from your Gmail with your resume attached. Keep this tab open."
+        }
       />
     </main>
   );
