@@ -11,6 +11,7 @@ export const LOADER_START_EVENT = "applyemail:loader-start";
 export const LOADER_STOP_EVENT = "applyemail:loader-stop";
 export const RUNS_CHANGED_EVENT = "applyemail:runs-changed";
 export const BILLING_CHANGED_EVENT = "applyemail:billing-changed";
+export const ACTIVITY_CHANGED_EVENT = "applyemail:activity-changed";
 
 export type ToastKind = "success" | "error" | "info" | "warning";
 
@@ -70,4 +71,10 @@ export function startGlobalLoading() {
 export function stopGlobalLoading() {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(LOADER_STOP_EVENT));
+}
+
+
+export function notifyActivityChanged() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(ACTIVITY_CHANGED_EVENT));
 }

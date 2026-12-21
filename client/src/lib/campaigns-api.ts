@@ -94,6 +94,12 @@ export interface CampaignStats {
   replyRate: number;
 }
 
+export interface BulkRecipientRequest {
+  email: string;
+  name?: string;
+  company?: string;
+}
+
 export interface CreateCampaignRequest {
   name: string;
   subject: string;
@@ -104,6 +110,8 @@ export interface CreateCampaignRequest {
   followUpDays?: number;
   followUpTemplate?: string;
   contactIds: string[];
+  /** Paste-a-list recipients; the server finds or creates their contacts/companies. */
+  bulkRecipients?: BulkRecipientRequest[];
 }
 
 export async function createCampaign(data: CreateCampaignRequest): Promise<{ success: boolean; campaign: Campaign }> {
