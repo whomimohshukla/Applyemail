@@ -26,7 +26,14 @@ const createCampaignSchema = z.object({
   followUpEnabled: z.boolean().default(false),
   followUpDays: z.number().min(1).max(30).default(7),
   followUpTemplate: z.string().optional(),
-  contactIds: z.array(z.string()).min(1).max(1000),
+  contactIds: z.array(z.string()).max(1000).default([]),
+  bulkRecipients: z.array(z.object({
+    // Underscores in domains (e.g. alesayi_motors.com) appear in real HR
+    // lists, so accept the same shape the client parser extracts.
+    email: z.string().trim().regex(/^[A-Za-z0-9._%+-]+@[A-Za-z0-9._-]+\.[A-Za-z]{2,}$/).max(320),
+    name: z.string().trim().max(120).optional(),
+    company: z.string().trim().max(120).optional(),
+  }).strict()).max(200).optional(),
   drafts: z.array(z.object({
     contactId: z.string().min(1).max(64),
     subject: z.string().min(1).max(200),
@@ -133,7 +140,7 @@ export const getUserCampaigns: RequestHandler = async (req, res, next) => {
     // Every mutation handler below bumps the version; background worker
     // progress (sent counts) can lag by at most the TTL, and the detail
     // page is always read fresh.
-    const payload = await cachedVersioned("campaigns", userId, status ? `status:${status.toUpperCase()}` : "all", 20, async () => {
+    const payload = await cachedVersioned("campaigns", userId, status ? `status:${status.toUpperCase()}` : "all", 60, async () => {
       const campaigns = await prisma.campaign.findMany({
         where,
         orderBy: { createdAt: "desc" },

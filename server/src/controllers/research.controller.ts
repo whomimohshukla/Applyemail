@@ -64,7 +64,7 @@ export const getResume: RequestHandler = async (req, res, next) => {
     const userId = req.session.userId!;
     // The parsed profile is re-read on every workspace/quick-send/supply
     // load; cache the wire payload and invalidate on upload/edit below.
-    const payload = await cached(`resume:${userId}`, 60, async () => {
+    const payload = await cached(`resume:${userId}`, 300, async () => {
       const resume = await prisma.resume.findUnique({
         where: { userId },
         select: { fileName: true, profile: true, updatedAt: true }
@@ -122,7 +122,7 @@ export const updateResumeProfile: RequestHandler = async (req, res, next) => {
 export const getResearchPreferences: RequestHandler = async (req, res, next) => {
   try {
     const userId = req.session.userId!;
-    const payload = await cached(`preferences:${userId}`, 60, async () => {
+    const payload = await cached(`preferences:${userId}`, 300, async () => {
       const preferences = await prisma.researchPreferences.findUnique({
         where: { userId }
       });
@@ -461,7 +461,7 @@ export const getResearchRuns: RequestHandler = async (req, res, next) => {
     // Research page on every load. The versioned cache collapses those
     // duplicate reads; the stale-PENDING cleanup now runs at most once per
     // cache window instead of as a write query on every GET.
-    const payload = await cachedVersioned("runs", userId, "list", 30, async () => {
+    const payload = await cachedVersioned("runs", userId, "list", 120, async () => {
       await prisma.researchRun.updateMany({
         where: {
           userId,

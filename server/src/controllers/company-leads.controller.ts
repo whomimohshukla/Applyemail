@@ -15,7 +15,7 @@ export const getCompanyLeads: RequestHandler = async (req, res, next) => {
     // cached per user and version-bumped whenever leads change (new runs,
     // status edits, outreach). The select also drops server-only columns
     // (userId, normalizedKey) that the client never renders.
-    const payload = await cachedVersioned("leads", userId, "list", 60, async () => {
+    const payload = await cachedVersioned("leads", userId, "list", 300, async () => {
       const leads = await prisma.companyLead.findMany({
         where: { userId },
         orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
