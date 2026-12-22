@@ -1,446 +1,526 @@
 # ApplyEmail
 
-**AI-powered company discovery and professional outreach intelligence.**
+**AI-powered company research and professional outreach workspace.**  
+Turn your resume into an evidence-backed shortlist of companies, find the right people, write a personal email grounded in your experience, send it from your own Gmail, and let one polite follow-up go out only if nobody replies.
 
-## Implemented now
+[![CI](https://github.com/whomimohshukla/Applyemail/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/whomimohshukla/Applyemail/actions/workflows/ci.yml)
+[![Deploy production](https://github.com/whomimohshukla/Applyemail/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/whomimohshukla/Applyemail/actions/workflows/deploy.yml)
+[![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=111111)](https://react.dev/)
+[![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Expo](https://img.shields.io/badge/Expo-SDK_58-000020?logo=expo&logoColor=white)](https://expo.dev/)
 
-ApplyEmail includes a React + TypeScript client styled with Tailwind CSS and an
-Express + TypeScript API. Accounts use Google or LinkedIn OpenID Connect or
-passwordless email verification. Signed-in users can upload a PDF or DOCX
-resume, review and correct its extracted profile, save default research
-preferences, review their prompt and structured filters before a search, choose
-an AI model, and search public sources for matching companies. Results include
-source links, fit explanations, and available team/location details. Research
-history, resume profiles, preferences, and account data are stored in PostgreSQL
-with Prisma.
+![ApplyEmail workspace preview](marketing/applyemail-hero-tour-poster.jpg)
 
-Resume analysis extracts a compact profile, including skills, roles, projects,
-and concrete achievements. Company research uses this profile directly rather
-than requiring a vector database or embedding calls. The LangChain research
-agent uses Tavily web search across company, startup-directory, and job-board
-queries, then asks the selected model for at least 10 evidence-backed
-companies. The first model choices are OpenAI GPT-4.1 mini and Google Gemini 2.5
-Flash. Configure `OPENAI_API_KEY` and/or `GEMINI_API_KEY` to show the
-corresponding chat models; `GOOGLE_GENERATIVE_AI_API_KEY` remains a
-compatibility fallback. Model calls and live web search require server-side API
-keys; keys are never sent to the browser.
-Company results are limited to evidence returned by web search, but should be
-checked by the user before acting on them.
-Hiring signals come from public search snippets: a listing signal must be
-checked at its source because it may be stale. If no listing is found, the
-result says so without claiming the company is not hiring; users can still
-decide to contact it directly. Search aims for at least 10 companies, but
-returns fewer rather than inventing companies when evidence or strict filters
-do not support the target.
-Team size is a preference by default: companies with unknown size are not
-excluded unless a maximum team-size filter is explicitly set. When a size,
-industry, location, or remote-work filter is set, matching results must meet
-that filter based on the returned company details.
+## Table of contents
 
-Research results are deduplicated against a per-user company database using
-normalized website domains and company-name aliases. Repeated matches are marked
-as seen, and each lead can be tracked as new, watching, contacted, or dismissed.
-Company discovery and the searchable, filterable company database live on
-separate pages. Research results are saved automatically; repeated companies
-update the existing row rather than creating duplicate entries. The discovery
-page guides users through resume, search review, and results; results are shown
-inline with source links. Research attempts are saved in PostgreSQL before the
-AI search starts, so failed and interrupted runs remain visible in the recent
-searches list. The history list fetches lightweight summaries; full result
-evidence is loaded only when a search is opened. Redis is reserved for
-ephemeral OTP/rate-limit data and background email jobs rather than durable
-search history.
+- [What is implemented](#what-is-implemented)
+- [Product tour](#product-tour)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [Repository layout](#repository-layout)
+- [Quick start (local development)](#quick-start-local-development)
+- [Environment variables](#environment-variables)
+- [Scripts](#scripts)
+- [API overview](#api-overview)
+- [Plans and quotas](#plans-and-quotas)
+- [Mobile app](#mobile-app)
+- [Deployment](#deployment)
+- [Security and privacy](#security-and-privacy)
+- [Verification and known limits](#verification-and-known-limits)
+- [Project documents](#project-documents)
 
-The Prisma migrations must be applied before starting a fresh or updated
-database. In particular, the research-preferences migration adds the saved
-defaults used by the workspace.
+## What is implemented
 
-## Planned, not yet available
+ApplyEmail is a full-stack web workspace with a React + TypeScript client, an
+Express + TypeScript API, PostgreSQL + Prisma persistence, Redis-backed caching
+and rate limits, BullMQ background jobs, and a companion Expo React Native app.
 
-The local, git-ignored `plan.md` describes the intended product, not a list of
-features already shipped. This README is the shareable project status. The
-current implementation does **not** yet find professional contacts, generate
-or send outreach messages, connect email accounts, synchronize replies,
-schedule follow-ups, or monitor companies. It also does not yet interpret arbitrary
-natural-language prompts into an independently generated specification;
-users review and set the structured filters themselves. Do not rely on these
-capabilities until they are explicitly implemented and documented here.
+| Area | Status | What it does |
+| --- | --- | --- |
+| Authentication | ✅ Implemented | Passwordless email one-time codes through SMTP, Google and LinkedIn OpenID Connect (when configured), signed 7-day sessions (`applyemail.sid`), Redis read-through + PostgreSQL session store, sign out, account deletion. Native clients receive the signed session cookie for SecureStore. |
+| Account and profile | ✅ Implemented | Display name and profile photo, sign-in methods, billing, Gmail integration, optional personal ContactOut key, and delete-account flow in Settings. |
+| Resume intelligence | ✅ Implemented | Upload a PDF or DOCX (up to 8 MB), extract a compact profile (headline, skills, roles, projects, achievements, contact details), review and edit the extracted profile, download the stored resume file, save default search preferences. |
+| Company research | ✅ Implemented | LangChain research agent using live web search plus OpenAI/Google Gemini models. Returns evidence-backed companies with fit score, fit explanation, hiring signals, team/location details, and source links. Supports industry, location, max team size, and remote-friendly filters. Searches aim for 10+ companies but return fewer rather than inventing results. |
+| Research history and leads | ✅ Implemented | Per-user company database deduplicates companies by normalized domain and aliases; repeated discoveries are marked as seen. Track each lead as `new`, `watching`, `contacted`, or `dismissed`. Failed and interrupted research attempts remain visible in history. |
+| Lead Finder | ✅ Implemented | Paste a LinkedIn person/company URL, a company website, a person name, or a company name. Resolves the real company, gathers public evidence, and ranks the best-fit people to contact. Research works on every plan; saving contacts uses the normal contact pipeline. |
+| People and contacts | ✅ Implemented | Discover named founders, executives, recruiters, and senior team members from public sources. Starter/Pro unlock verified work emails and phone numbers via ContactOut (platform-managed access, with an optional personal key fallback). Contacts directory supports search, enrichment, primary-email selection, and LinkedIn lookup. |
+| Quick Send | ✅ Implemented | Paste a job post, LinkedIn post, DM, or email thread. Email addresses and phone numbers are extracted deterministically from the pasted text (never invented), the company is verified with live evidence, and the details stay editable. Generates a short post-specific email, supports resume attachment, Gmail sending, and `wa.me` WhatsApp chat links when the post contains a phone number (no WhatsApp account is connected to ApplyEmail). |
+| Email drafting | ✅ Implemented | Personalized outreach grounded in the resume and company evidence, plain-text email rules, editable subject/body, tone and length polish (warm, professional, concise, direct; shorter options), resume attachment, and server-side signature block. |
+| Gmail sending | ✅ Implemented | Each user connects their own Gmail through Google OAuth. Emails carry the user's resume and are sent only after explicit approval. Gmail reconnect handling surfaces expired/revoked tokens. |
+| Automatic follow-ups | ✅ Implemented | One follow-up per sent email, scheduled after a configurable delay (4 days for direct/Quick Send, 7 days default for campaigns). Follow-ups are skipped/cancelled when a Gmail reply is detected, and can also be cancelled from the Follow-ups page. |
+| Follow-ups inbox | ✅ Implemented | Syncs Gmail replies, shows conversation threads and activity, lets the user draft an AI reply, edit it, send it from the same thread, and schedule or reschedule a follow-up. |
+| Campaigns | ✅ Implemented | Create campaigns for one company (pick people) or use **Bulk email list** mode to paste HR addresses across companies. Per-recipient editable AI drafts, resume attachment, `{{companyName}}` personalization in bulk mode, test emails, start/pause/resume/cancel controls, send delays, campaign stats, and optional follow-up configuration. |
+| Sent history | ✅ Implemented | Searchable record of sent outreach with full message view, saved addresses, reply state, and follow-up state. |
+| All details records and export | ✅ Implemented | Flat table of every sent email with person, company, industry, website, email/other emails, phone, LinkedIn, subject, status, reply state/dates, resume, campaign, and follow-up state. Exports to CSV, PDF, and Word (DOCX) with owner attribution/watermarks on PDF/Word. |
+| Assistant (Ava) | ✅ Implemented | Signed-in product assistant chat that answers using the current product facts and the user's name/headline; rate limited and configured through the AI keys. |
+| Plans and billing | ✅ Implemented | Free, Starter, and Pro plans with monthly search quotas and a shared daily safety cap. Razorpay checkout and signature verification when Razorpay keys are configured; test/demo activation when they are not. Admin accounts can be granted unlimited access with `ADMIN_EMAILS`. |
+| Mobile app | ✅ Implemented | Expo SDK 58 / React Native app for iOS, Android, and web with Research, Companies, Quick Send, Outreach (campaigns + sent), and You (profile, Gmail, resume, billing, assistant, delete account). Uses the same API and shares accounts/data with the web app. |
+| Deployment and CI | ✅ Configured | GitHub Actions CI typechecks, builds, blocks critical production dependency vulnerabilities, and scans for leaked secrets. A separate production deploy workflow ships to an EC2 + nginx + PM2 target with rollback and health checks. |
 
-Email sign-in uses a one-time code sent through SMTP; successful sign-ins queue
-a security notification. Expiring codes and rate limits use Redis, and email
-delivery uses a BullMQ worker. Sessions remain in PostgreSQL. API input is
-validated with Zod.
+### What ApplyEmail is not
 
-The client uses a small feature-oriented structure: `pages/` holds full
-screens, `components/` holds reusable UI, `lib/` contains API helpers, and
-`types/` contains shared client types. The homepage, company preview, cards,
-navigation, and settings are kept separate rather than combined in `App.tsx`.
+- It is **not** a bulk cold-email blaster. Company matches must be grounded in public evidence, and every email is reviewed by the user before sending.
+- It does **not** invent companies, email addresses, people, job openings, or personalization. When evidence is thin, it returns fewer results or reports the gap.
+- It does **not** guarantee that a provider-sourced email is deliverable or that a contact still works at a company. Always check important claims at the source before acting.
+- It is **not** a job board or resume builder. It is a research-first outreach workspace.
 
-### Run locally
+## Product tour
 
-1. Install Node.js 20+ and run `npm install` from the repository root.
-2. Start local Redis with `npm run redis:up` or
-   `docker compose up -d applyemail-redis`. BullMQ uses this Redis instance for
-   email jobs, while OTP challenges and rate-limit counters use expiring Redis
-   keys; OTP resend throttling is also enforced there. The worker runs with the
-   API, so no separate BullMQ container is needed. Stop Redis with
-   `npm run redis:down`.
-3. Create a PostgreSQL database named `applyemail`.
-4. Copy `server/.env.example` to `server/.env`, set `DATABASE_URL` and a
-   random `SESSION_SECRET` of at least 32 characters. Add
-   `OPENAI_API_KEY` and/or `GEMINI_API_KEY` for resume analysis. Add
-   `TAVILY_API_KEY` to enable company web search. Add the Google
-   and LinkedIn OAuth credentials if you want those sign-in options. Google
-   sign-in (`GOOGLE_CLIENT_ID`) is separate from the Gemini model key. Create
-   model keys from [OpenAI Platform](https://platform.openai.com/api-keys) and
-   [Google AI Studio](https://aistudio.google.com/apikey); put them only in
-   `server/.env` and restart the API. The workspace only lists providers whose
-   key is configured.
-5. Register these provider callback URLs:
-   - Google: `http://localhost:4000/api/v1/auth/google/callback`
-   - LinkedIn: `http://localhost:4000/api/v1/auth/linkedin/callback`
-6. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
-   `SMTP_PASSWORD`, and `SMTP_FROM` with your mail provider's settings
-   (`SMTP_PASS` is also accepted). SMTP is required for email verification and
-   login notification emails. For providers that use an account password, use
-   an app-specific password where available; never commit `server/.env`.
-7. Apply the checked-in database migrations with
-   `cd server && npx prisma migrate deploy`, then return to the repository root
-   and run `npm run dev`.
+- **Landing page:** public product overview, pricing, FAQ, and a 2-minute tour modal.
+- **Web workspace routes:**
+  - `/workspace` — Research: resume, search criteria, model choice, results, history, recent searches
+  - `/lead-finder` — Lead Finder: paste a link or name, verify company, rank contacts, save
+  - `/quick-send` — Quick Send: paste a post, review extracted details, draft, send or chat on WhatsApp
+  - `/companies` — saved companies, filters, company detail, people discovery, email/phone lookup, drafts, send
+  - `/campaigns` and `/campaigns/:id` — campaign builder, bulk recipient mode, per-recipient drafts, controls, stats
+  - `/follow-ups` — sent threads, Gmail replies, reply drafts, follow-up scheduling/cancellation
+  - `/sent` — sent outreach history
+  - `/records` — All details register with CSV/PDF/DOCX exports
+  - `/contacts` — searchable people directory
+  - `/billing` — plans, usage, checkout, cancel/switch
+  - `/settings` — profile, sign-in methods, Gmail, ContactOut key, plan, delete account
+  - `/login` and `/signup` — passwordless email, Google, and LinkedIn sign-in
 
-The client is available at `http://localhost:5173`; the API health check is
-`http://localhost:4000/api/v1/health`. OAuth providers must be configured
-before those provider options can be used. In production, serve the client and
-API over HTTPS and configure the API's `CLIENT_URL`, `API_URL`, and
-`DATABASE_URL` accordingly.
+## Architecture
 
-For the free-tier AWS EC2 deployment (nginx + PM2 + Let's Encrypt + GitHub
-Actions), follow **[DEPLOYMENT.md](DEPLOYMENT.md)**. The short version:
-`deploy/setup-ec2.sh` bootstraps the instance, `.github/workflows/deploy.yml`
-ships every push to `main`, and `.github/workflows/ci.yml` gates typecheck,
-build, dependency, and secret scans.
+```mermaid
+flowchart LR
+    WEB[React web app<br/>Vite + TypeScript]
+    MOB[Expo mobile app<br/>iOS · Android · Web]
+    NGINX[nginx / HTTPS]
+    API[Express API<br/>Zod validation · sessions · rate limits]
+    PG[(PostgreSQL<br/>Prisma)]
+    REDIS[(Redis<br/>cache · sessions · rate limits · queues)]
+    WORKER[BullMQ workers<br/>email + campaigns]
+    AI[OpenAI / Google Gemini]
+    SEARCH[Tavily / TinyFish / Steel]
+    GMAIL[Gmail API]
+    SMTP[SMTP]
+    CO[ContactOut]
+    PAY[Razorpay]
 
-The public landing page keeps product information separate from authentication.
-Use `/signup` to create an account with a name and verified email, or `/login`
-to sign in with a verified email. Both screens also offer Google and LinkedIn.
-After signing in, use `/workspace` to upload a resume and run company research;
-`/settings` manages account details.
-
-ApplyEmail currently helps people discover companies worth researching and
-understand why those companies may be relevant to their experience. Contact
-discovery and outreach management are planned extensions.
-
-It is not simply a bulk cold-email sender, a job board, or a resume
-builder. It is a research-first workspace for finding professional
-opportunities---even when a company has not published a vacancy.
-
-## Product direction
-
-A user provides an existing resume, reviews their saved search defaults, and
-describes the kinds of companies they want to reach. ApplyEmail researches
-matching companies, gathers evidence about them, and presents an explainable
-shortlist. Additional capabilities below are product direction unless listed
-under "Implemented now."
-
-For each company, the user can understand:
-
--   What the company does and which industry it operates in.
--   Where it is based and what work arrangements it supports, when this
-    information is available.
--   Its approximate size and relevant team or technology signals, when
-    supported by sources.
--   Whether a relevant vacancy was found, no vacancy was found, or
-    hiring status is unknown.
--   Why the company may be relevant to the user's experience and goals.
--   Which founders, technical leaders, recruiters, or other contacts may
-    be appropriate to approach.
--   Which sources support the information and when it was last checked.
-
-The user can then review contacts, prepare a personalized message,
-approve it, and manage the resulting conversation and follow-up.
-
-## Product principles
-
-1.  **Research before outreach.** Understand the company and the
-    recipient before suggesting a message.
-2.  **Evidence over guesses.** Important claims should have source URLs,
-    retrieval dates, and clear verification states.
-3.  **Human control.** The user reviews contacts and messages and
-    explicitly approves sending.
-4.  **Hiring is not a requirement.** A company can be a relevant
-    outreach opportunity even without a published job opening.
-5.  **Persistent work history.** Previously researched companies,
-    sources, contacts, messages, and follow-ups remain organized.
-6.  **Clear uncertainty.** Distinguish verified, partially verified,
-    conflicting, stale, and unknown information.
-7.  **Respectful outreach.** Avoid fabricated personalization,
-    misleading claims, spam-like behavior, and unwanted repeat contact.
-
-## Main user journey
-
-1.  **Add a resume.** The user uploads an existing resume. ApplyEmail
-    extracts relevant experience, skills, projects, and technologies
-    into structured information that can be reviewed and corrected.
-2.  **Describe the search.** The user writes a natural-language request,
-    for example:\
-    *"Find early-stage healthcare and AI companies in the USA with small
-    teams. I prefer remote-friendly companies and want to approach
-    founders or technical leaders. They do not need to be hiring."*
-3.  **Apply preferences.** ApplyEmail combines the current request with
-    saved defaults such as preferred countries, work mode, company size,
-    industries, and exclusions. Search-specific instructions can
-    override defaults.
-4.  **Review the search interpretation.** The user sees the structured
-    criteria ApplyEmail understood and can edit them before research
-    starts.
-5.  **Research companies.** ApplyEmail discovers candidate companies,
-    checks their official websites and other relevant sources, and
-    collects company, team, hiring, and contact information.
-6.  **Verify and rank.** Results are deduplicated, checked against hard
-    constraints, assessed for evidence quality, and ranked for relevance
-    to the user's resume and preferences.
-7.  **Explore results.** The user reviews company profiles, match
-    explanations, sources, job findings, and potential contacts.
-8.  **Prepare outreach.** ApplyEmail generates a contextual draft using
-    relevant resume experience and verified company information.
-9.  **Approve and manage communication.** The user reviews and approves
-    messages, connects supported email accounts, and tracks sent
-    messages, replies, and follow-ups.
-10. **Return to previous research.** The user can revisit saved
-    companies, rerun searches, refresh information, and monitor changes.
-
-## Architecture overview
-
-ApplyEmail is organized as a modular application with a user-facing
-workspace, an application layer, background research processing,
-persistent data storage, and external information providers.
-
-``` mermaid
-flowchart TB
-    USER[User]
-    UI[ApplyEmail Workspace]
-    API[Application API]
-    AUTH[Identity and Access]
-    RESUME[Resume Intelligence]
-    SEARCH[Search and Preferences]
-    RESEARCH[Research Orchestrator]
-    WORKER[Background Research Workers]
-    DISCOVERY[Company Discovery]
-    COMPANY[Company Research]
-    HIRING[Hiring Intelligence]
-    CONTACT[Contact Discovery]
-    VERIFY[Evidence Verification]
-    MATCH[Matching and Ranking]
-    OUTREACH[Outreach Workspace]
-    EMAIL[Email and Conversation Tracking]
-    FOLLOWUP[Follow-up and Monitoring]
-    DB[(Persistent Application Data)]
-    FILES[(Private File Storage)]
-    SOURCES[Search Providers and Public Sources]
-    PEOPLE[Contact and Email Data Providers]
-    MAIL[Connected Email Provider]
-
-    USER --> UI
-    UI <--> API
-    API --> AUTH
-    API --> RESUME
+    WEB --> NGINX
+    MOB --> API
+    NGINX --> API
+    API --> PG
+    API --> REDIS
+    API --> WORKER
+    WORKER --> REDIS
+    WORKER --> GMAIL
+    API --> AI
     API --> SEARCH
-    API --> OUTREACH
-    API <--> DB
-    RESUME --> FILES
-    RESUME --> DB
-    SEARCH --> RESEARCH
-    RESEARCH --> DB
-    RESEARCH --> WORKER
-    WORKER --> DISCOVERY
-    DISCOVERY --> SOURCES
-    DISCOVERY --> COMPANY
-    COMPANY --> SOURCES
-    COMPANY --> HIRING
-    HIRING --> SOURCES
-    COMPANY --> CONTACT
-    CONTACT --> PEOPLE
-    HIRING --> VERIFY
-    CONTACT --> VERIFY
-    COMPANY --> VERIFY
-    VERIFY --> MATCH
-    MATCH --> DB
-    OUTREACH --> DB
-    OUTREACH --> MAIL
-    MAIL --> EMAIL
-    EMAIL --> DB
-    FOLLOWUP --> DB
-    FOLLOWUP --> WORKER
+    API --> GMAIL
+    API --> SMTP
+    API --> CO
+    API --> PAY
 ```
 
-### Architectural responsibilities
+### Request and data flow
 
--   **Workspace:** Collects the resume, search request, preferences, and
-    user decisions; displays progress and research results.
--   **Application API:** Enforces authentication, validation,
-    permissions, and business rules. It creates research sessions and
-    exposes results to the workspace.
--   **Resume intelligence:** Extracts and stores structured information
-    from the user's existing resume. It does not replace the resume with
-    a profile-building product.
--   **Search and preferences:** Interprets natural-language requests,
-    combines them with saved preferences, and creates a reviewable
-    search specification.
--   **Research orchestrator:** Coordinates the stages of a research
-    session and tracks its status, progress, errors, and outputs.
--   **Background workers:** Perform slower or rate-limited work outside
-    the request-response cycle. Independent research tasks can run
-    concurrently.
--   **Company discovery and research:** Finds candidate organizations
-    and gathers information from official websites and other relevant
-    sources.
--   **Hiring intelligence:** Checks career pages and supported job
-    sources. It records findings without assuming that an absence of
-    results proves a company is not hiring.
--   **Contact discovery:** Finds relevant professional contacts through
-    permitted sources and enrichment providers. Contact data is stored
-    with its provenance.
--   **Evidence verification:** Checks claims, records source references
-    and retrieval dates, and identifies missing, conflicting, or stale
-    information.
--   **Matching and ranking:** Applies explicit user constraints and
-    produces explainable relevance scores. It keeps hard exclusions
-    separate from soft preferences.
--   **Outreach workspace:** Creates drafts grounded in the user's
-    experience and the selected company's evidence. Sending requires
-    user approval.
--   **Email and conversation tracking:** Associates messages, threads,
-    and replies with the relevant company and contact.
--   **Follow-up and monitoring:** Organizes reminders and refreshes
-    previously researched companies or job information.
--   **Persistent data:** Stores canonical company records separately
-    from individual research sessions, alongside sources, evidence,
-    contacts, jobs, messages, and activity history.
+1. **Web or mobile client** calls `/api/v1/*` with the session cookie.
+2. **Express middleware** applies CORS allowlisting, Helmet headers, request logging with query-secret redaction, JSON size limits, session loading, same-origin CSRF protection, API rate limits, and route-level auth/premium/plan checks.
+3. **Research** fetches a resume profile and prompt, runs live web search, asks the configured model for evidence-backed companies, normalizes/deduplicates results against the user's company leads, stores the run and companies, and returns sources and scores.
+4. **Outreach** discovers contacts, optionally enriches verified email/phone through ContactOut on premium plans, generates editable drafts, and sends plain-text emails via the user's connected Gmail with the resume attached.
+5. **Jobs and follow-ups** run in BullMQ workers started with the API process. Scheduled emails are processed periodically; follow-ups run once and are skipped/cancelled when Gmail shows a reply.
+6. **Redis** is the fast path for sessions, response caches, OTP challenges, OAuth state, rate-limit counters, and pending billing orders; PostgreSQL remains authoritative and sessions fall back to Postgres if Redis is unavailable.
 
-## Research workflow
+## Tech stack
 
-``` mermaid
-flowchart TD
-    A[Resume and User Request] --> B[Load Saved Preferences]
-    B --> C[Interpret Natural Language]
-    C --> D[Create Structured Search Criteria]
-    D --> E{User Confirms Criteria?}
-    E -->|Edit| C
-    E -->|Confirm| F[Create Research Session]
-    F --> G[Discover Candidate Companies]
-    G --> H[Normalize and Deduplicate]
-    H --> I[Research Company Information]
-    I --> J[Check Careers and Job Sources]
-    I --> K[Discover Relevant Contacts]
-    J --> L[Verify Claims and Sources]
-    K --> L
-    L --> M[Apply Hard Constraints]
-    M --> N[Assess Resume and Preference Fit]
-    N --> O[Rank and Explain Results]
-    O --> P[Save Research Results]
-    P --> Q[User Reviews Company and Contact]
-    Q --> R[Prepare Outreach Draft]
-    R --> S[User Reviews and Approves]
-    S --> T[Send Through Connected Email]
-    T --> U[Track Conversation and Follow-up]
+| Layer | Technology |
+| --- | --- |
+| Web client | React 18, TypeScript 5.7, Vite 6, Tailwind CSS 4, lucide-react, native History API router with route-level code splitting |
+| API | Node.js 22, Express 5, TypeScript, Zod 4, Helmet, CORS, compression |
+| Auth and sessions | Email OTP via SMTP, `openid-client` Google/LinkedIn OIDC, express-session cookie, Redis + PostgreSQL session store |
+| Data | PostgreSQL, Prisma 6 migrations, Redis 7, BullMQ 6 |
+| AI and search | LangChain, OpenAI GPT-4.1 mini, Google Gemini Flash models, Tavily / TinyFish / Steel web search fallback chain |
+| Integrations | Gmail API (send, read, threads, replies), ContactOut, Razorpay, SMTP |
+| Email/export | Nodemailer, PDFKit, docx, CSV |
+| Mobile | Expo SDK 58, React Native 0.88, React 19, Expo Router, TanStack Query, Expo SecureStore, Expo Document Picker |
+| Deployment | GitHub Actions, Ubuntu 24.04 EC2, nginx, PM2, Let's Encrypt, Neon PostgreSQL, Redis |
+| Fonts/assets | Local DM Sans / DM Mono / Instrument Serif font files served from the client |
+
+## Repository layout
+
+```text
+Applyemail/
+├── client/                       # React + Vite web app
+│   ├── src/
+│   │   ├── components/           # header, workspace shell, cards, modals, tour, assistant
+│   │   ├── lib/                  # typed API helpers per feature
+│   │   ├── pages/                # Home, Auth, Research, Lead Finder, Quick Send,
+│   │   │                         # Companies, Contacts, Campaigns, Follow-ups, Sent, Records,
+│   │   │                         # Billing, Settings
+│   │   └── types/
+│   └── public/                   # logo, fonts, reveal script
+├── server/                       # Express + TypeScript API
+│   ├── prisma/
+│   │   ├── schema.prisma         # users, resumes, research, leads, contacts, campaigns,
+│   │   │                         # messages, follow-ups, subscriptions, sessions, credits
+│   │   └── migrations/           # 15 checked-in PostgreSQL migrations
+│   └── src/
+│       ├── config/               # env validation, Prisma, Redis, sessions, OAuth
+│       ├── controllers/          # HTTP handlers for each domain
+│       ├── middleware/           # auth, premium plan gate, origin guard, Redis rate limits
+│       ├── models/               # user and auth/cache helpers
+│       ├── routes/               # /api/v1 routers
+│       ├── services/             # research, search, outreach, quick send, campaigns,
+│       │                         # follow-ups, Gmail, ContactOut, billing, records, exports
+│       └── workers/              # BullMQ campaign/follow-up scheduler
+├── mobile-expo/                  # Expo React Native app (separate README)
+├── deploy/                       # EC2 setup, nginx config, PM2 ecosystem, remote deploy script
+├── marketing/                    # product-tour videos and poster images
+├── .github/workflows/
+│   ├── ci.yml                    # typecheck, build, dependency audit, secret scan
+│   └── deploy.yml                # production deploy to EC2
+├── DEPLOYMENT.md                 # production runbook
+├── docker-compose.yml            # local Redis
+└── ApplyEmail-Project-Explanation.pdf
 ```
 
-## Evidence and verification model
+## Quick start (local development)
 
-ApplyEmail should not treat every extracted statement as a confirmed
-fact. Each important claim should be represented with:
+### Prerequisites
 
--   The subject it describes, such as a company, job, or contact.
--   The claim itself, such as location, employee range, role, or hiring
-    status.
--   The source URL and source type.
--   The date and time it was retrieved.
--   A verification state: verified, partially verified, conflicting,
-    stale, or unknown.
--   Optional confidence or quality indicators with a documented meaning.
+- **Node.js 22** and npm (CI uses Node 22; Node 20+ generally works for the workspaces)
+- **PostgreSQL** reachable through `DATABASE_URL`
+- **Redis 7** — either Docker or a local server
+- Optional provider accounts/keys for AI research, live search, Gmail sending, ContactOut, Razorpay, and SMTP
 
-Hiring findings should use distinct states:
+### 1. Clone and install
 
--   **Hiring found:** A relevant, accessible vacancy was identified.
--   **No vacancy found:** The checked sources did not show a relevant
-    vacancy at that time.
--   **Unknown:** Sources could not be checked or did not provide enough
-    evidence.
+```bash
+git clone https://github.com/whomimohshukla/Applyemail.git
+cd Applyemail
+npm install
+```
 
-"No vacancy found" must not be interpreted as "the company is not
-hiring."
+### 2. Start Redis
 
-## Matching and ranking
+```bash
+npm run redis:up
+# Stop later with: npm run redis:down
+```
 
-ApplyEmail should combine deterministic filtering with explainable
-relevance scoring.
+This starts `applyemail-redis` on `127.0.0.1:6382` via `docker-compose.yml`.
+If you use your own Redis, set `REDIS_URL` accordingly.
 
--   **Hard constraints** remove results that violate explicit
-    requirements, such as a country restriction.
--   **Soft preferences** influence ranking, such as a preference for a
-    small engineering team.
--   **Resume relevance** considers skills, experience, projects, and the
-    user's stated goals.
--   **Company relevance** considers industry, technologies, size, work
-    arrangement, and other requested attributes.
--   **Hiring evidence** can increase relevance when a suitable opening
-    exists, but it must not disqualify companies when the user is open
-    to proactive outreach.
--   **Evidence quality** rewards well-supported and recent findings and
-    makes uncertainty visible.
+### 3. Create the database and configure the server
 
-Every result should explain why it matched and show the evidence behind
-important claims. Scores should not be presented as objective truth.
+Create a PostgreSQL database named `applyemail`, then:
 
-## Data and memory boundaries
+```bash
+cp server/.env.example server/.env
+# Edit server/.env: DATABASE_URL, SESSION_SECRET (>= 32 chars), and the
+# provider keys you want to enable.
+```
 
-ApplyEmail keeps durable records in its application data rather than
-relying on an LLM's conversational memory.
+Minimum required values:
 
--   Resume information belongs to the user's resume record.
--   Default preferences belong to the user's preference record.
--   A prompt and its interpreted criteria belong to a research session.
--   Company facts and sources belong to canonical company and evidence
-    records.
--   A company's appearance in a particular search belongs to that
-    research session.
--   Outreach messages, email events, and follow-ups belong to the
-    relevant company, contact, and user.
+```dotenv
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/applyemail?schema=public
+SESSION_SECRET=replace-with-a-long-random-secret-at-least-32-chars
+REDIS_URL=redis://127.0.0.1:6382/0
+```
 
-This separation supports repeatable searches, company deduplication,
-auditability, and future monitoring.
+Enable features by adding keys:
 
-## Trust, privacy, and responsible use
+| Feature | Required configuration |
+| --- | --- |
+| Email OTP sign-in and notifications | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` (or `SMTP_PASS`), `SMTP_FROM` |
+| Google / LinkedIn sign-in | `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, and/or `LINKEDIN_CLIENT_ID` + `LINKEDIN_CLIENT_SECRET` |
+| Resume analysis, research, drafting, assistant | `OPENAI_API_KEY` and/or `GEMINI_API_KEY` (`GOOGLE_GENERATIVE_AI_API_KEY` is accepted as a Gemini fallback) |
+| Live company search | `TAVILY_API_KEY`, `TINYFISH_API_KEY`, and/or `STEEL_API_KEY` |
+| Gmail sending and reply sync | `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`; set `GMAIL_REDIRECT_URI` only if using a dedicated callback |
+| Verified emails and phone numbers | `CONTACTOUT_API_KEY` for platform access, or a personal key saved in Settings |
+| Paid plans | `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` (otherwise checkout runs in demo/test mode) |
+| Admin unlimited access | `ADMIN_EMAILS=you@example.com,other@example.com` |
 
--   Private resumes and connected-account credentials must be protected.
--   Users should be able to review and correct extracted resume
-    information.
--   External website content is untrusted data and must never be allowed
-    to override application instructions or permissions.
--   Contact and email information must retain source and retrieval
-    information; an email-provider result is not proof of consent or
-    current employment.
--   Do not invent email addresses, job openings, people, company facts,
-    or personalization.
--   Respect provider terms, website access restrictions, applicable
-    privacy rules, and email requirements.
--   Provide user control over sending, follow-up, suppression, and data
-    deletion.
+Register these OAuth callback URLs in the provider consoles:
 
-## Product boundary
+- Google sign-in and Gmail: `http://localhost:4000/api/v1/auth/google/callback`
+- LinkedIn: `http://localhost:4000/api/v1/auth/linkedin/callback`
 
-ApplyEmail is a research and outreach assistant. It is not intended to:
+Gmail intentionally reuses the Google sign-in callback URI. CLI tools do not
+need these keys; missing keys simply hide or report the dependent feature.
 
--   Guarantee employment or interview outcomes.
--   Claim that every discovered email is deliverable or that every
-    contact is still employed.
--   Automatically send bulk unsolicited messages.
--   Circumvent website restrictions or scrape platforms in ways that
-    violate their terms.
--   Replace a user's judgment about which company or person to contact.
+### 4. Apply database migrations
 
-## Project status
+```bash
+cd server
+npx prisma migrate deploy
+npx prisma generate
+cd ..
+```
 
-This document describes the intended product and target architecture.
-Individual capabilities should be marked as planned, in progress, or
-implemented in the project as development proceeds.
+### 5. Run the app
+
+```bash
+npm run dev
+```
+
+- Web client: `http://localhost:5173`
+- API health check: `http://localhost:4000/api/v1/health` → `{"status":"ok"}`
+
+`npm run dev` runs the API (`tsx watch`) and Vite client together with
+`concurrently`. Vite proxies `/api` to `http://localhost:4000`.
+
+### First-run walkthrough
+
+1. Open `http://localhost:5173`, create an account with an email code (or Google/LinkedIn if configured).
+2. On **Research**, upload a PDF/DOCX resume, review the extracted profile, and save corrections.
+3. Describe the companies you want and set optional filters; review criteria, choose an AI model, and run research.
+4. Open a company to discover people. On Starter/Pro, resolve verified emails/phone numbers and draft an email.
+5. Connect Gmail in **Settings**, review/edit the draft, and send. One follow-up is scheduled automatically.
+6. Use **Follow-ups** to see replies and send a reply draft; use **Campaigns** for multi-person or bulk-list outreach; use **All details** to export records.
+
+## Environment variables
+
+All server variables live in `server/.env` (ignored by git). `server/.env.example`
+is the source of truth.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | No | `development`, `test`, or `production` (default `development`) |
+| `PORT` | No | API port (default `4000`) |
+| `HOST` | No | Bind address (default `0.0.0.0`; production uses `127.0.0.1`) |
+| `CLIENT_URL` | Yes in production | Web origin used for CORS, redirects, and CSRF origin checks |
+| `API_URL` | Yes in production | Public API origin used to build OAuth callbacks |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `REDIS_URL` | Recommended | Redis connection string used for sessions, caches, limits, queues |
+| `SESSION_SECRET` | Yes | At least 32 characters; signs the session cookie |
+| `OPENAI_API_KEY` | Optional | Enables OpenAI model `openai/gpt-4.1-mini` |
+| `GEMINI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` | Optional | Enables Google Gemini models |
+| `TAVILY_API_KEY` | Optional | Primary live web search provider |
+| `TINYFISH_API_KEY` / `STEEL_API_KEY` | Optional | Additional live search / page-fetch providers in the fallback chain |
+| `CONTACTOUT_API_KEY` | Optional | Platform ContactOut access for premium email/phone lookup |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional | Google and LinkedIn OIDC and Gmail OAuth |
+| `GMAIL_REDIRECT_URI` | Optional | Overrides the default `$API_URL/api/v1/auth/google/callback` Gmail callback |
+| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | Optional | LinkedIn sign-in |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`/`SMTP_PASS`, `SMTP_FROM` | For email auth | Verification codes, login notifications, welcome mail |
+| `SMTP_REQUIRE_TLS` | Optional | Defaults to true in production |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Optional | Live Razorpay checkout; without these, plans activate in demo/test mode |
+| `ADMIN_EMAILS` | Optional | Comma-separated emails with unlimited searches and admin access |
+| `PREMIUM_PRICE_USD` | Optional | Legacy price setting present in the env schema; current plan prices come from the plan catalogue |
+| `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | Reserved | Present in `.env.example`; checkout currently uses Razorpay or demo mode |
+
+Production startup refuses to boot if `SESSION_SECRET` is weak or
+`CLIENT_URL`/`API_URL` are not HTTPS public URLs.
+
+## Scripts
+
+### Repository root
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Run API (`tsx watch`) and web client (Vite) concurrently |
+| `npm run build` | Build server (`tsc`) and client (`tsc -b && vite build`) |
+| `npm run typecheck` | Typecheck server and client |
+| `npm run redis:up` | Start local Redis container on port 6382 |
+| `npm run redis:down` | Stop local Redis container |
+
+### Server (`server/`)
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev --workspace server` | Watch-mode API server |
+| `npm run build --workspace server` | Compile TypeScript to `server/dist` |
+| `npm run start --workspace server` | Run compiled API |
+| `npm run db:generate --workspace server` | Generate Prisma client |
+| `npm run db:migrate --workspace server` | `prisma migrate dev` for schema work |
+
+### Web client (`client/`)
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev --workspace client` | Vite dev server on port 5173 |
+| `npm run build --workspace client` | Typecheck and build production bundle to `client/dist` |
+| `npm run typecheck --workspace client` | TypeScript build check |
+
+### Mobile (`mobile-expo/`)
+
+See [`mobile-expo/README.md`](mobile-expo/README.md) for Expo setup, deep links,
+EAS builds, and store checklist. Common commands: `npm start`, `npm run ios`,
+`npm run android`, `npm run web`, `npm run lint`.
+
+## API overview
+
+Base URL: `/api/v1`. All authenticated routes use the session cookie (or the
+signed session cookie replayed by the mobile app). JSON bodies are limited to
+256 KB except resume uploads (8 MB raw PDF/DOCX).
+
+| Route group | Highlights |
+| --- | --- |
+| `GET /health` | Public health check |
+| `/auth` | `GET /me`, `POST /logout`, `POST /email/code`, `POST /email/verify`, `GET /providers`, `GET /:provider`, `GET /:provider/callback` |
+| `/users` | `PATCH /me` profile update, `DELETE /me` account deletion |
+| `/research` | Configured `GET /models`; `GET/POST/PATCH /resume`, `GET /resume/file`, `GET/PUT /preferences`, `POST /run`, `GET /runs`, `GET /runs/:runId` |
+| `/research` leads and outreach | `GET /leads`, `GET/PATCH /leads/:leadId`, `POST /leads/:leadId/discover`, contact email/phone/draft/save/polish/send, `POST /follow-ups/:followUpId/cancel` |
+| `/research` quick/lead/records | `POST /quick/analyze`, `POST /quick/draft`, `POST /lead-finder/discover`, `POST /lead-finder/save`, `GET /records`, `GET /records/export?format=csv\|pdf\|doc` |
+| `/research` inbox | `GET /inbox`, `GET /inbox/activity`, `GET /inbox/:messageId`, follow-up/reply draft, schedule follow-up, send reply |
+| `/contacts` | Search contacts, company contact list, single contact, premium enrich/enrich-company, primary email (premium) |
+| `/campaigns` | CRUD campaigns, sent history, AI template/recipient drafts, per-recipient edits, start/pause/cancel, stats, test send |
+| `/integrations` | Gmail auth/callback, email account status/disconnect/refresh, ContactOut key + diagnostic test |
+| `/billing` | Summary, select Free plan, create/confirm checkout, cancel |
+| `/assistant` | `POST /chat` signed-in product assistant |
+
+Validation errors are JSON `{ "error": "..." }` with appropriate status codes.
+Rate limits are applied globally and per sensitive action (auth, resume upload,
+research, Lead Finder, outreach, assistant).
+
+## Plans and quotas
+
+Plan definitions and enforcement live in
+`server/src/services/subscription.service.ts`.
+
+| Plan | Price (INR / USD) | Monthly searches | Daily cap (non-admin) | Outreach features |
+| --- | --- | --- | --- | --- |
+| **Free** | ₹0 / $0 | 3 | 5 | Research, fit scores, hiring signals, public people discovery, draft preview |
+| **Starter** | ₹249 / $3 | 30 | 5 | Everything in Free + verified work emails and phones, AI drafts, Quick Send, Gmail sending, automatic follow-ups, campaigns, contacts directory |
+| **Pro** | ₹499 / $6 | 100 | 5 | Everything in Starter + larger monthly allowance and full sent/follow-up workspace |
+
+- Admin emails in `ADMIN_EMAILS` bypass plan limits and get unlimited access.
+- Paid plans unlock the same outreach features; the difference is the monthly
+  search allowance.
+- With Razorpay keys set, checkout creates a real order and verifies the
+  HMAC signature before activating a plan. Without keys, checkout runs in
+  **demo/test mode** and activates the plan immediately — do not expose that
+  configuration on a public production deployment.
+
+## Mobile app
+
+The `mobile-expo/` workspace is a native Expo app for iOS, Android, and web. It
+shares the same API and account data as the web app.
+
+- Tabs: **Research**, **Companies**, **Quick Send**, **Outreach** (campaigns and
+  sent history), and **You** (profile, Gmail, resume, billing, assistant, delete
+  account).
+- Auth uses the same passwordless email code flow. The API returns a signed
+  session cookie in the response when `X-Client-Platform: mobile` is present,
+  and the app stores it in Expo SecureStore.
+- Gmail OAuth returns to the app via the `applyemail://gmail-connected` deep
+  link.
+- Full setup, environment, deep-link, EAS build, and store checklist:
+  [`mobile-expo/README.md`](mobile-expo/README.md).
+
+`mobile-expo/app.json` currently contains placeholder EAS and app identifiers;
+replace them before publishing store builds.
+
+## Deployment
+
+The production setup is a free-tier-friendly AWS EC2 deployment:
+
+```text
+Browser ──HTTPS──▶ nginx (EC2 :443)
+                    ├─ /     → static React SPA (client/dist)
+                    └─ /api/ → Express on 127.0.0.1:4000
+                                 ├─ Redis 127.0.0.1:6379
+                                 ├─ Prisma → hosted PostgreSQL (Neon)
+                                 └─ Gmail / AI / search / SMTP providers
+```
+
+- `.github/workflows/ci.yml` runs on pull requests and pushes to `main`:
+  installs dependencies, generates Prisma, typechecks, builds, blocks critical
+  production vulnerabilities, prints audit findings, and runs a Gitleaks secret
+  scan.
+- `.github/workflows/deploy.yml` deploys pushes to `main` (ignoring docs,
+  marketing, and mobile-only changes) to EC2. It uploads the production env from
+  the `production` GitHub Environment secret, rsyncs the release, runs
+  migrations, switches the `current` symlink, reloads PM2, checks the local
+  health endpoint, and rolls back on a failed health check.
+- The deploy workflow expects GitHub Environment secrets such as `EC2_HOST`,
+  `EC2_USER`, `EC2_SSH_KEY`, `EC2_KNOWN_HOSTS`, `PRODUCTION_ENV`, and optional
+  `PUBLIC_URL`. See **[DEPLOYMENT.md](DEPLOYMENT.md)** for the complete runbook,
+  server bootstrap script, nginx/TLS setup, OAuth redirect URIs, and rollback
+  procedure.
+
+No hosted demo URL is hardcoded in this repository; configure your own domain
+and secrets before deploying.
+
+## Security and privacy
+
+- **Authentication:** passwordless email OTP with hashed codes and expiry,
+  hashed/rate-limited verification, OAuth authorization code + PKCE through
+  `openid-client`, 7-day `httpOnly`, `SameSite=Lax`, `Secure` (production)
+  session cookies, and server-side session invalidation on logout/delete.
+- **Authorization:** every sensitive route requires authentication; premium
+  routes use a server-side plan check that treats expired/canceled plans as
+  Free and masks/locks contact details for free users server-side.
+- **Input validation:** Zod schemas validate API bodies and parameters, JSON is
+  escaped, request bodies are size-limited, and unknown routes/errors return
+  safe structured responses without leaking stack traces.
+- **Browser protections:** Helmet headers, CORS origin allowlist, same-origin
+  CSRF guard on state-changing requests, credentialled cookies, and no secret
+  keys in the client bundle. AI, Gmail, search, ContactOut, and billing keys
+  stay in `server/.env`.
+- **Rate limits and abuse controls:** Redis-backed global API limits plus
+  tighter limits on auth, resume upload, research, Lead Finder, outreach, and
+  assistant routes. Provider quotas and the shared daily search cap limit
+  accidental spend.
+- **Logging hygiene:** logs redact sensitive query parameters (`code`, `state`,
+  `token`, `api_key`, `secret`, `password`, etc.) and never print
+  authorization codes, OAuth state, or API keys.
+- **Data handling:** resumes are stored privately in `server/uploads/`
+  (gitignored) and profile data in PostgreSQL; uploading, profile edits, and
+  account deletion are scoped to the signed-in user. Gmail access uses Google
+  OAuth scopes for sending, reading replies, and thread handling.
+- **Repository hygiene:** `.env`, uploads, dumps, logs, and build outputs are
+  gitignored; CI runs dependency audit and secret scanning.
+- **Prompt and external-content caution:** external pages and search snippets
+  are untrusted evidence. Do not paste secrets into prompts or connected
+  accounts, and verify important claims before outreach.
+
+## Verification and known limits
+
+**Verified locally:**
+
+- `npm run typecheck` passes for the server and client.
+- `npm run build` produces the server and client production bundles.
+- Prisma migrations are checked in, including subscriptions, research
+  preferences, company leads, contacts, campaigns, messages, follow-ups, and
+  session tables.
+
+**Current limitations and honest notes:**
+
+- **Automated test suite:** there is no unit/integration/end-to-end test suite
+  in this repository yet. CI currently runs typecheck, production build,
+  dependency audit, and secret scanning rather than behavioral tests.
+- **Provider dependency:** AI research, live search, verified emails/phones,
+  Gmail sending/reply sync, and assistant replies depend on configured API keys
+  and third-party uptime/coverage. Without keys, the corresponding features are
+  unavailable or report that configuration is missing.
+- **Evidence accuracy:** company facts, hiring signals, and contact details are
+  sourced from public web pages and providers; snapshots can be stale or
+  inaccurate. Verify at the source, and never treat \"no vacancy found\" as
+  proof a company is not hiring.
+- **Gmail only for sending:** the current sending integration is Gmail OAuth.
+  Outlook/other providers are not implemented (the schema reserves generic
+  provider fields for future work).
+- **Billing demo mode:** without Razorpay credentials, paid plans activate in a
+  test mode. Configure Razorpay and protect `server/.env` before opening a
+  deployment to real users.
+- **Daily search cap:** every non-admin account is capped at 5 research
+  searches per day in addition to monthly plan limits.
+- **Mobile builds:** the Expo project is implemented, but store builds require
+  replacing placeholder app/EAS identifiers and signing the app through your
+  Apple/Google accounts.
+- **Deployment:** the production workflow requires real AWS/domain/provider
+  secrets and a bootstrapped EC2 instance; it is not a turnkey hosted service.
+- **License:** no `LICENSE` file is included in this repository. Add one before
+  redistributing or accepting external contributions.
+
+## Project documents
+
+- [DEPLOYMENT.md](DEPLOYMENT.md) — EC2 setup, nginx, TLS, environment secrets, deployment workflow, rollback, and operations.
+- [mobile-expo/README.md](mobile-expo/README.md) — Expo app tabs, auth flow, Quick Send/WhatsApp rules, Gmail deep link, EAS builds, store checklist, troubleshooting.
+- [ApplyEmail-Project-Explanation.pdf](ApplyEmail-Project-Explanation.pdf) — product explanation slide deck.
+- [server/.env.example](server/.env.example) — annotated server configuration template.
+
+---
+
+Built with React, TypeScript, Express, Prisma, PostgreSQL, Redis, Tailwind CSS,
+and Expo — with a research-first, human-approved outreach workflow.
