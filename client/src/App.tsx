@@ -28,6 +28,7 @@ const CampaignsPage = lazy(() => import("./pages/CampaignsPage.js"));
 const CampaignCreatePage = lazy(() => import("./pages/CampaignCreatePage.js"));
 const CampaignDetailPage = lazy(() => import("./pages/CampaignDetailPage.js"));
 const SentPage = lazy(() => import("./pages/SentPage.js"));
+const RecordsPage = lazy(() => import("./pages/RecordsPage.js"));
 const FollowUpsPage = lazy(() => import("./pages/FollowUpsPage.js"));
 const BillingPage = lazy(() => named(import("./pages/BillingPage.js"), "BillingPage"));
 
@@ -333,6 +334,7 @@ export default function App() {
         pathname === "/contacts" ||
         pathname === "/follow-ups" ||
         pathname === "/sent" ||
+        pathname === "/records" ||
         pathname === "/campaigns" ||
         pathname.startsWith("/campaigns/");
 
@@ -443,6 +445,10 @@ export default function App() {
 
     if (pathname === "/sent") {
       return <SentPage navigate={navigate} />;
+    }
+
+    if (pathname === "/records") {
+      return <RecordsPage navigate={navigate} />;
     }
 
     if (pathname === "/campaigns/create") {

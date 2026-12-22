@@ -14,6 +14,7 @@ import {
   Send,
   Settings,
   Sparkles,
+  Table2,
   Telescope,
   UsersRound,
   X,
@@ -53,6 +54,7 @@ const navItems: Array<{ label: string; path: string; icon: LucideIcon; match: (p
   { label: "Campaigns", path: "/campaigns", icon: Send, match: (path) => path.startsWith("/campaigns") },
   { label: "Follow-ups", path: "/follow-ups", icon: Inbox, match: (path) => path === "/follow-ups", badge: "followUps" },
   { label: "Sent", path: "/sent", icon: History, match: (path) => path === "/sent" },
+  { label: "All details", path: "/records", icon: Table2, match: (path) => path === "/records" },
   { label: "Contacts", path: "/contacts", icon: UsersRound, match: (path) => path === "/contacts" }
 ];
 
