@@ -37,12 +37,18 @@ import {
   scheduleFollowUpController,
   sendReplyController
 } from "../controllers/followup-inbox.controller.js";
+import {
+  downloadResumeFile,
+  exportRecords,
+  getRecords
+} from "../controllers/records.controller.js";
 
 export const researchRouter = Router();
 
 researchRouter.use(requireAuth);
 researchRouter.get("/models", getModels);
 researchRouter.get("/resume", getResume);
+researchRouter.get("/resume/file", downloadResumeFile);
 researchRouter.patch("/resume/profile", updateResumeProfile);
 researchRouter.get("/preferences", getResearchPreferences);
 researchRouter.put("/preferences", updateResearchPreferences);
@@ -74,6 +80,8 @@ researchRouter.post("/leads/:leadId/contacts/:contactId/send", outreachRateLimit
 researchRouter.post("/follow-ups/:followUpId/cancel", outreachRateLimiter, requirePremium, cancelContactFollowUp);
 
 // Follow-ups inbox: sent emails with their follow-up state and Gmail replies.
+researchRouter.get("/records", getRecords);
+researchRouter.get("/records/export", exportRecords);
 researchRouter.get("/inbox", getFollowUpInbox);
 researchRouter.get("/inbox/activity", getInboxActivity);
 researchRouter.post("/inbox/:messageId/follow-up/draft", outreachRateLimiter, requirePremium, generateFollowUpDraftController);
