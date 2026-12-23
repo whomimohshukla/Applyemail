@@ -538,7 +538,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                 <button
                   type="button"
                   onClick={() => navigate("/workspace")}
-                  className="rounded-lg px-2 py-1.5 text-[11px] font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800"
+                  className="inline-flex min-h-10 items-center rounded-lg px-3 py-1.5 text-[11px] font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800"
                 >
                   Edit
                 </button>

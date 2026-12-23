@@ -171,7 +171,7 @@ export function TourVideo({
           type="button"
           onClick={seek}
           aria-label="Seek through product tour video"
-          className="group/bar relative block h-5 w-full cursor-pointer"
+          className="group/bar relative block h-10 w-full cursor-pointer"
         >
           <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/25 transition group-hover/bar:h-2" aria-hidden="true" />
           <span
@@ -190,7 +190,7 @@ export function TourVideo({
             type="button"
             onClick={togglePlay}
             aria-label={playing ? "Pause product tour video" : "Play product tour video"}
-            className="grid size-8 place-items-center rounded-full transition hover:bg-white/15"
+            className="grid size-10 place-items-center rounded-full transition hover:bg-white/15"
           >
             <Glyph icon={playing ? Pause : Play} size={15} />
           </button>
@@ -198,7 +198,7 @@ export function TourVideo({
             type="button"
             onClick={toggleMute}
             aria-label={muted ? "Unmute product tour video" : "Mute product tour video"}
-            className="grid size-8 place-items-center rounded-full transition hover:bg-white/15"
+            className="grid size-10 place-items-center rounded-full transition hover:bg-white/15"
           >
             <Glyph icon={muted ? VolumeX : Volume2} size={15} />
           </button>
@@ -212,7 +212,7 @@ export function TourVideo({
             type="button"
             onClick={goFullscreen}
             aria-label="Watch product tour in fullscreen"
-            className="ml-auto grid size-8 place-items-center rounded-full transition hover:bg-white/15 sm:ml-0"
+            className="ml-auto grid size-10 place-items-center rounded-full transition hover:bg-white/15 sm:ml-0"
           >
             <Glyph icon={Maximize} size={15} />
           </button>

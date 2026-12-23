@@ -102,9 +102,9 @@ function BrandLockup({ onClick, small = false }: { onClick: () => void; small?: 
       onClick={onClick}
       className="brand-lockup inline-flex min-w-0 items-center gap-2.5 overflow-visible text-left outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[#ef8556]"
     >
-      <LogoMark size={small ? 30 : 34} tone="light" className="shrink-0" />
+      <LogoMark size={small ? 32 : 34} tone="light" className="shrink-0" />
       <span className="min-w-0 whitespace-nowrap">
-        <Wordmark className={`block text-white ${small ? "text-[19px]" : "text-[22px]"}`} />
+        <Wordmark className={`block text-white ${small ? "text-[20px]" : "text-[22px]"}`} />
         <span className="sr-only">Home</span>
       </span>
     </button>
@@ -768,14 +768,14 @@ export function WorkspaceShell({
         </button>
       </aside>
 
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-[#e6dfd2]/80 bg-[#f7f5f0]/94 px-3 backdrop-blur-xl lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-[#e6dfd2]/80 bg-[#f7f5f0]/94 px-3 backdrop-blur-xl lg:hidden">
         <button
           ref={hamburgerRef}
           type="button"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((open) => !open)}
-          className={`site-burger !ml-0 !h-9 !w-9 !rounded-lg ${mobileOpen ? "is-open" : ""}`}
+          className={`site-burger !ml-0 !h-11 !w-11 !rounded-xl ${mobileOpen ? "is-open" : ""}`}
         >
           <span className="site-burger-box" aria-hidden="true">
             <span className="site-burger-line" />
@@ -783,12 +783,12 @@ export function WorkspaceShell({
             <span className="site-burger-line" />
           </span>
         </button>
-        <button type="button" onClick={() => go("/workspace")} className="inline-flex min-w-0 items-center gap-2 text-neutral-900">
-          <LogoMark size={28} className="shrink-0" />
-          <Wordmark className="text-[19px]" />
+        <button type="button" onClick={() => go("/workspace")} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-neutral-900">
+          <LogoMark size={30} className="shrink-0" />
+          <Wordmark className="whitespace-nowrap text-[19px]" />
           <span className="sr-only">Home</span>
         </button>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => { go("/follow-ups"); markActivitySeen(); }}
@@ -802,7 +802,7 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => go("/billing")}
-              className="rounded-full bg-[#ef8556] px-3 py-1.5 text-[11px] font-semibold text-[#16140f] shadow-sm"
+              className="min-h-10 rounded-full bg-[#ef8556] px-3 py-1.5 text-[11px] font-semibold text-[#16140f] shadow-sm"
             >
               Upgrade
             </button>
@@ -811,7 +811,7 @@ export function WorkspaceShell({
             type="button"
             onClick={() => window.dispatchEvent(new Event("applyemail:open-chat"))}
             aria-label="Open ApplyEmail assistant"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6dfd2] bg-white text-[#3f5b36] transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-[#e6dfd2] bg-white text-[#3f5b36] transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
           >
             <Sparkles size={16} aria-hidden="true" />
           </button>
@@ -823,9 +823,9 @@ export function WorkspaceShell({
               aria-label="Open account menu"
               aria-haspopup="menu"
               aria-expanded={mobileAccountOpen}
-              className="grid size-9 shrink-0 place-items-center rounded-full transition hover:ring-2 hover:ring-[#8fae78]/50"
+              className="grid size-11 shrink-0 place-items-center rounded-full transition hover:ring-2 hover:ring-[#8fae78]/50"
             >
-              <UserAvatar user={user} size={36} />
+              <UserAvatar user={user} size={38} />
             </button>
             {mobileAccountOpen && (
               <div role="menu" aria-label="Account menu" className="mobile-account-menu">
@@ -876,7 +876,7 @@ export function WorkspaceShell({
         </div>
       </header>
 
-      <div className="workspace-content min-h-screen pt-14 lg:pt-0">{children}</div>
+      <div className="workspace-content min-h-screen pt-16 lg:pt-0">{children}</div>
 
       {mobileOpen && createPortal(
         <div className="sidebar-backdrop fixed inset-0 z-[90] lg:hidden">
@@ -904,7 +904,7 @@ export function WorkspaceShell({
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation"
-                className="grid size-9 place-items-center rounded-lg border border-white/15 bg-white/5 text-white/70"
+                className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/5 text-white/70"
               >
                 <X size={17} aria-hidden="true" />
               </button>

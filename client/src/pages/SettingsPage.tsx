@@ -602,20 +602,32 @@ export function SettingsPage({
           )}
 
           {isAdmin && gmailOauth && (
-            <div className="mt-4 rounded-xl border border-[#e4ddcf] bg-[#fcf9f4] p-3 text-[10px] leading-5 text-[#6b6457]">
+            <div className="mt-4 rounded-xl border border-[#e4ddcf] bg-[#fcf9f4] p-3.5 text-[11px] leading-relaxed text-[#6b6457]">
               <p className="font-semibold uppercase tracking-wide text-[#857d6e]">OAuth diagnostic</p>
-              <p className="mt-1 break-all">Client: <span className="font-mono text-[#2b2820]">{gmailOauth.clientId ?? "not configured"}</span></p>
-              <p className="break-all">Redirect: <span className="font-mono text-[#2b2820]">{gmailOauth.redirectUri}</span></p>
+              <dl className="mt-2 space-y-2">
+                <div>
+                  <dt className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#857d6e]">Client ID</dt>
+                  <dd className="mt-0.5 break-all font-mono text-[11px] leading-relaxed text-[#2b2820]">
+                    {gmailOauth.clientId ?? "not configured"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#857d6e]">Redirect URI</dt>
+                  <dd className="mt-0.5 break-all font-mono text-[11px] leading-relaxed text-[#2b2820]">
+                    {gmailOauth.redirectUri}
+                  </dd>
+                </div>
+              </dl>
               {window.location.hostname === "127.0.0.1" && (
-                <p className="mt-1 font-medium text-amber-800">
+                <p className="mt-2 font-medium text-amber-800">
                   You are on 127.0.0.1. Open http://localhost:5173 while connecting Gmail so the OAuth session cookie is preserved.
                 </p>
               )}
-              <div className="mt-1.5 flex flex-wrap gap-3">
-                <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
+              <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2">
+                <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
                   Audience / test users <Glyph icon={ArrowUpRight} size={10} />
                 </a>
-                <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
+                <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
                   OAuth clients <Glyph icon={ArrowUpRight} size={10} />
                 </a>
               </div>

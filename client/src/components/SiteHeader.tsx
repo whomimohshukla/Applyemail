@@ -238,7 +238,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
           <button
             type="button"
             onClick={() => go(signedIn ? "/workspace" : "/")}
-            className="inline-flex shrink-0 items-center gap-2.5 rounded-full text-[17px] font-semibold tracking-[-.045em] text-neutral-900 transition-opacity hover:opacity-80"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-full text-[17px] font-semibold tracking-[-.045em] text-neutral-900 transition-opacity hover:opacity-80"
             aria-label="ApplyEmail home"
           >
             <LogoMark size={30} />

@@ -374,7 +374,7 @@ export default function ContactsPage({ navigate }: { navigate: (path: string, st
           </div>
         ) : (
           <>
-            <div id="contacts-list" className={`mt-5 grid scroll-mt-24 gap-4 transition-opacity md:grid-cols-2 ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
+            <div id="contacts-list" className={`mt-5 grid grid-cols-1 scroll-mt-24 gap-4 transition-opacity md:grid-cols-2 ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
               {contacts.map((contact) => (
                 <ContactCard
                   key={contact.id}

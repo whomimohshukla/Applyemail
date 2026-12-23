@@ -3674,7 +3674,7 @@ select.field-input:disabled {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 15px;
   border-radius: 999px;
   border: 1px solid #e6dfd2;
@@ -4342,6 +4342,7 @@ select.field-input:disabled {
 .sidebar-menu-item {
   display: flex;
   width: 100%;
+  min-height: 44px;
   align-items: center;
   gap: 10px;
   border-radius: 11px;
@@ -6216,6 +6217,7 @@ select.rp-input {
 
 .rp-preset {
   display: inline-flex;
+  min-height: 40px;
   align-items: center;
   gap: 5px;
   border-radius: 999px;
@@ -6296,7 +6298,7 @@ select.rp-input {
 
 .rp-reset-btn {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 40px;
   align-items: center;
   gap: 5px;
   border-radius: 9px;
@@ -7733,9 +7735,10 @@ select.rp-input {
 
 .settings-mobile-nav {
   display: none;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
+  overflow: visible;
+  padding-bottom: 2px;
   scrollbar-width: none;
 }
 
@@ -7744,8 +7747,12 @@ select.rp-input {
 }
 
 .settings-mobile-pill {
+  display: inline-flex;
+  min-height: 40px;
   flex: none;
-  padding: 8px 13px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
   border: 1px solid #e4ddcf;
   border-radius: 999px;
   background: #fffdfa;
@@ -7837,11 +7844,11 @@ select.rp-input {
 
 .settings-avatar-edit {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: -6px;
+  bottom: -6px;
   display: grid;
-  width: 27px;
-  height: 27px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   border: 2px solid #faf6ef;
   border-radius: 999px;
@@ -7876,7 +7883,7 @@ select.rp-input {
 
 .settings-mini-btn {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -9716,6 +9723,18 @@ select.rp-input {
   transition: color 160ms ease;
 }
 
+@media (max-width: 759px) {
+  .lp-footer-col {
+    gap: 0.1rem;
+  }
+  .lp-footer-col a,
+  .lp-footer-col button {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+  }
+}
+
 .lp-footer-col a:hover,
 .lp-footer-col button:hover {
   color: #a24a24;
@@ -10148,8 +10167,10 @@ select.rp-input {
 
 .lp-personas-note button {
   display: inline-flex;
+  min-height: 40px;
   align-items: center;
   gap: 0.25rem;
+  padding-inline: 0.2rem;
   font-weight: 600;
   color: #3f5b36;
   transition: color 180ms ease;
@@ -10790,8 +10811,8 @@ select.rp-input {
 .workspace-activity-bell {
   position: relative;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   flex: none;
   place-items: center;
   border-radius: 999px;
@@ -11019,22 +11040,32 @@ option {
 
 .brand-checkbox {
   display: inline-grid;
-  width: 20px;
-  height: 20px;
+  width: 40px;
+  height: 40px;
   flex: none;
   place-items: center;
   padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand-checkbox-box {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
   border: 1.5px solid #cec7b8;
   border-radius: 6px;
   background: #fffdfa;
   color: transparent;
-  cursor: pointer;
   transition:
     border-color 160ms ease,
     background-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
-  -webkit-tap-highlight-color: transparent;
+    box-shadow 160ms ease;
 }
 
 .brand-checkbox svg {
@@ -11043,12 +11074,12 @@ option {
   transition: opacity 140ms ease, transform 180ms cubic-bezier(.2, .9, .3, 1.25);
 }
 
-.brand-checkbox:hover:not(:disabled) {
+.brand-checkbox:hover:not(:disabled) .brand-checkbox-box {
   border-color: #8fae78;
   background: #f4f8f0;
 }
 
-.brand-checkbox.is-checked {
+.brand-checkbox.is-checked .brand-checkbox-box {
   border-color: #4f6e44;
   background: linear-gradient(145deg, #668b57, #405e37);
   color: #fffdfa;
@@ -11074,23 +11105,34 @@ option {
 }
 
 .brand-switch {
-  position: relative;
+  display: inline-flex;
+  width: 48px;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand-switch-track {
   display: inline-flex;
   width: 38px;
   height: 22px;
-  flex: none;
   align-items: center;
   padding: 2px;
   border: 1px solid #d6cfc1;
   border-radius: 999px;
   background: #e6e0d4;
-  cursor: pointer;
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 160ms ease;
-  -webkit-tap-highlight-color: transparent;
+    box-shadow 180ms ease;
 }
 
 .brand-switch-thumb {
@@ -11102,7 +11144,7 @@ option {
   transition: transform 200ms cubic-bezier(.2, .8, .2, 1);
 }
 
-.brand-switch.is-checked {
+.brand-switch.is-checked .brand-switch-track {
   border-color: #4f6e44;
   background: linear-gradient(135deg, #6f935d, #3f5b36);
   box-shadow: 0 6px 14px -8px rgba(63, 91, 54, 0.8);
@@ -11232,5 +11274,42 @@ option {
   .company-card:hover .company-logo-shell,
   .company-card:hover .company-card-arrow {
     transform: none;
+  }
+}
+
+
+/* Mobile polish: comfortable tap targets inside the drawer and menus. */
+@media (max-width: 1023px) {
+  .sidebar-drawer .sidebar-nav-item {
+    min-height: 44px;
+  }
+  .sidebar-drawer .sidebar-menu-item {
+    min-height: 44px;
+  }
+  .sidebar-drawer .brand-lockup {
+    min-height: 44px;
+  }
+}
+
+/* Contacts list: never let an implicit grid track expand past the viewport. */
+#contacts-list > * {
+  min-width: 0;
+}
+
+
+/* Mobile polish: comfortable tap targets for compact buttons and controls. */
+@media (max-width: 639px) {
+  .workspace-ui .btn-sm,
+  .workspace-ui .btn-xs {
+    min-height: 40px !important;
+  }
+  .workspace-ui .alert-dismiss {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    padding-inline: 10px;
+  }
+  .alert {
+    flex-wrap: wrap;
   }
 }

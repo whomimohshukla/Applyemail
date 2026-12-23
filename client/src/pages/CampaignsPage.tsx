@@ -63,32 +63,32 @@ export default function CampaignsPage({ navigate }: { navigate: (path: string) =
               On Starter and Pro, build a sequence from your contacts, send it from Gmail, and track replies and follow-ups in one place.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => navigate('/sent')}
-              className="btn-ghost !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
+              className="btn-ghost !min-h-11 w-full whitespace-nowrap !text-sm max-sm:justify-center sm:w-auto"
             >
               <Glyph icon={MailCheck} size={15} /> Sent
             </button>
             <button
               type="button"
               onClick={() => navigate('/contacts')}
-              className="btn-ghost !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
+              className="btn-ghost !min-h-11 w-full whitespace-nowrap !text-sm max-sm:justify-center sm:w-auto"
             >
               <Glyph icon={Users} size={15} /> Contacts
             </button>
             <button
               type="button"
               onClick={() => navigate('/campaigns/create?mode=bulk')}
-              className="btn-secondary !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
+              className="btn-secondary !min-h-11 w-full whitespace-nowrap !text-sm max-sm:justify-center sm:w-auto"
             >
               <Glyph icon={ListPlus} size={15} /> Bulk email list
             </button>
             <button
               type="button"
               onClick={() => navigate('/campaigns/create')}
-              className="btn-primary !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
+              className="btn-primary !min-h-11 w-full whitespace-nowrap !text-sm max-sm:justify-center sm:w-auto"
             >
               <Glyph icon={Plus} size={16} strokeWidth={2.2} /> New campaign
             </button>
@@ -113,7 +113,7 @@ export default function CampaignsPage({ navigate }: { navigate: (path: string) =
         <div
           role="group"
           aria-label="Filter campaigns by status"
-          className="mt-6 flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1"
+          className="mt-6 flex flex-wrap items-center gap-2"
         >
           {filters.map((value) => (
             <button

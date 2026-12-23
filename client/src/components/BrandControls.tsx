@@ -30,7 +30,9 @@ export function BrandCheckbox({
         onChange(!checked);
       }}
     >
-      <Check size={13} strokeWidth={3} aria-hidden="true" />
+      <span className="brand-checkbox-box" aria-hidden="true">
+        <Check size={13} strokeWidth={3} aria-hidden="true" />
+      </span>
     </button>
   );
 }
@@ -64,7 +66,9 @@ export function BrandSwitch({
         onChange(!checked);
       }}
     >
-      <span className="brand-switch-thumb" aria-hidden="true" />
+      <span className="brand-switch-track" aria-hidden="true">
+        <span className="brand-switch-thumb" />
+      </span>
     </button>
   );
 }

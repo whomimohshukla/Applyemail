@@ -1301,13 +1301,13 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {statCards.map((stat) => (
+            {statCards.map((stat, index) => (
               <button
                 key={stat.key}
                 type="button"
                 onClick={() => setFilter(stat.key)}
                 aria-pressed={filter === stat.key}
-                className={`stat-card animate-in ${filter === stat.key ? "is-active" : ""}`}
+                className={`stat-card animate-in ${filter === stat.key ? "is-active" : ""} ${index === statCards.length - 1 && statCards.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}
               >
                 <span className={`stat-accent ${stat.accent}`} aria-hidden="true" />
                 <span className={`mb-2 grid size-8 place-items-center rounded-lg ${stat.iconTone}`} aria-hidden="true">
@@ -1322,7 +1322,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
           {!accountConnected && inbox && (
             <div className="alert alert-warning mt-5" role="status">
               <p>Connect Gmail in Settings to load replies from your inbox and schedule new follow-ups.</p>
-              <button type="button" onClick={() => navigate("/settings")} className="btn-ghost btn-sm !min-h-8 shrink-0">
+              <button type="button" onClick={() => navigate("/settings")} className="btn-ghost btn-sm !min-h-10 shrink-0 px-3.5">
                 Open Settings
               </button>
             </div>
@@ -1331,7 +1331,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
           {inboxError && (
             <div className="alert alert-error mt-5" role="alert">
               <p>{inboxError}</p>
-              <button type="button" onClick={() => void loadInbox(true)} className="btn-ghost btn-sm !min-h-8 shrink-0">
+              <button type="button" onClick={() => void loadInbox(true)} className="btn-ghost btn-sm !min-h-10 shrink-0 px-3.5">
                 Retry
               </button>
             </div>
@@ -1356,7 +1356,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               )}
             </div>
 
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5" role="tablist" aria-label="Filter follow-ups">
+            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Filter follow-ups">
               {filterDefinitions.map((item) => {
                 const count = item.key === "all"
                   ? totals.all
@@ -1379,7 +1379,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(item.key)}
-                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                       active
                         ? "border-[#17150f] bg-[#17150f] text-white"
                         : "border-[#dcd5c8] bg-white text-neutral-600 hover:border-[#8fae78] hover:text-neutral-900"

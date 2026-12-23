@@ -248,7 +248,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                     Confidential
                   </span>
                 </div>
-                <p className="mt-1.5 truncate text-[11px] font-medium text-[#6b6656]" title={ownerLabel || undefined}>
+                <p className="mt-1.5 truncate text-[11px] font-medium leading-4 text-[#6b6656] max-sm:whitespace-normal" title={ownerLabel || undefined}>
                   Outreach Register · Every sent email, resume and follow-up
                   {ownerLabel ? <> · Licensed to <span className="font-semibold text-[#435e3a]">{ownerLabel}</span></> : null}
                 </p>
@@ -273,13 +273,13 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
               sent and follow-up state. Export the identical columns to CSV, PDF or Word.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => void load(true)}
               disabled={refreshing}
               title="Reload the register"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e2c46b] bg-[#fff6dc] px-4 text-sm font-semibold text-[#6b5a1f] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#fdeec5] disabled:cursor-not-allowed disabled:opacity-55 max-sm:flex-1"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e2c46b] bg-[#fff6dc] px-4 text-sm font-semibold text-[#6b5a1f] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#fdeec5] disabled:cursor-not-allowed disabled:opacity-55 max-sm:w-full"
             >
               <Glyph icon={RefreshCw} size={15} className={refreshing ? 'animate-spin' : ''} /> Refresh
             </button>
@@ -290,7 +290,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                 onClick={() => void handleExport(button.format)}
                 disabled={exporting !== null || records.length === 0}
                 title={button.title}
-                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold tracking-[0.01em] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 max-sm:flex-1 ${button.className}`}
+                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold tracking-[0.01em] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 max-sm:w-full ${button.className}`}
               >
                 <Glyph
                   icon={button.icon}
@@ -304,8 +304,8 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
         </div>
 
         <div className="mt-6 grid grid-cols-5 gap-3 max-lg:grid-cols-3 max-sm:grid-cols-2">
-          {stats.map((stat) => (
-            <div key={stat.label} className="stat-card animate-in !border-[#e4dfd2] hover:!border-[#b9c7a6]">
+          {stats.map((stat, index) => (
+            <div key={stat.label} className={`stat-card animate-in !border-[#e4dfd2] hover:!border-[#b9c7a6] ${index === stats.length - 1 && stats.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}>
               <span
                 className={`mb-2 grid size-8 place-items-center rounded-lg ring-1 ${stat.accent}`}
                 aria-hidden="true"
@@ -416,7 +416,9 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
               )}
             </div>
           ) : (
-            <div className="relative overflow-x-auto">
+            <>
+              <p className="mb-2 text-[11px] font-medium text-[#7c7668] sm:hidden">Swipe sideways to see all 22 columns.</p>
+              <div className="relative overflow-x-auto">
               {/* Subtle on-screen ApplyEmail watermark over the data area. */}
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 select-none overflow-hidden">
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
@@ -632,7 +634,8 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
 
@@ -645,7 +648,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
               ApplyEmail license.
             </span>
           </p>
-          <p className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-[#435e3a]">
+          <p className="inline-flex items-center gap-1.5 font-semibold text-[#435e3a] max-sm:whitespace-normal">
             <Glyph icon={Lock} size={12} /> Unauthorized copying, sharing or resale prohibited.
           </p>
         </div>

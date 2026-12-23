@@ -111,7 +111,7 @@ export function AuthPage({
     <main className="relative grid min-h-screen place-items-center overflow-hidden app-aurora px-4 py-10 text-neutral-800">
       <div className="landing-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
       <div className="relative z-10 w-full max-w-[440px]">
-        <a className="mx-auto mb-8 inline-flex items-center gap-2.5 rounded-lg font-sans text-[17px] font-semibold tracking-[-.045em] text-neutral-800" href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }} aria-label="ApplyEmail home">
+        <a className="mx-auto mb-8 inline-flex min-h-11 items-center gap-2.5 rounded-lg px-2 font-sans text-[17px] font-semibold tracking-[-.045em] text-neutral-800" href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }} aria-label="ApplyEmail home">
           <LogoMark size={32} />
           <Wordmark />
         </a>
@@ -269,7 +269,7 @@ export function AuthPage({
             {isSignup ? "Sign in" : "Create an account"}
           </a>
         </p>
-        <a className="mt-5 block text-center text-xs text-neutral-500 transition hover:text-neutral-800" href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }}>
+        <a className="mt-2 flex min-h-10 items-center justify-center text-center text-xs text-neutral-500 transition hover:text-neutral-800" href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }}>
           Back to ApplyEmail
         </a>
       </div>

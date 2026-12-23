@@ -13,6 +13,7 @@ import {
   type ParsedBounce
 } from "./bounce-parser.js";
 import { messageRecipientEmail } from "./followup.service.js";
+import { maybeCompleteCampaign } from "./campaign-status.service.js";
 
 /**
  * Bounce handling shared by every phase of the product:
@@ -438,6 +439,7 @@ export async function applyBounceToMessage(input: {
       }).catch(() => undefined);
       void bumpCacheVersion("campaigns", input.userId);
     }
+    await maybeCompleteCampaign(message.campaignId).catch(() => undefined);
   }
 
   if (recipientEmail) {

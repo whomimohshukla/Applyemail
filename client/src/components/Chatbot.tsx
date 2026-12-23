@@ -288,10 +288,11 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
   }
 
   const current = slides[slide];
+  const hiddenRoute = !signedIn && (window.location.pathname === "/login" || window.location.pathname === "/signup");
 
   return (
     <>
-      {open && (
+      {open && !hiddenRoute && (
         <div className="chat-panel" role="dialog" aria-label="ApplyEmail assistant">
           {/* Header */}
           <div className="relative overflow-hidden bg-[#1f331c] px-4 pb-3 pt-3.5 text-white">
@@ -309,7 +310,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
                 type="button"
                 onClick={closePanel}
                 aria-label="Close assistant"
-                className="grid size-7 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
               >
                 <Glyph icon={X} size={16} />
               </button>
@@ -320,7 +321,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
                   key={value}
                   type="button"
                   onClick={() => setTab(value)}
-                  className={`flex-1 rounded-md px-3 py-1.5 text-[12px] font-semibold transition ${
+                  className={`min-h-10 flex-1 rounded-md px-3 py-1.5 text-[12px] font-semibold transition ${
                     tab === value ? "bg-white text-[#2b2820] shadow-sm" : "text-white/70 hover:text-white"
                   }`}
                 >
@@ -442,7 +443,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
         </div>
       )}
 
-      {!signedIn && (
+      {!signedIn && !hiddenRoute && (
         <button
           type="button"
           onClick={() => (open ? closePanel() : openPanel("chat"))}

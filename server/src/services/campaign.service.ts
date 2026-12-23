@@ -31,6 +31,7 @@ import {
 } from "./outreach.service.js";
 import { renderPlainTextEmail, resumeSignatureLinks } from "./email-template.service.js";
 import { scheduleFollowUpOnce, sanitizeFollowUpBody, normalizeForComparison, messageRecipientEmail } from "./followup.service.js";
+import { maybeCompleteCampaign } from "./campaign-status.service.js";
 import type { ResumeProfile } from "./research.schemas.js";
 import fs from "fs/promises";
 
@@ -1191,29 +1192,33 @@ export async function processScheduledEmails() {
       // Only mark FAILED if the row is still SCHEDULED. If a concurrent
       // run claimed it (SENDING) or already sent it, never overwrite that
       // state from this stale snapshot.
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
       const failed = await prisma.outreachMessage.updateMany({
         where: { id: message.id, status: "SCHEDULED" },
         data: {
           status: "FAILED",
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: errorMessage,
         },
       });
 
-      if (failed.count === 1) {
-        // Update campaign contact
-        const campaignContact = await prisma.campaignContact.findFirst({
-          where: {
-            campaignId: message.campaignId!,
-            contactId: message.contactId,
-          },
-        });
-
-        if (campaignContact) {
-          await prisma.campaignContact.update({
-            where: { id: campaignContact.id },
-            data: { status: "FAILED", error: error instanceof Error ? error.message : "Unknown error" },
+      if (message.campaignId) {
+        if (failed.count === 1) {
+          // Failure happened before sendOutreachMessage could claim/update
+          // the message (e.g. no active Gmail account), so settle the
+          // campaign recipient here too.
+          await prisma.campaignContact.updateMany({
+            where: {
+              campaignId: message.campaignId,
+              contactId: message.contactId,
+              status: { in: ["PENDING", "SCHEDULED"] },
+            },
+            data: { status: "FAILED", error: errorMessage },
           });
         }
+        // Errors inside sendOutreachMessage already settle the contact and
+        // check completion; this covers failures thrown before that point
+        // as well as blocked-address bounces.
+        await maybeCompleteCampaign(message.campaignId);
       }
     }
   }
@@ -1318,6 +1323,9 @@ export async function sendOutreachMessage(messageId: string) {
           cancelledAt: blockedAt
         }
       }).catch(() => undefined);
+      if (message.campaignId) {
+        await maybeCompleteCampaign(message.campaignId).catch(() => undefined);
+      }
       void bumpCacheVersion("inbox-activity", userId);
       void bumpCacheVersion("leads", userId);
       void bumpCacheVersion("contacts", userId);
@@ -1339,46 +1347,71 @@ export async function sendOutreachMessage(messageId: string) {
     throw new Error("This message is already being sent or has already been sent.");
   }
 
-  // Prepare Gmail credentials, refreshing the access token when needed
-  const credentials: GmailCredentials = await getFreshGmailCredentials(emailAccount);
-
-  const profile = message.contact.user.resume?.profile as ResumeProfile | null | undefined;
-  const contactInfo = profile ? extractResumeContact(profile, message.contact.user.resume?.chunks) : null;
-  // Plain text only, like a hand-typed email — no HTML part, no styling.
-  const rendered = renderPlainTextEmail({
-    body: message.body,
-    signature: {
-      name: profile?.fullName ?? message.contact.user.name,
-      role: contactInfo?.currentRole || profile?.headline || profile?.roles?.[0] || null,
-      email: contactInfo?.email || emailAccount.email,
-      phone: contactInfo?.phone || null,
-      links: contactInfo
-        ? resumeSignatureLinks(contactInfo.links)
-        : []
-    }
-  });
-
-  // Prepare email message
-  const emailMessage: EmailMessage = {
-    to: recipientEmail,
-    subject: message.subject,
-    body: rendered.text,
-  };
-
-  // Add resume attachment if requested
+  // Claimed as SENDING from here on: every failure must settle the row
+  // (and campaign recipient) instead of leaving it stuck in flight.
+  let credentials: GmailCredentials;
+  let rendered: ReturnType<typeof renderPlainTextEmail>;
+  let emailMessage: EmailMessage;
   let resumeAttached = false;
-  if (message.metadata && (message.metadata as any).includeResume && message.contact.user.resume?.filePath) {
-    try {
-      const resumeContent = await fs.readFile(message.contact.user.resume.filePath);
-      emailMessage.attachments = [{
-        filename: message.contact.user.resume.fileName,
-        content: resumeContent,
-        mimeType: "application/pdf",
-      }];
-      resumeAttached = true;
-    } catch (error) {
-      console.error("Failed to attach resume:", error);
+  try {
+    // Prepare Gmail credentials, refreshing the access token when needed
+    credentials = await getFreshGmailCredentials(emailAccount);
+
+    const profile = message.contact.user.resume?.profile as ResumeProfile | null | undefined;
+    const contactInfo = profile ? extractResumeContact(profile, message.contact.user.resume?.chunks) : null;
+    // Plain text only, like a hand-typed email — no HTML part, no styling.
+    rendered = renderPlainTextEmail({
+      body: message.body,
+      signature: {
+        name: profile?.fullName ?? message.contact.user.name,
+        role: contactInfo?.currentRole || profile?.headline || profile?.roles?.[0] || null,
+        email: contactInfo?.email || emailAccount.email,
+        phone: contactInfo?.phone || null,
+        links: contactInfo
+          ? resumeSignatureLinks(contactInfo.links)
+          : []
+      }
+    });
+
+    // Prepare email message
+    emailMessage = {
+      to: recipientEmail,
+      subject: message.subject,
+      body: rendered.text,
+    };
+
+    // Add resume attachment if requested
+    if (message.metadata && (message.metadata as any).includeResume && message.contact.user.resume?.filePath) {
+      try {
+        const resumeContent = await fs.readFile(message.contact.user.resume.filePath);
+        emailMessage.attachments = [{
+          filename: message.contact.user.resume.fileName,
+          content: resumeContent,
+          mimeType: "application/pdf",
+        }];
+        resumeAttached = true;
+      } catch (error) {
+        console.error("Failed to attach resume:", error);
+      }
     }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    await prisma.outreachMessage.updateMany({
+      where: { id: messageId, status: "SENDING" },
+      data: { status: "FAILED", error: errorMessage },
+    }).catch(() => undefined);
+    if (message.campaignId) {
+      await prisma.campaignContact.updateMany({
+        where: {
+          campaignId: message.campaignId,
+          contactId: message.contactId,
+          status: { in: ["PENDING", "SCHEDULED"] },
+        },
+        data: { status: "FAILED", error: errorMessage },
+      }).catch(() => undefined);
+      await maybeCompleteCampaign(message.campaignId).catch(() => undefined);
+    }
+    throw error;
   }
 
   try {
@@ -1431,6 +1464,8 @@ export async function sendOutreachMessage(messageId: string) {
           sentCount: { increment: 1 },
         },
       });
+      // Settle the campaign as COMPLETED once the final recipient has sent.
+      await maybeCompleteCampaign(message.campaignId).catch(() => undefined);
     }
 
     // Schedule the single follow-up if enabled. A per-recipient follow-up
@@ -1467,14 +1502,33 @@ export async function sendOutreachMessage(messageId: string) {
 
     return result;
   } catch (error) {
-    // Update message with error
-    await prisma.outreachMessage.update({
-      where: { id: messageId },
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    // Update message with error — but never overwrite a message that was
+    // already sent (e.g. if follow-up scheduling threw afterwards).
+    const failed = await prisma.outreachMessage.updateMany({
+      where: {
+        id: messageId,
+        status: { notIn: ["SENT", "DELIVERED", "OPENED", "REPLIED", "BOUNCED"] },
+      },
       data: {
         status: "FAILED",
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: errorMessage,
       },
-    });
+    }).catch(() => ({ count: 0 }));
+
+    if (message.campaignId && failed.count > 0) {
+      await prisma.campaignContact.updateMany({
+        where: {
+          campaignId: message.campaignId,
+          contactId: message.contactId,
+          status: { in: ["PENDING", "SCHEDULED"] },
+        },
+        data: { status: "FAILED", error: errorMessage },
+      }).catch(() => undefined);
+    }
+    if (message.campaignId) {
+      await maybeCompleteCampaign(message.campaignId).catch(() => undefined);
+    }
 
     throw error;
   }

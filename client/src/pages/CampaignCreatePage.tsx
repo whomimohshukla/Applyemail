@@ -597,7 +597,7 @@ export default function CampaignCreatePage({
                     role="tab"
                     aria-selected={!isBulk}
                     onClick={() => switchRecipientMode("contacts")}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${!isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${!isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
                   >
                     <Glyph icon={Users} size={13} /> Saved contacts
                   </button>
@@ -606,7 +606,7 @@ export default function CampaignCreatePage({
                     role="tab"
                     aria-selected={isBulk}
                     onClick={() => switchRecipientMode("bulk")}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
                   >
                     <Glyph icon={ListPlus} size={13} /> Bulk email list
                     <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${isBulk ? "bg-white/20 text-white" : "bg-[#f6dfa0] text-[#75561f]"}`}>New</span>
@@ -750,7 +750,7 @@ export default function CampaignCreatePage({
                   <button
                     type="button"
                     onClick={() => navigate(`/companies?lead=${encodeURIComponent(selectedCompanyId)}`)}
-                    className="ml-1 font-semibold underline underline-offset-2"
+                    className="ml-1 inline-flex min-h-10 items-center font-semibold underline underline-offset-2"
                   >
                     Find emails
                   </button>
@@ -901,7 +901,7 @@ export default function CampaignCreatePage({
                       key={token}
                       type="button"
                       onClick={() => insertVariable(token, "body")}
-                      className="rounded-md border border-neutral-200 bg-white px-2 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#a8c594] hover:bg-[#f3f7ef]"
+                      className="inline-flex min-h-10 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#a8c594] hover:bg-[#f3f7ef]"
                     >
                       {token}
                     </button>
@@ -909,7 +909,7 @@ export default function CampaignCreatePage({
                   <button
                     type="button"
                     onClick={() => insertVariable("{{firstName}}", "subject")}
-                    className="rounded-md border border-neutral-200 bg-white px-2 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#a8c594] hover:bg-[#f3f7ef]"
+                    className="inline-flex min-h-10 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#a8c594] hover:bg-[#f3f7ef]"
                   >
                     + subject
                   </button>
@@ -934,7 +934,7 @@ export default function CampaignCreatePage({
                   <button
                     type="button"
                     onClick={() => setFullScreenField("body")}
-                    className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#8fae78] hover:bg-[#f3f7ef] hover:text-[#435e3a]"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#8fae78] hover:bg-[#f3f7ef] hover:text-[#435e3a]"
                   >
                     <Glyph icon={Expand} size={11} /> Full screen
                   </button>
@@ -1016,7 +1016,7 @@ export default function CampaignCreatePage({
                     <button
                       type="button"
                       onClick={() => setFullScreenField("followUp")}
-                      className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#8fae78] hover:bg-[#f3f7ef] hover:text-[#435e3a]"
+                      className="inline-flex min-h-10 items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#8fae78] hover:bg-[#f3f7ef] hover:text-[#435e3a]"
                     >
                       <Glyph icon={Expand} size={11} /> Full screen
                     </button>

@@ -78,7 +78,7 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
   return (
     <div
       onClick={onSelect ? () => onSelect(contact) : undefined}
-      className={`card-glow group relative flex flex-col gap-4 p-5 text-left outline-none animate-in ${
+      className={`card-glow group relative flex min-w-0 flex-col gap-4 p-5 text-left outline-none animate-in ${
         onSelect ? 'cursor-pointer' : ''
       } ${
         selected
@@ -130,18 +130,18 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
             }}
             aria-pressed={Boolean(selected)}
             aria-label={selected ? `Deselect ${contact.fullName}` : `Select ${contact.fullName}`}
-            className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fae78] ${
+            className={`grid size-10 shrink-0 place-items-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fae78] ${
               selected
                 ? 'border-transparent bg-[#4f6e44] text-white'
                 : 'border-[#d7d2c6] bg-white text-transparent group-hover:border-[#8fae78] group-hover:bg-[#f3f7ef]'
             }`}
           >
-            <Glyph icon={Check} size={12} strokeWidth={3} />
+            <Glyph icon={Check} size={15} strokeWidth={3} />
           </button>
         ) : (
           <span
             aria-hidden="true"
-            className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition ${
+            className={`grid size-10 shrink-0 place-items-center rounded-full border text-xs transition ${
               selected
                 ? 'border-transparent bg-[#4f6e44] text-white'
                 : 'border-[#d7d2c6] bg-white text-transparent group-hover:border-[#8fae78]'
@@ -152,9 +152,9 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
         )}
       </div>
 
-      <div className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
+      <div className="grid min-w-0 gap-2 overflow-hidden rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
         {emails.length > 0 ? (
-          <ul className="grid gap-1.5">
+          <ul className="grid min-w-0 gap-1.5">
             {emails.map((email) => {
               const bounceReason = bouncedReasonFor(contact, email);
               return (
@@ -184,7 +184,7 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
           </div>
         )}
         {emails.length > 1 && onPrimaryEmailChange && (
-          <div className="mt-0.5 flex items-center gap-2 border-t border-slate-200 pt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 border-t border-slate-200 pt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
             <span>Send to</span>
             <BrandSelect
               value={contact.email ?? ''}
@@ -203,14 +203,14 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
             <span className="truncate">{contact.phoneNumber}</span>
           </div>
         )}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {contact.linkedinUrl && (
             <a
               href={contact.linkedinUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
-              className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-teal-400/40 hover:shadow-sm"
+              className="grid size-10 place-items-center rounded-lg border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-teal-400/40 hover:shadow-sm"
               aria-label={`Open ${contact.fullName} on LinkedIn`}
             >
               <LinkedInIcon />
@@ -222,7 +222,7 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
-              className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-neutral-400 hover:shadow-sm"
+              className="grid size-10 place-items-center rounded-lg border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-neutral-400 hover:shadow-sm"
               aria-label={`Open ${contact.fullName} on GitHub`}
             >
               <GitHubIcon />
@@ -234,7 +234,7 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
-              className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-neutral-400 hover:shadow-sm"
+              className="grid size-10 place-items-center rounded-lg border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-neutral-400 hover:shadow-sm"
               aria-label={`Open ${contact.fullName} on X`}
             >
               <XIcon />

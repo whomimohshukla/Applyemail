@@ -1119,7 +1119,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
         <div className="lp-shell">
           <div className="lp-footer-grid">
             <div className="lp-footer-brand">
-              <a className="inline-flex items-center gap-2.5" href="/" aria-label="ApplyEmail home">
+              <a className="inline-flex min-h-11 items-center gap-2.5" href="/" aria-label="ApplyEmail home">
                 <LogoMark size={30} />
                 <Wordmark className="text-[18px]" />
               </a>

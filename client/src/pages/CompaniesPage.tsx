@@ -341,7 +341,7 @@ function CompanyEvidence({ evidence }: { evidence: EvidenceSource[] | null }) {
       {evidence.slice(0, 4).map((source) => (
         <a
           key={source.url}
-          className="max-w-full truncate rounded-md bg-[#f3f2ef] px-2 py-1 text-[10px] font-medium text-neutral-600 hover:bg-neutral-200"
+          className="inline-flex min-h-10 max-w-full items-center truncate rounded-md bg-[#f3f2ef] px-2.5 py-1 text-[10px] font-medium text-neutral-600 hover:bg-neutral-200"
           href={source.url}
           target="_blank"
           rel="noreferrer"
@@ -1499,24 +1499,24 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#e7e1d5] pt-3">
               <span className="mr-0.5 text-[10px] font-bold uppercase tracking-[.16em] text-neutral-400">Active</span>
               {query.trim() && (
-                <button type="button" onClick={() => setQuery("")} className="inline-flex items-center gap-1.5 rounded-full border border-[#d9e2cf] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#435e3a] shadow-sm transition hover:border-[#8fae78] hover:bg-[#f4f8f0]" aria-label={`Clear search ${query.trim()}`}>
+                <button type="button" onClick={() => setQuery("")} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#d9e2cf] bg-white px-3 py-1 text-[11px] font-semibold text-[#435e3a] shadow-sm transition hover:border-[#8fae78] hover:bg-[#f4f8f0]" aria-label={`Clear search ${query.trim()}`}>
                   <Glyph icon={Search} size={11} /> “{query.trim().length > 26 ? `${query.trim().slice(0, 26)}…` : query.trim()}” <Glyph icon={X} size={11} />
                 </button>
               )}
               {statusFilter !== "ALL" && (
-                <button type="button" onClick={() => setStatusFilter("ALL")} className="inline-flex items-center gap-1.5 rounded-full border border-[#e9d7b3] bg-[#fffaf0] px-2.5 py-1 text-[11px] font-semibold text-[#755e22] shadow-sm transition hover:border-[#d4a544] hover:bg-[#fbf2d8]" aria-label={`Clear status filter ${statusNames[statusFilter]}`}>
+                <button type="button" onClick={() => setStatusFilter("ALL")} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e9d7b3] bg-[#fffaf0] px-3 py-1 text-[11px] font-semibold text-[#755e22] shadow-sm transition hover:border-[#d4a544] hover:bg-[#fbf2d8]" aria-label={`Clear status filter ${statusNames[statusFilter]}`}>
                   <Glyph icon={statusIcons[statusFilter]} size={11} /> {statusNames[statusFilter]} <Glyph icon={X} size={11} />
                 </button>
               )}
               {sortBy !== "match" && (
-                <button type="button" onClick={() => setSortBy("match")} className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d7c6] bg-[#fff8f2] px-2.5 py-1 text-[11px] font-semibold text-[#9a3a1b] shadow-sm transition hover:border-[#ef8556] hover:bg-[#fce8dc]" aria-label={`Clear sort ${sortBy === "recent" ? "Recently seen" : "Name A–Z"}`}>
+                <button type="button" onClick={() => setSortBy("match")} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#f0d7c6] bg-[#fff8f2] px-3 py-1 text-[11px] font-semibold text-[#9a3a1b] shadow-sm transition hover:border-[#ef8556] hover:bg-[#fce8dc]" aria-label={`Clear sort ${sortBy === "recent" ? "Recently seen" : "Name A–Z"}`}>
                   <Glyph icon={ArrowUpDown} size={11} /> {sortBy === "recent" ? "Recently seen" : "Name A–Z"} <Glyph icon={X} size={11} />
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => { setQuery(""); setStatusFilter("ALL"); setSortBy("match"); }}
-                className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-neutral-500 transition hover:bg-white hover:text-[#2a3a24] hover:shadow-sm"
+                className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-neutral-500 transition hover:bg-white hover:text-[#2a3a24] hover:shadow-sm"
               >
                 <Glyph icon={RotateCcw} size={11} /> Clear all
               </button>
@@ -1607,7 +1607,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         {metaItems.length === 0 && <span className="text-[11px] text-neutral-400">Company details unverified</span>}
                       </div>
                       {lead.website && (
-                        <a className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-[#435e3a] hover:underline hover:decoration-[#b6cfa4] hover:underline-offset-4" href={lead.website} target="_blank" rel="noreferrer">
+                        <a className="mt-1 inline-flex min-h-10 max-w-full items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-[#435e3a] hover:underline hover:decoration-[#b6cfa4] hover:underline-offset-4" href={lead.website} target="_blank" rel="noreferrer">
                           <Glyph icon={Link2} size={12} />
                           <span className="truncate">{companyHost(lead.website)}</span>
                           <Glyph icon={ExternalLink} size={10} className="company-card-arrow" />
@@ -1674,11 +1674,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {intel?.linkedinUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={intel.linkedinUrl} target="_blank" rel="noreferrer"><LinkedInIcon /> LinkedIn</a>}
-                    {intel?.wellfoundUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={intel.wellfoundUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Wellfound</a>}
-                    {intel?.ycUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#fce8dc] px-2.5 py-1 text-[10px] font-semibold text-[#b4522f] transition duration-200 hover:-translate-y-px hover:bg-[#fadbca] hover:shadow-sm" href={intel.ycUrl} target="_blank" rel="noreferrer"><YCombinatorIcon className="size-3 rounded-[2px]" /> YC profile</a>}
-                    {intel?.careersUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#f2eee6] px-2.5 py-1 text-[10px] font-semibold text-neutral-600 transition duration-200 hover:-translate-y-px hover:bg-[#e9e3d7] hover:shadow-sm" href={intel.careersUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Careers</a>}
-                    {(intel?.jobBoardUrls ?? []).slice(0, 2).map((url) => <a key={url} className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={url} target="_blank" rel="noreferrer">Open role <Glyph icon={ExternalLink} size={10} /></a>)}
+                    {intel?.linkedinUrl && <a className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={intel.linkedinUrl} target="_blank" rel="noreferrer"><LinkedInIcon /> LinkedIn</a>}
+                    {intel?.wellfoundUrl && <a className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={intel.wellfoundUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Wellfound</a>}
+                    {intel?.ycUrl && <a className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#fce8dc] px-2.5 py-1 text-[10px] font-semibold text-[#b4522f] transition duration-200 hover:-translate-y-px hover:bg-[#fadbca] hover:shadow-sm" href={intel.ycUrl} target="_blank" rel="noreferrer"><YCombinatorIcon className="size-3 rounded-[2px]" /> YC profile</a>}
+                    {intel?.careersUrl && <a className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#f2eee6] px-2.5 py-1 text-[10px] font-semibold text-neutral-600 transition duration-200 hover:-translate-y-px hover:bg-[#e9e3d7] hover:shadow-sm" href={intel.careersUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Careers</a>}
+                    {(intel?.jobBoardUrls ?? []).slice(0, 2).map((url) => <a key={url} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={url} target="_blank" rel="noreferrer">Open role <Glyph icon={ExternalLink} size={10} /></a>)}
                   </div>
                   <CompanyEvidence evidence={lead.evidence} />
                 </div>
@@ -2122,10 +2122,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         </p>
                         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
                           <span className="text-[11px] text-neutral-500">Or search manually:</span>
-                          <a href={contactOutCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
+                          <a href={contactOutCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
                             ContactOut · {detail.lead.name} <Glyph icon={ExternalLink} size={10} />
                           </a>
-                          <a href={apolloCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
+                          <a href={apolloCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
                             Apollo · {detail.lead.name} <Glyph icon={ExternalLink} size={10} />
                           </a>
                         </div>
@@ -2176,19 +2176,19 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                               </button>
                               <div className="flex flex-wrap items-center gap-1.5 border-t border-neutral-100 bg-[#fcf9f4]/70 px-3 py-2">
                                 {social?.linkedinUrl || contact.linkedinUrl ? (
-                                  <a href={social?.linkedinUrl ?? contact.linkedinUrl ?? "#"} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="grid size-7 place-items-center rounded-md border border-neutral-200 bg-white transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"><LinkedInIcon /></a>
+                                  <a href={social?.linkedinUrl ?? contact.linkedinUrl ?? "#"} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="grid size-10 place-items-center rounded-md border border-neutral-200 bg-white transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"><LinkedInIcon /></a>
                                 ) : null}
                                 {social?.githubUrl ? (
-                                  <a href={social.githubUrl} target="_blank" rel="noreferrer" aria-label="GitHub" className="grid size-7 place-items-center rounded-md border border-neutral-200 bg-white transition hover:bg-neutral-50"><GitHubIcon /></a>
+                                  <a href={social.githubUrl} target="_blank" rel="noreferrer" aria-label="GitHub" className="grid size-10 place-items-center rounded-md border border-neutral-200 bg-white transition hover:bg-neutral-50"><GitHubIcon /></a>
                                 ) : null}
                                 {social?.twitterUrl ? (
-                                  <a href={social.twitterUrl} target="_blank" rel="noreferrer" aria-label="X" className="grid size-7 place-items-center rounded-md border border-neutral-200 bg-white transition hover:bg-neutral-50"><XIcon /></a>
+                                  <a href={social.twitterUrl} target="_blank" rel="noreferrer" aria-label="X" className="grid size-10 place-items-center rounded-md border border-neutral-200 bg-white transition hover:bg-neutral-50"><XIcon /></a>
                                 ) : null}
                                 {social?.facebookUrl ? (
-                                  <a href={social.facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook" className="grid size-7 place-items-center rounded-md border border-neutral-200 bg-white transition hover:bg-[#eaf2e2]"><FacebookIcon /></a>
+                                  <a href={social.facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook" className="grid size-10 place-items-center rounded-md border border-neutral-200 bg-white transition hover:bg-[#eaf2e2]"><FacebookIcon /></a>
                                 ) : null}
                                 {social?.websiteUrl ? (
-                                  <a href={social.websiteUrl} target="_blank" rel="noreferrer" aria-label="Website" className="grid size-7 place-items-center rounded-md border border-neutral-200 bg-white text-neutral-600 transition hover:bg-neutral-50"><GlobeIcon /></a>
+                                  <a href={social.websiteUrl} target="_blank" rel="noreferrer" aria-label="Website" className="grid size-10 place-items-center rounded-md border border-neutral-200 bg-white text-neutral-600 transition hover:bg-neutral-50"><GlobeIcon /></a>
                                 ) : null}
                                 {!hasEmail ? (
                                   <>
@@ -2197,7 +2197,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       target="_blank"
                                       rel="noreferrer"
                                       title={`Search ${contact.fullName} on ContactOut — filtered by name, company and location`}
-                                      className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
+                                      className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
                                     >
                                       ContactOut <Glyph icon={ExternalLink} size={10} />
                                     </a>
@@ -2206,7 +2206,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       target="_blank"
                                       rel="noreferrer"
                                       title={`Search ${contact.fullName} on Apollo`}
-                                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
+                                      className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
                                     >
                                       Apollo <Glyph icon={ExternalLink} size={10} />
                                     </a>
@@ -2215,7 +2215,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       onClick={() => void findEmail(contact)}
                                       disabled={findingEmailId === contact.id}
                                       aria-busy={findingEmailId === contact.id}
-                                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1a1813] px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#111009] active:scale-95 disabled:opacity-60"
+                                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#1a1813] px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#111009] active:scale-95 disabled:opacity-60"
                                     >
                                       {findingEmailId === contact.id ? (
                                         <>
@@ -2249,7 +2249,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                     <button
                                       type="button"
                                       onClick={() => selectContact(contact, { scroll: true })}
-                                      className={`${selectableEmails.length > 0 ? "" : "ml-auto "}inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#4f6e44] px-3 py-1.5 text-[10px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(63,91,54,.8)] transition hover:-translate-y-0.5 hover:bg-[#435e3a] hover:shadow-[0_12px_24px_-10px_rgba(63,91,54,.85)] active:scale-95`}
+                                      className={`${selectableEmails.length > 0 ? "" : "ml-auto "}inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#4f6e44] px-3 py-1.5 text-[10px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(63,91,54,.8)] transition hover:-translate-y-0.5 hover:bg-[#435e3a] hover:shadow-[0_12px_24px_-10px_rgba(63,91,54,.85)] active:scale-95`}
                                     >
                                       <Glyph icon={Send} size={11} /> Send email
                                     </button>
@@ -2268,10 +2268,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                           Open the company search on ContactOut or Apollo, then paste the address you find onto the person’s card (or into the composer) and we’ll save it and draft straight away.
                         </p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          <a href={contactOutCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
+                          <a href={contactOutCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
                             ContactOut · {detail.lead.name} <Glyph icon={ExternalLink} size={10} />
                           </a>
-                          <a href={apolloCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
+                          <a href={apolloCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
                             Apollo · {detail.lead.name} <Glyph icon={ExternalLink} size={10} />
                           </a>
                         </div>
