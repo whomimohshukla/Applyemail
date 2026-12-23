@@ -768,7 +768,7 @@ export function WorkspaceShell({
         </button>
       </aside>
 
-      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-[#e6dfd2]/80 bg-[#f7f5f0]/94 px-3 backdrop-blur-xl lg:hidden">
+      <header className="workspace-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-[#e6dfd2]/80 bg-[#f7f5f0]/94 px-3 backdrop-blur-xl lg:hidden">
         <button
           ref={hamburgerRef}
           type="button"
@@ -783,9 +783,9 @@ export function WorkspaceShell({
             <span className="site-burger-line" />
           </span>
         </button>
-        <button type="button" onClick={() => go("/workspace")} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-neutral-900">
+        <button type="button" onClick={() => go("/workspace")} className="mobile-brand-link inline-flex min-h-11 min-w-0 items-center gap-2 text-neutral-900">
           <LogoMark size={30} className="shrink-0" />
-          <Wordmark className="whitespace-nowrap text-[19px]" />
+          <Wordmark className="mobile-brand-wordmark whitespace-nowrap text-[19px]" />
           <span className="sr-only">Home</span>
         </button>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -798,15 +798,6 @@ export function WorkspaceShell({
             <Bell size={17} aria-hidden="true" />
             {unreadCount > 0 && <span className="workspace-activity-bell-dot" aria-hidden="true" />}
           </button>
-          {billing && !billing.premium && (
-            <button
-              type="button"
-              onClick={() => go("/billing")}
-              className="min-h-10 rounded-full bg-[#ef8556] px-3 py-1.5 text-[11px] font-semibold text-[#16140f] shadow-sm"
-            >
-              Upgrade
-            </button>
-          )}
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event("applyemail:open-chat"))}
@@ -837,6 +828,16 @@ export function WorkspaceShell({
                   </span>
                 </div>
                 <div className="mx-2 my-1 h-px bg-white/10" aria-hidden="true" />
+                {billing && !billing.premium && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setMobileAccountOpen(false); go("/billing"); }}
+                    className="sidebar-menu-item !text-[#f6dfa0]"
+                  >
+                    <Sparkles size={15} aria-hidden="true" /> Upgrade plan
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"

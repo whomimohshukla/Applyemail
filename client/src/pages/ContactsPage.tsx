@@ -181,7 +181,7 @@ export default function ContactsPage({ navigate }: { navigate: (path: string, st
               Everyone you have discovered across companies. Pick people, then build a campaign in one flow.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="contacts-header-actions flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={() => navigate('/companies')}
@@ -298,11 +298,11 @@ export default function ContactsPage({ navigate }: { navigate: (path: string, st
               id="contact-search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, company, role, or email..."
+              placeholder="Search name, role, or email"
               className="field-input w-full !pl-10"
             />
           </span>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="contacts-filter-pills flex flex-wrap gap-1.5">
             {([
               ['ALL', 'All'],
               ['READY', 'Ready'],

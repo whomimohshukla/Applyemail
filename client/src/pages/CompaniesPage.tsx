@@ -188,17 +188,17 @@ const PEOPLE_FIND_STEPS = [
 /** Staged loading card shown while people discovery runs after opening a company. */
 function PeopleLoadingPanel({ companyName, stage }: { companyName: string; stage: number }) {
   return (
-    <div className="surface-shimmer mt-4 rounded-2xl border border-[#cfe0bf] bg-[#f4f8f0] p-5" role="status" aria-live="polite" aria-label={`Finding people at ${companyName}`}>
-      <div className="flex items-center gap-3.5">
-        <span className="relative grid size-12 shrink-0 place-items-center" aria-hidden="true">
+    <div className="surface-shimmer mt-4 rounded-2xl border border-[#cfe0bf] bg-[#f4f8f0] p-4 sm:p-5" role="status" aria-live="polite" aria-label={`Finding people at ${companyName}`}>
+      <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
+        <span className="relative grid size-11 shrink-0 place-items-center sm:size-12" aria-hidden="true">
           <span className="absolute inset-0 animate-spin rounded-full border-2 border-[#8fae78]/25 border-t-[#4f6e44]" />
-          <span className="grid size-9 place-items-center rounded-full bg-[#4f6e44] text-white shadow-sm">
-            <Glyph icon={Users} size={17} />
+          <span className="grid size-8 place-items-center rounded-full bg-[#4f6e44] text-white shadow-sm sm:size-9">
+            <Glyph icon={Users} size={16} />
           </span>
         </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-neutral-900">Finding decision makers at {companyName}</p>
-          <p className="mt-0.5 text-xs leading-5 text-neutral-500">Searching public team pages and profiles, then verifying work emails. This usually takes 20–60 seconds.</p>
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-[13px] font-semibold leading-5 text-neutral-900 sm:text-sm">Finding decision makers at {companyName}</p>
+          <p className="mt-0.5 text-[11px] leading-5 text-neutral-500 sm:text-xs">Searching public team pages and profiles, then verifying work emails. This usually takes 20–60 seconds.</p>
         </div>
         <span className="ml-auto hidden shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-[#435e3a] ring-1 ring-inset ring-[#cfe0bf] sm:inline-flex" aria-hidden="true">
           {stage + 1} of {PEOPLE_FIND_STEPS.length}
@@ -210,17 +210,17 @@ function PeopleLoadingPanel({ companyName, stage }: { companyName: string; stage
           const done = index < stage;
           const current = index === stage;
           return (
-            <li key={label} className={`flex items-center gap-2.5 text-xs font-medium transition-colors ${done ? "text-[#3a5033]" : current ? "text-neutral-900" : "text-neutral-400"}`}>
+            <li key={label} className={`flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium transition-colors sm:text-xs ${done ? "text-[#3a5033]" : current ? "text-neutral-900" : "text-neutral-400"}`}>
               <span className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-[#4f6e44] text-white" : current ? "border-2 border-[#8fae78] border-t-transparent animate-spin" : "border border-neutral-300 bg-white"}`} aria-hidden="true">
                 {done && <Glyph icon={Check} size={11} strokeWidth={3} />}
               </span>
-              {label}
-              {current && <span className="ml-auto text-[9px] font-bold tracking-wide text-[#9a3a1b]">IN PROGRESS</span>}
+              <span className="min-w-0 flex-1">{label}</span>
+              {current && <span className="shrink-0 text-[9px] font-bold tracking-wide text-[#9a3a1b]">IN PROGRESS</span>}
             </li>
           );
         })}
       </ol>
-      <p className="mt-4 text-[11px] text-neutral-400">Keep this tab open — the people appear here automatically as soon as the search finishes.</p>
+      <p className="mt-4 text-[11px] leading-5 text-neutral-400">Keep this tab open — the people appear here automatically as soon as the search finishes.</p>
     </div>
   );
 }
@@ -1361,23 +1361,23 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               key={item.number}
               data-reveal
               style={{ "--reveal-delay": `${index * 70}ms` } as React.CSSProperties}
-              className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[#e4ded2] bg-[linear-gradient(145deg,#ffffff,#fbf8f2)] px-3.5 py-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#b7cba5] hover:shadow-[0_18px_36px_-26px_rgba(31,51,28,.45)]"
+              className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[#e4ded2] bg-[linear-gradient(145deg,#ffffff,#fbf8f2)] px-3.5 py-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#b7cba5] hover:shadow-[0_18px_36px_-26px_rgba(31,51,28,.45)] max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:px-3 max-sm:py-3"
             >
               <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 origin-top scale-y-0 bg-gradient-to-b from-[#ef8556] to-[#8fae78] transition-transform duration-300 group-hover:scale-y-100" />
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e2] text-[#4f6e44] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#4f6e44] group-hover:text-white">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e2] text-[#4f6e44] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#4f6e44] group-hover:text-white max-sm:size-9">
                 <Glyph icon={item.icon} size={17} />
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 max-sm:w-full max-sm:flex-none">
                 <span className="block text-[10px] font-semibold tracking-[.12em] text-neutral-400">{item.number}</span>
-                <span className="block truncate text-[13px] font-semibold leading-tight text-neutral-800">{item.title}</span>
-                <span className="block truncate text-[11px] leading-tight text-neutral-500">{item.caption}</span>
+                <span className="block break-words text-[13px] font-semibold leading-tight text-neutral-800">{item.title}</span>
+                <span className="block break-words text-[11px] leading-tight text-neutral-500 max-sm:mt-0.5 max-sm:text-[10px]">{item.caption}</span>
               </span>
               {index < 3 && <Glyph icon={ArrowRight} size={14} className="hidden shrink-0 text-neutral-300 transition-transform duration-200 group-hover:translate-x-0.5 lg:block" />}
             </div>
           ))}
         </nav>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="company-status-grid mt-5 grid grid-cols-6 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {statusFilterCards.map((card, index) => {
             const StatusIcon = card.icon;
             const isActiveFilter = statusFilter === card.key;
@@ -1389,7 +1389,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 style={{ "--reveal-delay": `${index * 55}ms` } as React.CSSProperties}
                 aria-pressed={isActiveFilter}
                 aria-label={`${card.label}: ${card.count} companies${isActiveFilter ? ", filter on — activate to clear" : ""}`}
-                className={`group relative overflow-hidden rounded-2xl border p-4 text-left shadow-sm ring-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg ${card.accent} ${isActiveFilter ? "ring-2 ring-[#2a3a24]/75" : ""}`}
+                className={`group relative overflow-hidden rounded-2xl border p-4 text-left shadow-sm ring-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg max-sm:p-3.5 ${statusFilterCards.length === 5 ? (index < 3 ? "max-sm:col-span-2" : "max-sm:col-span-3") : ""} ${card.accent} ${isActiveFilter ? "ring-2 ring-[#2a3a24]/75" : ""}`}
                 onClick={() => {
                   if (card.key === "ALL") setStatusFilter("ALL");
                   else setStatusFilter((current) => current === card.key ? "ALL" : card.key);
@@ -1401,12 +1401,12 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                   </span>
                   {isActiveFilter && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#2a3a24] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white shadow-sm">
-                      <Glyph icon={Check} size={9} strokeWidth={3} /> Filtering
+                      <Glyph icon={Check} size={9} strokeWidth={3} /> <span className="max-sm:hidden">Filtering</span>
                     </span>
                   )}
                 </span>
-                <span className="mt-3 block text-[27px] font-semibold leading-none tracking-tight tabular-nums">{card.count}</span>
-                <span className="mt-1.5 block text-[13px] font-semibold leading-tight text-neutral-700">{card.label}</span>
+                <span className="mt-3 block text-[27px] font-semibold leading-none tracking-tight tabular-nums max-sm:text-[24px]">{card.count}</span>
+                <span className="mt-1.5 block break-words text-[13px] font-semibold leading-tight text-neutral-700 max-sm:text-[12px]">{card.label}</span>
                 <span className="mt-0.5 block text-[10px] font-medium leading-tight text-neutral-500/80">{card.caption}</span>
                 <span className={`mt-3 block h-1 w-9 rounded-full bg-gradient-to-r transition-all duration-300 group-hover:w-16 ${card.bar}`} />
               </button>
@@ -1439,7 +1439,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 className="h-12 w-full rounded-2xl border border-[#e4ded2] bg-white pl-10 pr-10 text-sm shadow-[0_8px_18px_-16px_rgba(31,51,28,.5)] outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name, industry, location, tech, funding..."
+                placeholder="Search name, industry"
               />
               {query && (
                 <button
@@ -1572,7 +1572,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             )}
           </div>
         ) : (
-          <ul id="companies-list" className="mt-4 grid scroll-mt-20 md:scroll-mt-6 grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <ul id="companies-list" className="mt-4 grid scroll-mt-20 md:scroll-mt-6 max-sm:scroll-mt-[248px] grid-cols-1 gap-3.5 lg:grid-cols-2">
             {pagedLeads.map((lead, index) => {
               const intel = lead.enrichment ?? null;
               const metaItems = [
@@ -1588,7 +1588,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               <li key={lead.id} data-reveal style={{ "--reveal-delay": `${(index % 4) * 60}ms` } as React.CSSProperties} className="company-card group flex min-w-0 flex-col overflow-hidden">
                 <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${statusAccentBar(lead.status)}`} />
                 <div className="flex flex-1 flex-col gap-3.5 p-5 pt-6">
-                  <div className="flex items-start gap-3.5">
+                  <div className="flex items-start gap-3.5 max-sm:flex-wrap max-sm:gap-3">
                     <span className="company-logo-shell shrink-0">
                       <CompanyLogo name={lead.name} website={lead.website} logoUrl={intel?.logoUrl ?? null} size="xl" />
                     </span>
@@ -1614,16 +1614,16 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         </a>
                       )}
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <div className="company-card-status flex shrink-0 flex-col items-end gap-1.5 max-sm:order-last max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:border-t max-sm:border-[#ece6da] max-sm:pt-3">
                       {lead.score !== null && (
-                        <>
+                        <span className="flex flex-col items-end gap-1.5 max-sm:flex-row max-sm:items-center max-sm:gap-2.5">
                           <span className="inline-flex items-baseline gap-0.5 rounded-xl border border-[#cfe0bf] bg-white/90 px-2.5 py-1 text-sm font-bold tabular-nums text-[#2a3a24] shadow-sm">
                             {lead.score}<span className="text-[10px] font-medium text-neutral-500">/100</span>
                           </span>
                           <span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#ece7dc]" role="img" aria-label={`Fit score ${lead.score} of 100`}>
                             <span className={`block h-full rounded-full bg-gradient-to-r ${scoreGradient(lead.score)}`} style={{ width: `${Math.max(0, Math.min(100, lead.score))}%` }} />
                           </span>
-                        </>
+                        </span>
                       )}
                       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle(lead.status)}`}>{statusNames[lead.status]}</span>
                     </div>
@@ -1809,12 +1809,12 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               </div>
             </header>
 
-            <div className="mx-auto grid w-full max-w-5xl gap-5 px-4 py-5 sm:px-6 sm:py-7">
+            <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5 sm:px-6 sm:py-7">
               {detailLoading ? (
-                <div className="grid gap-5" role="status" aria-busy="true" aria-live="polite" aria-label={`Loading ${selectedLead?.name ?? "company"} and its people`}>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-5" role="status" aria-busy="true" aria-live="polite" aria-label={`Loading ${selectedLead?.name ?? "company"} and its people`}>
                   <PeopleLoadingPanel companyName={detail?.lead.name ?? selectedLead?.name ?? "this company"} stage={peopleStage} />
 
-                  <div className="company-panel-in overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
+                  <div className="company-panel-in min-w-0 overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 bg-[#fcf9f4] p-5 sm:p-6">
                       <div className="min-w-0 flex-1">
                         <div className="h-2.5 w-24 animate-pulse rounded bg-[#e7e0cf]" aria-hidden="true" />
@@ -1852,14 +1852,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     </div>
                   </div>
 
-                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-start justify-between gap-3" aria-hidden="true">
-                      <div>
+                  <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between" aria-hidden="true">
+                      <div className="min-w-0">
                         <div className="h-2.5 w-16 animate-pulse rounded bg-[#e7e0cf]" />
                         <div className="mt-2.5 h-6 w-52 max-w-full animate-pulse rounded-lg bg-[#e7e0cf]" />
                         <div className="mt-2 h-3 w-80 max-w-full animate-pulse rounded bg-[#f1ebdd]" />
                       </div>
-                      <div className="h-10 w-40 shrink-0 animate-pulse rounded-xl bg-[#e7e0cf]" />
+                      <div className="h-11 w-full shrink-0 animate-pulse rounded-xl bg-[#e7e0cf] sm:w-40" />
                     </div>
                     <PeopleSkeletonCards />
                   </section>
@@ -1873,7 +1873,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                       {sendNotice}
                     </div>
                   )}
-                  <section className="company-panel-in overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
+                  <section className="company-panel-in min-w-0 overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 bg-[#fcf9f4] p-5 sm:p-6">
                       <div className="min-w-0">
                         <p className="eyebrow">Company profile</p>
@@ -2005,9 +2005,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     </div>
                   </section>
 
-                  <section id="people-section" aria-busy={discovering || undefined} className="scroll-mt-20 md:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
+                  <section id="people-section" aria-busy={discovering || undefined} className="min-w-0 scroll-mt-20 md:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+                      <div className="min-w-0 sm:flex-1">
                         <p className="font-mono text-[9px] font-medium tracking-[.14em] text-neutral-500">STEP 3</p>
                         <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em]">People &amp; work emails</h3>
                         <p className="mt-1 text-xs leading-5 text-neutral-500">A research agent finds founders, executives, and senior team members from public sources. Starter and Pro then use ContactOut to resolve verified work emails.</p>
@@ -2017,7 +2017,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         onClick={() => selectedLeadId && void discoverPeople(selectedLeadId, detail?.modelId ?? null)}
                         disabled={discovering}
                         aria-busy={discovering}
-                        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-[#1a1813] px-4 text-xs font-semibold text-white shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition hover:-translate-y-0.5 hover:bg-[#111009] hover:shadow-[0_16px_32px_-14px_rgba(26,24,19,.75)] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1a1813] px-4 text-xs font-semibold text-white shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition hover:-translate-y-0.5 hover:bg-[#111009] hover:shadow-[0_16px_32px_-14px_rgba(26,24,19,.75)] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-60 max-sm:w-full"
                       >
                         {discovering ? (
                           <>
@@ -2146,7 +2146,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                               } ${selectedContactId === contact.id ? "ring-2 ring-[#8fae78]/50" : ""}`}
                               style={{ "--reveal-delay": `${(index % 4) * 60}ms` } as React.CSSProperties}
                             >
-                              <button type="button" onClick={() => setPersonViewId(contact.id)} className="flex min-w-0 flex-1 items-start gap-3 p-4 text-left">
+                              <button type="button" onClick={() => setPersonViewId(contact.id)} className="flex min-w-0 flex-1 items-start gap-3 p-3.5 text-left sm:p-4">
                                 <ContactAvatar contact={contact} />
                                 <span className="min-w-0 flex-1">
                                   <span className="flex flex-wrap items-center gap-1.5">
@@ -2162,7 +2162,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                     {contactEmails.length > 0 ? contactEmails.map((email) => (
                                       <span key={email} className="flex min-w-0 items-center gap-1.5">
                                         <Glyph icon={Mail} size={10} className="shrink-0 opacity-70" />
-                                        <span className="min-w-0 flex-1 truncate">{email}</span>
+                                        <span className="min-w-0 flex-1 break-all text-left leading-4">{email}</span>
                                         {email === contact.email && (
                                           <span className="shrink-0 rounded bg-white/80 px-1 text-[9px] font-semibold text-[#3a5033]">Sending</span>
                                         )}
@@ -2197,7 +2197,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       target="_blank"
                                       rel="noreferrer"
                                       title={`Search ${contact.fullName} on ContactOut — filtered by name, company and location`}
-                                      className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
+                                      className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2] max-sm:ml-0 max-sm:flex-1 max-sm:justify-center"
                                     >
                                       ContactOut <Glyph icon={ExternalLink} size={10} />
                                     </a>
@@ -2206,7 +2206,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       target="_blank"
                                       rel="noreferrer"
                                       title={`Search ${contact.fullName} on Apollo`}
-                                      className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
+                                      className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2] max-sm:flex-1 max-sm:justify-center"
                                     >
                                       Apollo <Glyph icon={ExternalLink} size={10} />
                                     </a>
@@ -2215,7 +2215,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       onClick={() => void findEmail(contact)}
                                       disabled={findingEmailId === contact.id}
                                       aria-busy={findingEmailId === contact.id}
-                                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#1a1813] px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#111009] active:scale-95 disabled:opacity-60"
+                                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#1a1813] px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#111009] active:scale-95 disabled:opacity-60 max-sm:w-full max-sm:justify-center"
                                     >
                                       {findingEmailId === contact.id ? (
                                         <>
@@ -2231,7 +2231,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 ) : (
                                   <>
                                     {selectableEmails.length > 0 && (
-                                      <span className="ml-auto flex min-w-0 items-center gap-1.5 rounded-lg border border-[#cfe0bf] bg-white px-2 py-1 text-[10px] font-semibold text-[#3a5033]">
+                                      <span className="ml-auto flex min-w-0 items-center gap-1.5 rounded-lg border border-[#cfe0bf] bg-white px-2 py-1 text-[10px] font-semibold text-[#3a5033] max-sm:ml-0 max-sm:flex-1">
                                         <BrandSelect
                                           value={contact.email ?? ""}
                                           disabled={findingEmailId === contact.id}
@@ -2249,7 +2249,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                     <button
                                       type="button"
                                       onClick={() => selectContact(contact, { scroll: true })}
-                                      className={`${selectableEmails.length > 0 ? "" : "ml-auto "}inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#4f6e44] px-3 py-1.5 text-[10px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(63,91,54,.8)] transition hover:-translate-y-0.5 hover:bg-[#435e3a] hover:shadow-[0_12px_24px_-10px_rgba(63,91,54,.85)] active:scale-95`}
+                                      className={`${selectableEmails.length > 0 ? "" : "ml-auto max-sm:ml-0 max-sm:flex-1"} inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#4f6e44] px-3 py-1.5 text-[10px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(63,91,54,.8)] transition hover:-translate-y-0.5 hover:bg-[#435e3a] hover:shadow-[0_12px_24px_-10px_rgba(63,91,54,.85)] active:scale-95`}
                                     >
                                       <Glyph icon={Send} size={11} /> Send email
                                     </button>
@@ -2357,14 +2357,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                   {isDone && !isCurrent ? <Glyph icon={Check} size={14} strokeWidth={3} /> : item.step}
                                 </button>
                                 <span className={`mt-1.5 text-[11px] font-semibold leading-tight ${isCurrent ? "text-neutral-900" : "text-neutral-500"}`}>{item.label}</span>
-                                <span className="mt-0.5 max-w-full truncate px-1 text-[10px] leading-tight text-neutral-400">{item.caption}</span>
+                                <span className="mt-0.5 max-w-full break-all px-0.5 text-[9px] leading-tight text-neutral-400 sm:truncate sm:px-1 sm:text-[10px]">{item.caption}</span>
                               </li>
                             );
                           })}
                         </ol>
                       </header>
 
-                      <div className="grid lg:grid-cols-[minmax(320px,344px)_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)]">
+                      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(320px,344px)_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)]">
                         {/* Sidebar: who + where */}
                         <aside className="border-b border-neutral-200 bg-[#faf7f1] p-4 sm:p-5 lg:border-b-0 lg:border-r">
                           {/* Recipient card */}
@@ -2845,9 +2845,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                     {draftView === "preview" ? (
                                       <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm" aria-label="Email preview">
                                         <div className="grid gap-1 border-b border-neutral-100 bg-[#fcf9f4] px-4 py-3 text-xs">
-                                          <p className="flex gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">From</span><span className="min-w-0 truncate font-medium text-neutral-800">{detail.emailAccount?.email ?? "your Gmail (connect on review step)"}</span></p>
-                                          <p className="flex gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">To</span><span className="min-w-0 break-all font-medium text-neutral-800">{selectedSendEmails.join(" · ") || selectedContact.email}</span></p>
-                                          <p className="flex gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">Subject</span><span className="min-w-0 truncate font-semibold text-neutral-900">{draft.subject || "—"}</span></p>
+                                          <p className="flex min-w-0 gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">From</span><span className="min-w-0 flex-1 break-all font-medium text-neutral-800">{detail.emailAccount?.email ?? "your Gmail (connect on review step)"}</span></p>
+                                          <p className="flex min-w-0 gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">To</span><span className="min-w-0 flex-1 break-all font-medium text-neutral-800">{selectedSendEmails.join(" · ") || selectedContact.email}</span></p>
+                                          <p className="flex min-w-0 gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">Subject</span><span className="min-w-0 flex-1 break-words font-semibold text-neutral-900">{draft.subject || "—"}</span></p>
                                         </div>
                                         <p className="max-h-96 overflow-y-auto whitespace-pre-wrap px-4 py-3.5 text-sm leading-6 text-neutral-800">{draft.body}</p>
                                         <p className="flex flex-wrap items-center gap-1.5 border-t border-neutral-100 bg-[#fcf9f4] px-4 py-2 text-[10px] text-neutral-500">
@@ -2990,8 +2990,8 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 <>
                                   <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
                                     <div className="grid gap-1 border-b border-neutral-100 bg-[#fcf9f4] px-4 py-3 text-xs">
-                                      <p className="flex gap-2"><span className="w-14 shrink-0 font-semibold text-neutral-400">To</span><span className="min-w-0 break-all font-medium text-neutral-800">{selectedContact.fullName} · {selectedSendEmails.join(" · ") || selectedContact.email || "—"}</span></p>
-                                      <p className="flex gap-2"><span className="w-14 shrink-0 font-semibold text-neutral-400">Subject</span><span className="min-w-0 truncate font-semibold text-neutral-900">{draft.subject || "—"}</span></p>
+                                      <p className="flex min-w-0 gap-2"><span className="w-14 shrink-0 font-semibold text-neutral-400">To</span><span className="min-w-0 flex-1 break-all font-medium text-neutral-800">{selectedContact.fullName} · {selectedSendEmails.join(" · ") || selectedContact.email || "—"}</span></p>
+                                      <p className="flex min-w-0 gap-2"><span className="w-14 shrink-0 font-semibold text-neutral-400">Subject</span><span className="min-w-0 flex-1 break-words font-semibold text-neutral-900">{draft.subject || "—"}</span></p>
                                       <p className="flex gap-2"><span className="w-14 shrink-0 font-semibold text-neutral-400">Attach</span><span className="inline-flex items-center gap-1 text-neutral-600"><Glyph icon={Paperclip} size={11} /> Resume</span></p>
                                     </div>
                                     <p className="max-h-64 overflow-y-auto whitespace-pre-wrap px-4 py-3.5 text-sm leading-6 text-neutral-800">{draft.body}</p>
@@ -3042,7 +3042,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                           <span className={`grid size-5 shrink-0 place-items-center rounded-full ${item.done ? "bg-[#4f6e44] text-white" : "border border-neutral-300 text-transparent"}`}>
                                             <Glyph icon={Check} size={11} strokeWidth={3} />
                                           </span>
-                                          <span className="min-w-0 truncate">{item.label}</span>
+                                          <span className="min-w-0 break-words">{item.label}</span>
                                         </li>
                                       ))}
                                     </ul>
@@ -3154,19 +3154,19 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     </section>
                   )}
 
-                  <section data-reveal className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <section data-reveal className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <p className="font-mono text-[9px] font-medium tracking-[.14em] text-neutral-500">ACTIVITY</p>
                     <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em]">Drafts, sent emails &amp; follow-ups</h3>
                     {detail.messages.length === 0 ? (
                       <p className="mt-3 rounded-lg border border-dashed border-slate-300 bg-[#fffdfa] px-4 py-5 text-center text-xs text-neutral-500">Nothing sent yet. Pick a person above to write and send the first email — once their email is found we draft from your resume and research, send straight to Gmail, and follow up automatically.</p>
                     ) : (
-                      <ul className="mt-3 grid gap-2">
+                      <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
                         {detail.messages.map((message) => (
-                          <li key={message.id} className="rounded-xl border border-slate-200 p-3">
+                          <li key={message.id} className="min-w-0 rounded-xl border border-slate-200 p-3">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-neutral-800">{message.subject}</p>
-                                <p className="mt-0.5 text-[11px] text-neutral-500">To {message.contact.fullName} · {message.contact.email || "no email"} · {formatDateTime(message.sentAt ?? message.createdAt)}</p>
+                                <p className="break-words text-xs font-semibold text-neutral-800">{message.subject}</p>
+                                <p className="mt-0.5 break-words text-[11px] leading-5 text-neutral-500">To {message.contact.fullName} · {message.contact.email || "no email"} · {formatDateTime(message.sentAt ?? message.createdAt)}</p>
                               </div>
                               <span className="flex items-center gap-1.5">
                                 {message.status === "DRAFT" && (
@@ -3185,7 +3185,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                               </span>
                             </div>
                             {message.followUps.map((followUp) => (
-                              <p key={followUp.id} className={`mt-2 rounded-md px-2 py-1 text-[10px] ${
+                              <p key={followUp.id} className={`mt-2 break-words rounded-md px-2 py-1 text-[10px] leading-4 ${
                                 followUp.status === "PENDING" ? "bg-amber-50 text-amber-900" :
                                 followUp.status === "SENT" ? "bg-emerald-50 text-emerald-900" :
                                 "bg-slate-50 text-slate-600"

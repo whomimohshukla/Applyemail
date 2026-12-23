@@ -312,14 +312,14 @@ function ConversationRow({
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-start justify-between gap-2">
-            <span className="truncate text-[13px] font-semibold text-[#17150f]">
+            <span className="min-w-0 break-words text-[13px] font-semibold text-[#17150f]">
               {conversation.contact.fullName}
             </span>
             <span className="shrink-0 pt-0.5 text-[10px] tabular-nums text-neutral-400">
               {formatListDate(conversation.lastActivityAt)}
             </span>
           </span>
-          <span className="mt-0.5 block truncate text-[11px] text-neutral-500">
+          <span className="mt-0.5 block break-words text-[11px] leading-4 text-neutral-500">
             {[companyName, conversation.contact.position].filter(Boolean).join(" · ") || "Direct email"}
           </span>
           <span className="mt-1.5 line-clamp-1 block text-[12.5px] font-semibold text-neutral-800 [overflow-wrap:anywhere]">
@@ -688,12 +688,12 @@ function FollowUpStatusBanner({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2">
             <button
               type="button"
               onClick={onWrite}
               disabled={busy !== null}
-              className="btn-ghost btn-sm !min-h-9 !px-3 disabled:opacity-50"
+              className="btn-ghost btn-sm !min-h-9 !px-3 max-sm:!min-h-10 max-sm:w-full max-sm:justify-center max-sm:whitespace-nowrap max-sm:!px-2 disabled:opacity-50"
             >
               Edit
             </button>
@@ -701,7 +701,7 @@ function FollowUpStatusBanner({
               type="button"
               onClick={onSendNow}
               disabled={busy !== null}
-              className="btn-secondary btn-sm !min-h-9 !px-3 disabled:opacity-50"
+              className="btn-secondary btn-sm !min-h-9 !px-3 max-sm:!min-h-10 max-sm:w-full max-sm:justify-center max-sm:whitespace-nowrap max-sm:!px-2 disabled:opacity-50"
             >
               <Glyph icon={Send} size={12} /> {busy === "send_now" ? "Sending…" : "Send now"}
             </button>
@@ -709,7 +709,7 @@ function FollowUpStatusBanner({
               type="button"
               onClick={onCancel}
               disabled={busy !== null}
-              className="btn-ghost btn-sm !min-h-9 !px-3 text-[#874329] disabled:opacity-50"
+              className="btn-ghost btn-sm !min-h-9 !px-3 max-sm:!min-h-10 max-sm:col-span-2 max-sm:w-full max-sm:justify-center text-[#874329] disabled:opacity-50"
             >
               <Glyph icon={Ban} size={12} /> {busy === "cancel" ? "Cancelling…" : "Cancel"}
             </button>
@@ -859,6 +859,19 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
     }
     void loadThread(selectedId);
   }, [selectedId, loadThread]);
+
+  // On phones, tapping a conversation swaps the list for the thread further
+  // down the page. Bring the conversation panel into view once it exists and
+  // again when the thread content expands it.
+  const loadedThreadId = thread?.conversation.id ?? null;
+  useEffect(() => {
+    if (!selectedId || typeof window === "undefined" || window.innerWidth >= 1024) return;
+    const panel = document.getElementById("followup-conversations");
+    if (!panel) return;
+    const target = panel.getBoundingClientRect().top + window.scrollY - 84;
+    if (Math.abs(window.scrollY - target) < 6) return;
+    window.scrollTo({ top: target, behavior: "smooth" });
+  }, [selectedId, loadedThreadId]);
 
   const conversations = inbox?.conversations ?? [];
   const totals = useMemo(() => summarize(conversations), [conversations]);
@@ -1259,7 +1272,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                 </div>
               </div>
               <div className="flex shrink-0 flex-col gap-3 lg:items-end">
-                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <div className="followup-hero-actions flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => navigate("/sent")}
@@ -1301,22 +1314,25 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {statCards.map((stat, index) => (
-              <button
-                key={stat.key}
-                type="button"
-                onClick={() => setFilter(stat.key)}
-                aria-pressed={filter === stat.key}
-                className={`stat-card animate-in ${filter === stat.key ? "is-active" : ""} ${index === statCards.length - 1 && statCards.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}
-              >
-                <span className={`stat-accent ${stat.accent}`} aria-hidden="true" />
-                <span className={`mb-2 grid size-8 place-items-center rounded-lg ${stat.iconTone}`} aria-hidden="true">
-                  <Glyph icon={stat.icon} size={15} />
-                </span>
-                <span className="stat-value">{inbox ? stat.value : "…"}</span>
-                <span className="stat-label">{stat.label}</span>
-              </button>
-            ))}
+            {statCards.map((stat, index) => {
+              const wideLast = index === statCards.length - 1 && statCards.length % 2 === 1;
+              return (
+                <button
+                  key={stat.key}
+                  type="button"
+                  onClick={() => setFilter(stat.key)}
+                  aria-pressed={filter === stat.key}
+                  className={`stat-card animate-in ${filter === stat.key ? "is-active" : ""} ${wideLast ? "stat-card-wide max-sm:col-span-2" : ""}`}
+                >
+                  <span className={`stat-accent ${stat.accent}`} aria-hidden="true" />
+                  <span className={`stat-icon mb-2 grid size-8 place-items-center rounded-lg ${stat.iconTone}`} aria-hidden="true">
+                    <Glyph icon={stat.icon} size={15} />
+                  </span>
+                  <span className="stat-value">{inbox ? stat.value : "…"}</span>
+                  <span className="stat-label">{stat.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {!accountConnected && inbox && (
@@ -1345,7 +1361,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search person, company, subject or follow-up text"
+                  placeholder="Search people, company, text"
                   className="field-input !pl-10"
                 />
               </label>
@@ -1356,8 +1372,8 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               )}
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Filter follow-ups">
-              {filterDefinitions.map((item) => {
+            <div className="followup-filter-pills mt-3 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2" role="tablist" aria-label="Filter follow-ups">
+              {filterDefinitions.map((item, index) => {
                 const count = item.key === "all"
                   ? totals.all
                   : item.key === "needs_follow_up"
@@ -1379,7 +1395,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(item.key)}
-                    className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition max-sm:w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[11.5px] ${filterDefinitions.length % 2 === 1 && index === filterDefinitions.length - 1 ? "max-sm:col-span-2" : ""} ${
                       active
                         ? "border-[#17150f] bg-[#17150f] text-white"
                         : "border-[#dcd5c8] bg-white text-neutral-600 hover:border-[#8fae78] hover:text-neutral-900"
@@ -1428,8 +1444,8 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </div>
             </div>
           ) : (
-            <div className="mt-5 overflow-hidden rounded-[24px] border border-[#e5e1d7] bg-white shadow-[0_20px_55px_-40px_rgba(26,24,19,.45)]">
-              <div className="grid lg:grid-cols-[minmax(310px,380px)_minmax(0,1fr)]">
+            <div id="followup-conversations" className="mt-5 scroll-mt-24 overflow-hidden rounded-[24px] border border-[#e5e1d7] bg-white shadow-[0_20px_55px_-40px_rgba(26,24,19,.45)]">
+              <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(310px,380px)_minmax(0,1fr)]">
                 <div className={`min-w-0 border-[#eeebe4] lg:border-r ${selectedId ? "max-lg:hidden" : ""}`}>
                   <div className="flex items-center justify-between gap-2 border-b border-[#eeebe4] bg-[#fcf9f4] px-4 py-3 sm:px-5">
                     <div>
@@ -1525,10 +1541,12 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                                 </h2>
                                 <InboxStatusPill conversation={activeConversation} />
                               </div>
-                              <p className="mt-1.5 break-words text-[11px] text-neutral-500 [overflow-wrap:anywhere]">
-                                To {activeConversation.recipientEmail ?? activeConversation.contact.email ?? activeConversation.contact.fullName}
-                                <span className="mx-1.5 text-neutral-300" aria-hidden="true">·</span>
-                                Sent {formatDateTime(activeConversation.sentAt)}
+                              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-neutral-500">
+                                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                                  To {activeConversation.recipientEmail ?? activeConversation.contact.email ?? activeConversation.contact.fullName}
+                                </span>
+                                <span className="text-neutral-300" aria-hidden="true">·</span>
+                                <span className="whitespace-nowrap">Sent {formatDateTime(activeConversation.sentAt)}</span>
                               </p>
                             </div>
                           </div>
@@ -1559,7 +1577,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                         </div>
 
                         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#eeebe3] bg-[#fcf9f4] px-3 py-2.5 text-[11px] text-neutral-600">
-                          <span className="inline-flex min-w-0 items-center gap-2">
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 max-sm:w-full">
                             {activeConversation.company ? (
                               <CompanyLogo
                                 name={activeConversation.company.name}
@@ -1571,15 +1589,15 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                                 {initialsOf(activeConversation.contact.fullName)}
                               </span>
                             )}
-                            <span className="truncate font-semibold text-neutral-800">{activeConversation.contact.fullName}</span>
+                            <span className="break-words font-semibold text-neutral-800">{activeConversation.contact.fullName}</span>
                             {activeConversation.contact.position && (
-                              <span className="truncate text-neutral-500">· {activeConversation.contact.position}</span>
+                              <span className="break-words text-neutral-500">· {activeConversation.contact.position}</span>
                             )}
                           </span>
                           {activeConversation.company && (
-                            <span className="inline-flex min-w-0 items-center gap-1.5">
-                              <Glyph icon={Building2} size={12} />
-                              <span className="truncate">
+                            <span className="inline-flex min-w-0 items-start gap-1.5 max-sm:w-full">
+                              <Glyph icon={Building2} size={12} className="mt-0.5 shrink-0" />
+                              <span className="min-w-0 break-words">
                                 {activeConversation.company.name}
                                 {activeConversation.company.industry ? ` · ${activeConversation.company.industry}` : ""}
                               </span>

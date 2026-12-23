@@ -782,7 +782,7 @@ export function SettingsPage({
             <div className="min-w-0">
               <p className="eyebrow !mb-1">Account settings</p>
               <h1 className="page-title !mb-1.5 !text-[clamp(28px,4vw,40px)]">{user.name}</h1>
-              <p className="truncate text-sm text-[#6b6457]">{user.email}</p>
+              <p className="break-all text-sm text-[#6b6457]">{user.email}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <span className="settings-badge">
                   <Glyph icon={Fingerprint} size={12} />

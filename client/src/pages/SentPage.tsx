@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   cancelScheduledFollowUp,
   getSentHistory,
@@ -66,6 +66,21 @@ const statusStyles: Record<string, string> = {
   CANCELLED: 'bg-neutral-100 text-neutral-500 ring-neutral-200',
   SKIPPED: 'bg-neutral-100 text-neutral-500 ring-neutral-200'
 };
+
+function ResumeFileName({ name }: { name: string }) {
+  // Break long resume names after separators rather than mid-word on mobile.
+  const parts = name.match(/[^_]+_*/g) ?? [name];
+  return (
+    <>
+      {parts.map((part, index) => (
+        <Fragment key={`${part}-${index}`}>
+          <span className="whitespace-nowrap">{part}</span>
+          {index < parts.length - 1 && <wbr />}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 export default function SentPage({ navigate }: { navigate: (path: string) => void }) {
   const [history, setHistory] = useState<SentHistory | null>(null);
@@ -200,7 +215,7 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
               Every email you have sent, grouped by company and person — with the exact message and the resume that went with it.
             </p>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="sent-header-actions flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={() => navigate('/follow-ups')}
@@ -249,7 +264,7 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search company, person, subject or email text"
+              placeholder="Search company, person or text"
               className="field-input !pl-10"
             />
           </label>
@@ -333,12 +348,12 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
                     <CompanyLogo name={company.name} website={company.website} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="truncate text-base font-semibold text-neutral-900">{company.name}</span>
+                        <span className="min-w-0 break-words text-base font-semibold text-neutral-900">{company.name}</span>
                         <span className="rounded-full bg-[#eaf2e2] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a]">
                           {company.messageCount} {company.messageCount === 1 ? 'email' : 'emails'}
                         </span>
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-neutral-500">
+                      <span className="mt-0.5 block break-words text-xs leading-5 text-neutral-500">
                         {[company.industry, hostOf(company.website)].filter(Boolean).join(' · ') || 'Company'}
                         {' · '}
                         {company.contacts.length} {company.contacts.length === 1 ? 'person' : 'people'}
@@ -357,25 +372,27 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
                     <div className="border-t border-neutral-100">
                       {company.contacts.map((contact) => (
                         <div key={contact.id} className="border-b border-neutral-100 last:border-b-0">
-                          <div className="flex flex-wrap items-center gap-3 bg-[#fffdfa] px-4 py-3 sm:px-5">
+                          <div className="flex items-center gap-3 bg-[#fffdfa] px-4 py-3 sm:px-5">
                             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[10px] font-bold text-[#435e3a]">
                               {contact.fullName.slice(0, 2).toUpperCase()}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-neutral-900">{contact.fullName}</p>
-                              <p className="truncate text-[11px] text-neutral-500">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                                <p className="min-w-0 break-words text-sm font-semibold text-neutral-900">{contact.fullName}</p>
+                                <span className="shrink-0 text-[11px] text-neutral-400">
+                                  {contact.messages.length} {contact.messages.length === 1 ? 'email' : 'emails'}
+                                </span>
+                              </div>
+                              <p className="break-words text-[11px] leading-4 text-neutral-500 [overflow-wrap:anywhere]">
                                 {contact.position || 'Team member'}
                                 {contact.email ? ` · ${contact.email}` : ''}
                               </p>
                             </div>
-                            <span className="text-[11px] text-neutral-400">
-                              {contact.messages.length} {contact.messages.length === 1 ? 'email' : 'emails'}
-                            </span>
                           </div>
 
-                          <ul className="grid gap-2 px-4 pb-4 sm:px-5">
+                          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 pb-4 sm:px-5">
                             {contact.messages.map((message) => (
-                              <li key={message.id}>
+                              <li key={message.id} className="min-w-0">
                                 <button
                                   type="button"
                                   onClick={() => openMessage(company, contact, message)}
@@ -384,29 +401,31 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
                                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#ebf3e4] text-[#4f6e44]" aria-hidden="true">
                                     <Glyph icon={Send} size={13} />
                                   </span>
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[13px] font-semibold text-neutral-900">
+                                  <span className="min-w-0 flex-1 basis-48">
+                                    <span className="block break-words text-[13px] font-semibold leading-5 text-neutral-900">
                                       {message.subject}
                                     </span>
-                                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-500">
+                                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4 text-neutral-500 max-sm:gap-x-1.5 max-sm:text-[10.5px]">
                                       <span className="inline-flex items-center gap-1">
                                         <Glyph icon={Clock} size={11} /> {formatDate(message.sentAt, true)}
                                       </span>
                                       {message.campaign && (
-                                        <span className="truncate">· {message.campaign.name}</span>
+                                        <span className="break-words">· {message.campaign.name}</span>
                                       )}
                                       {message.resumeAttached && message.resumeFileName && (
-                                        <span className="inline-flex items-center gap-1">
-                                          <Glyph icon={Paperclip} size={11} /> {message.resumeFileName}
+                                        <span className="inline-flex min-w-0 items-center gap-1">
+                                          <Glyph icon={Paperclip} size={11} className="shrink-0" /> <span className="min-w-0 text-[10px] leading-4 [overflow-wrap:anywhere] max-sm:tracking-[-0.01em] sm:text-[11px]"><ResumeFileName name={message.resumeFileName} /></span>
                                         </span>
                                       )}
                                     </span>
                                   </span>
-                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${statusStyles[message.status] ?? statusStyles.SENT}`}>
-                                    {message.status}
-                                  </span>
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500 transition group-hover:text-neutral-900">
-                                    View <ArrowRight />
+                                  <span className="flex shrink-0 items-center gap-2 max-sm:ml-auto">
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${statusStyles[message.status] ?? statusStyles.SENT}`}>
+                                      {message.status}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500 transition group-hover:text-neutral-900">
+                                      View <ArrowRight />
+                                    </span>
                                   </span>
                                 </button>
                               </li>

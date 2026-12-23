@@ -8004,7 +8004,22 @@ select.rp-input {
   }
 
   .settings-mobile-nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .settings-mobile-pill {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 10px;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .settings-mobile-pill:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .settings-card {
@@ -11311,5 +11326,160 @@ option {
   }
   .alert {
     flex-wrap: wrap;
+  }
+}
+
+/* Mobile workspace header: keep the mark and controls comfortable on narrow phones. */
+@media (max-width: 389px) {
+  .workspace-mobile-header .mobile-brand-wordmark {
+    display: none;
+  }
+  .workspace-mobile-header .mobile-brand-link {
+    min-width: 44px;
+    justify-content: center;
+    gap: 0;
+  }
+}
+
+@media (max-width: 340px) {
+  .workspace-mobile-header {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .workspace-mobile-header .workspace-activity-bell {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Mobile stat cards: when an odd 5th card spans both columns, lay it out as
+   a compact horizontal summary row instead of a stretched empty card. */
+@media (max-width: 639px) {
+  .stat-card.stat-card-wide {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 0;
+    padding: 12px 16px;
+  }
+  .stat-card.stat-card-wide .stat-icon {
+    margin-bottom: 0;
+  }
+  .stat-card.stat-card-wide .stat-value {
+    font-size: 23px;
+    line-height: 1;
+  }
+  .stat-card.stat-card-wide .stat-label {
+    margin-top: 0;
+    font-size: 12.5px;
+  }
+
+  /* Company status overview: two even cards per row and a compact summary
+     fifth card keeps labels on one line across all phone widths. */
+
+  .company-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .company-status-grid > button {
+    grid-column: auto !important;
+  }
+  .company-status-grid > button:nth-child(5) {
+    grid-column: 1 / -1 !important;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    padding: 12px 14px;
+    text-align: left;
+  }
+  .company-status-grid > button:nth-child(5) > span:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .company-status-grid > button:nth-child(5) > span:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+    font-size: 24px;
+  }
+  .company-status-grid > button:nth-child(5) > span:nth-child(3) {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+    margin-top: 0;
+  }
+  .company-status-grid > button:nth-child(5) > span:nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: start;
+  }
+  .company-status-grid > button:nth-child(5) > span:nth-child(5) {
+    display: none;
+  }
+}
+
+
+/* Narrow-phone polish: 320px-width devices need tighter header actions and
+   compact filter pills without mid-word label breaks. */
+@media (max-width: 359px) {
+  .contacts-header-actions button,
+  .sent-header-actions button,
+  .followup-hero-actions button {
+    min-width: 0;
+    padding-inline: 10px;
+    gap: 6px;
+    font-size: 12.5px !important;
+    white-space: nowrap;
+  }
+
+  /* Three Sent actions do not fit on one 320px row: use two actions plus a
+     full-width primary CTA instead of letting flex shrink clip the labels. */
+  .sent-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sent-header-actions > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Keep follow-up filter labels on one line at 320px. */
+  .followup-filter-pills button {
+    padding-inline: 6px !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+  }
+  .followup-filter-pills button > span {
+    padding-inline: 4px !important;
+    font-size: 9.5px !important;
+  }
+
+  .contacts-filter-pills {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .contacts-filter-pills .pill {
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+}
+
+/* On very narrow phones, let the Settings profile header give the account
+   details the full width instead of squeezing the email and status badges. */
+@media (max-width: 379px) {
+  .settings-hero {
+    padding: 16px;
+  }
+  .settings-hero-main {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .settings-hero-main > div:last-child {
+    width: 100%;
   }
 }
