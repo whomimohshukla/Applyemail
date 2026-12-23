@@ -64,7 +64,7 @@ log "Generating Prisma client and applying migrations"
 ( cd server && npx prisma generate && npx prisma migrate deploy )
 
 log "Building the server"
-NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=768}" npm run build --workspace server
+NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}" npm run build --workspace server
 
 log "Publishing PM2 process definition"
 cp "$RELEASE_DIR/deploy/ecosystem.config.cjs" "$SHARED_DIR/ecosystem.config.cjs"
