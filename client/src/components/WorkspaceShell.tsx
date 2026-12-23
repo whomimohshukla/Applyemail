@@ -20,7 +20,7 @@ import {
   X,
   type LucideIcon
 } from "lucide-react";
-import { Wordmark } from "./Logo.js";
+import { LogoMark, Wordmark } from "./Logo.js";
 import { UserAvatar } from "./UserAvatar.js";
 import { FlowShowcase } from "./FlowShowcase.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
@@ -100,8 +100,9 @@ function BrandLockup({ onClick, small = false }: { onClick: () => void; small?: 
     <button
       type="button"
       onClick={onClick}
-      className="brand-lockup inline-flex min-w-0 items-center overflow-visible text-left outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[#ef8556]"
+      className="brand-lockup inline-flex min-w-0 items-center gap-2.5 overflow-visible text-left outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[#ef8556]"
     >
+      <LogoMark size={small ? 30 : 34} tone="light" className="shrink-0" />
       <span className="min-w-0 whitespace-nowrap">
         <Wordmark className={`block text-white ${small ? "text-[19px]" : "text-[22px]"}`} />
         <span className="sr-only">Home</span>
@@ -782,7 +783,8 @@ export function WorkspaceShell({
             <span className="site-burger-line" />
           </span>
         </button>
-        <button type="button" onClick={() => go("/workspace")} className="inline-flex min-w-0 items-center text-neutral-900">
+        <button type="button" onClick={() => go("/workspace")} className="inline-flex min-w-0 items-center gap-2 text-neutral-900">
+          <LogoMark size={28} className="shrink-0" />
           <Wordmark className="text-[19px]" />
           <span className="sr-only">Home</span>
         </button>

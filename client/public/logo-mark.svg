@@ -1,8 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <rect x="1" y="1" width="46" height="46" rx="14" fill="#8fae78" stroke="#6f935b" stroke-width="1.5"/>
-  <rect x="4.6" y="4.6" width="38.8" height="38.8" rx="11" stroke="#fffdfa" stroke-opacity="0.36" stroke-width="1.1"/>
-  <rect x="9.5" y="21" width="29" height="18.5" rx="4.6" fill="#fffdfa"/>
-  <path d="M12.6 23.9 24 32.3l11.4-8.4" stroke="#557648" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M40.2 6.9 17.4 15.9l8.6 3.7Z" fill="#ef8556"/>
-  <path d="M40.2 6.9 26 19.6l3.5 8.3Z" fill="#d9703f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="ApplyEmail">
+  <title>ApplyEmail</title>
+  <defs>
+    <linearGradient id="ae-tile" x1="14" y1="4" x2="50" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#43764a"/>
+      <stop offset=".5" stop-color="#234929"/>
+      <stop offset="1" stop-color="#0f2517"/>
+    </linearGradient>
+    <linearGradient id="ae-rim" x1="7" y1="4" x2="57" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f9e9b8"/>
+      <stop offset=".42" stop-color="#bad29a"/>
+      <stop offset="1" stop-color="#6d905a"/>
+    </linearGradient>
+    <radialGradient id="ae-gloss" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(19 11) rotate(50) scale(42 32)">
+      <stop stop-color="#fff" stop-opacity=".52"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ae-wing-a" x1="15" y1="25" x2="47" y2="12" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#eadfc8"/>
+      <stop offset=".48" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#fff9ee"/>
+    </linearGradient>
+    <linearGradient id="ae-wing-b" x1="34" y1="35" x2="50" y2="49" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffd7ad"/>
+      <stop offset=".44" stop-color="#f79a63"/>
+      <stop offset="1" stop-color="#d55d2c"/>
+    </linearGradient>
+    <linearGradient id="ae-trail" x1="10" y1="43" x2="44" y2="51" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f6dfa0" stop-opacity=".08"/>
+      <stop offset=".42" stop-color="#f6dfa0"/>
+      <stop offset="1" stop-color="#ef8556" stop-opacity=".18"/>
+    </linearGradient>
+    <clipPath id="ae-clip">
+      <rect x="4" y="3.5" width="56" height="56" rx="17"/>
+    </clipPath>
+    <filter id="ae-plane-shadow" x="8" y="6" width="52" height="54" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2.2" stdDeviation="1.8" flood-color="#041006" flood-opacity=".55"/>
+    </filter>
+    <filter id="ae-tile-shadow" x="-10%" y="-10%" width="125%" height="135%" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2.4" flood-color="#07150a" flood-opacity=".4"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#ae-tile-shadow)">
+    <rect x="4" y="3.5" width="56" height="56" rx="17" fill="url(#ae-tile)"/>
+  </g>
+  <g clip-path="url(#ae-clip)">
+    <rect x="4" y="3.5" width="56" height="56" fill="url(#ae-gloss)"/>
+    <circle cx="54" cy="52" r="22" fill="#081c0e" opacity=".38"/>
+    <path d="M4 50.5c9 3.4 19 6.6 28 9.8L60 60v4H4Z" fill="#041008" opacity=".35"/>
+  </g>
+  <rect x="4.7" y="4.2" width="54.6" height="54.6" rx="16.4" stroke="url(#ae-rim)" stroke-width="1.4"/>
+  <rect x="6.1" y="5.6" width="51.8" height="51.8" rx="15" stroke="#fff" stroke-opacity=".14" stroke-width=".9"/>
+
+  <circle cx="32" cy="31.5" r="23.5" stroke="#fffdfa" stroke-opacity=".09" stroke-width=".8"/>
+  <circle cx="32" cy="31.5" r="26" stroke="#f6dfa0" stroke-opacity=".32" stroke-width=".9" stroke-dasharray="1 4.6" stroke-linecap="round"/>
+
+  <path d="M10.5 42.5c6 8.5 20 10.8 32.5 5.8" stroke="url(#ae-trail)" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="1.6 4.8"/>
+  <circle cx="11" cy="42.2" r="1.6" fill="#f6dfa0"/>
+  <circle cx="7.8" cy="37.8" r=".9" fill="#f6dfa0" opacity=".75"/>
+  <circle cx="9.2" cy="33.2" r=".65" fill="#fffdfa" opacity=".45"/>
+
+  <g filter="url(#ae-plane-shadow)">
+    <path d="M51.4 10.6 11.8 25.9 31.3 35.2Z" fill="url(#ae-wing-a)"/>
+    <path d="M51.4 10.6 31.3 35.2 37.9 49.8Z" fill="url(#ae-wing-b)"/>
+    <path d="M51.4 10.6 33.6 31.7 37.9 49.8Z" fill="#c85527" opacity=".35"/>
+  </g>
+  <path d="M51.4 10.6 31.3 35.2" stroke="#fffdfa" stroke-opacity=".7" stroke-width=".8"/>
+  <path d="M51.4 10.6 11.8 25.9" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>
+
+  <path d="M13.8 16.4c.35 1.8.85 2.3 2.65 2.65-1.8.35-2.3.85-2.65 2.65-.35-1.8-.85-2.3-2.65-2.65 1.8-.35 2.3-.85 2.65-2.65Z" fill="#f6dfa0" opacity=".9"/>
+  <circle cx="49.4" cy="54" r="1.1" fill="#9dbb84" opacity=".85"/>
 </svg>

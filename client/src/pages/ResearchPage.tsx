@@ -16,6 +16,7 @@ import { ResumePickerModal } from "../components/ResumePickerModal.js";
 import { PromptEditor } from "../components/PromptEditor.js";
 import { FullscreenModal } from "../components/FullscreenModal.js";
 import { CompanyLogo } from "../components/CompanyLogo.js";
+import { BrandSelect } from "../components/BrandSelect.js";
 import { YCombinatorIcon, LinkedInIcon } from "../components/Icons.js";
 import type { CompanyEnrichment } from "../types/research.js";
 import type { BillingSummary } from "../lib/billing-api.js";
@@ -1311,10 +1312,21 @@ export function ResearchPage({
                     <div className="mt-4 grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
                       <label className="rp-field">
                         <span className="rp-field-label">AI model</span>
-                        <select className="rp-input" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={modelOptions.length === 0}>
-                          {modelOptions.length === 0 && <option value="">No configured models</option>}
-                          {modelOptions.map((model) => <option key={model.id} value={model.id}>{model.label} · {model.provider}</option>)}
-                        </select>
+                        <BrandSelect
+                          className="rp-input"
+                          value={selectedModel}
+                          onChange={setSelectedModel}
+                          disabled={modelOptions.length === 0}
+                          options={
+                            modelOptions.length === 0
+                              ? [{ value: "", label: "No configured models" }]
+                              : modelOptions.map((model) => ({
+                                  value: model.id,
+                                  label: `${model.label} · ${model.provider}`
+                                }))
+                          }
+                          menuMinWidth={260}
+                        />
                       </label>
                       <label className="rp-field">
                         <span className="rp-field-label">Maximum team size</span>
@@ -1330,9 +1342,16 @@ export function ResearchPage({
                       </label>
                       <label className="rp-field">
                         <span className="rp-field-label">Number of companies</span>
-                        <select className="rp-input" value={resultLimit} onChange={(event) => setResultLimit(event.target.value)}>
-                          {[10, 15, 20].map((limit) => <option key={limit} value={limit}>{limit} companies</option>)}
-                        </select>
+                        <BrandSelect
+                          className="rp-input"
+                          value={resultLimit}
+                          onChange={setResultLimit}
+                          options={[10, 15, 20].map((limit) => ({
+                            value: String(limit),
+                            label: `${limit} companies`
+                          }))}
+                          menuMinWidth={184}
+                        />
                       </label>
                       <label className="rp-toggle-row">
                         <span className="flex flex-col">

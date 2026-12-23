@@ -5,6 +5,7 @@ import {
   Document,
   Footer,
   Header,
+  ImageRun,
   Packer,
   PageNumber,
   PageOrientation,
@@ -20,6 +21,7 @@ import { TextWatermark } from "docx/watermarks";
 import PDFDocument from "pdfkit";
 import { prisma } from "../config/database.js";
 import { messageRecipientEmail } from "./followup.service.js";
+import { APPLYEMAIL_MARK_PNG_BASE64 } from "./brand-mark.js";
 
 /**
  * Flat, export-ready view of every sent outreach email.
@@ -309,6 +311,15 @@ export function buildRecordsCsv(records: OutreachRecord[], owner: RecordOwner): 
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
+function applyEmailMarkRun(size: number) {
+  return new ImageRun({
+    type: "png",
+    data: Buffer.from(APPLYEMAIL_MARK_PNG_BASE64, "base64"),
+    transformation: { width: size, height: size },
+    altText: { name: "ApplyEmail mark", description: "ApplyEmail", title: "ApplyEmail" }
+  });
+}
+
 /**
  * Real .docx (OOXML) export: A3 landscape, fixed column grid in twips (so
  * Word, LibreOffice and Google Docs all keep the 22 columns aligned), a
@@ -438,8 +449,9 @@ export async function buildRecordsDoc(
               }),
               new Paragraph({
                 children: [
+                  applyEmailMarkRun(18),
                   new TextRun({
-                    text: "ApplyEmail",
+                    text: "  ApplyEmail",
                     bold: true,
                     size: 18,
                     font: "Georgia",
@@ -494,8 +506,9 @@ export async function buildRecordsDoc(
           new Paragraph({
             spacing: { after: 60 },
             children: [
+              applyEmailMarkRun(30),
               new TextRun({
-                text: "ApplyEmail",
+                text: "  ApplyEmail",
                 bold: true,
                 size: 40,
                 font: "Georgia",
@@ -611,13 +624,52 @@ function drawPdfBrand(doc: PDFKit.PDFDocument, generatedAt: string, owner: Recor
   const pageWidth = doc.page.width;
   const right = pageWidth - doc.page.margins.right;
 
-  // Brand glyph: sage tile with paper envelope + apricot plane.
-  doc.roundedRect(left, top, 28, 28, 7).fill("#435e3a");
-  doc.roundedRect(left + 5, top + 10, 18, 12, 3).fill("#fffdfa");
-  doc.moveTo(left + 6, top + 12).lineTo(left + 14, top + 18).lineTo(left + 22, top + 12)
-    .strokeColor("#8fae78").lineWidth(1.3).stroke();
-  doc.moveTo(left + 24, top + 5).lineTo(left + 16, top + 10).lineTo(left + 19, top + 14).closePath()
-    .fill("#ef8556");
+  // Brand glyph: the 3D ApplyEmail tile — glossy pine square, gold rim and
+  // sculpted cream/orange paper plane.
+  const tile = 28;
+  const s = tile / 64;
+  const px = (x: number) => left + x * s;
+  const py = (y: number) => top + y * s;
+
+  doc.save();
+  doc.roundedRect(left + 0.8, top + 1.4, tile, tile, 7.4).fillOpacity(0.08).fill("#07150a");
+  doc.restore();
+
+  const tileGradient = doc.linearGradient(px(14), py(4), px(50), py(60));
+  tileGradient.stop(0, "#43764a").stop(0.5, "#234929").stop(1, "#0f2517");
+  doc.roundedRect(left, top, tile, tile, 7.2).fill(tileGradient);
+
+  // Glass gloss on the upper-left + depth in the lower-right.
+  doc.save();
+  doc.roundedRect(left, top, tile, tile, 7.2).clip();
+  const gloss = doc.radialGradient(px(19), py(11), 0, px(19), py(11), 24);
+  gloss.stop(0, "#ffffff", 0.42).stop(0.55, "#ffffff", 0.06).stop(1, "#ffffff", 0);
+  doc.rect(left, top, tile, tile).fill(gloss);
+  doc.circle(px(54), py(52), 10).fillOpacity(0.25).fill("#081c0e");
+  doc.restore();
+
+  const rim = doc.linearGradient(px(7), py(4), px(57), py(60));
+  rim.stop(0, "#f9e9b8").stop(0.42, "#bad29a").stop(1, "#6d905a");
+  doc.lineWidth(0.7).roundedRect(left + 0.4, top + 0.4, tile - 0.8, tile - 0.8, 6.9).stroke(rim);
+
+  // Seal ring + dotted flight trail.
+  doc.save();
+  doc.circle(px(32), py(31.5), 11).lineWidth(0.35).strokeOpacity(0.22).strokeColor("#fffdfa").stroke();
+  doc.circle(px(11), py(42.2), 0.9).fillOpacity(0.9).fill("#f6dfa0");
+  doc.restore();
+
+  // Sculpted origami plane.
+  doc.save();
+  doc.polygon([px(51.4), py(10.6)], [px(11.8), py(25.9)], [px(31.3), py(35.2)]).fill("#fffaf0");
+  const orangeWing = doc.linearGradient(px(34), py(35), px(50), py(49));
+  orangeWing.stop(0, "#ffd7ad").stop(0.44, "#f79a63").stop(1, "#d55d2c");
+  doc.polygon([px(51.4), py(10.6)], [px(31.3), py(35.2)], [px(37.9), py(49.8)]).fill(orangeWing);
+  doc.polygon([px(51.4), py(10.6)], [px(33.6), py(31.7)], [px(37.9), py(49.8)]).fillOpacity(0.32).fill("#c85527");
+  doc.restore();
+  doc.save();
+  doc.moveTo(px(51.4), py(10.6)).lineTo(px(31.3), py(35.2)).lineWidth(0.4).strokeColor("#fffdfa").strokeOpacity(0.75).stroke();
+  doc.moveTo(px(51.4), py(10.6)).lineTo(px(11.8), py(25.9)).lineWidth(0.35).strokeColor("#ffffff").strokeOpacity(0.5).stroke();
+  doc.restore();
 
   doc.font("Helvetica-Bold").fontSize(16).fillColor("#17150f")
     .text("ApplyEmail", left + 36, top + 1, { lineBreak: false });

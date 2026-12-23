@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BadgeCheck, LockKeyhole, Sparkles } from "lucide-react";
 import { PlanCards } from "./PlanCards.js";
-import { Wordmark } from "./Logo.js";
+import { LogoMark, Wordmark } from "./Logo.js";
 import { BILLING_CHANGED_EVENT, toast } from "../lib/feedback.js";
 import {
   checkoutPlan,
@@ -46,7 +46,8 @@ export function PlanSelectionPage({
     <main className="plan-select-page app-aurora min-h-screen w-full px-4 py-8 sm:px-6 sm:py-12">
       <div className="mx-auto w-full max-w-6xl">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <span className="inline-flex items-center text-neutral-900">
+          <span className="inline-flex items-center gap-2.5 text-neutral-900">
+            <LogoMark size={32} className="shrink-0" />
             <Wordmark className="text-[24px]" />
           </span>
           <button

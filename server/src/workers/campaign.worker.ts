@@ -2,6 +2,7 @@ import { Queue, Worker } from "bullmq";
 import { redis } from "../config/redis.js";
 import { logErrorOnce } from "../utils/log-error-once.js";
 import { processScheduledEmails, processFollowUps } from "../services/campaign.service.js";
+import { syncBouncesForAllAccounts } from "../services/bounce.service.js";
 
 /**
  * Campaign Worker
@@ -52,6 +53,10 @@ function getWorker() {
             await processFollowUps();
             break;
 
+          case "sync-bounces":
+            await syncBouncesForAllAccounts();
+            break;
+
           default:
             console.warn(`Unknown job type: ${job.name}`);
         }
@@ -99,6 +104,13 @@ export async function startCampaignWorker() {
       every: 600_000,
     }, { name: "process-follow-ups", data: {} });
 
+    // Scan Gmail for bounce / Delivery Status Notification messages every
+    // 5 minutes so bounced addresses are suppressed and follow-ups cancelled
+    // even when the user isn't opening the app.
+    await queue.upsertJobScheduler("sync-bounces-recurring", {
+      every: 300_000,
+    }, { name: "sync-bounces", data: {} });
+
     console.log("Campaign worker started successfully");
   } catch (error) {
     console.error("Failed to start campaign worker:", error);
@@ -134,6 +146,13 @@ export async function triggerEmailProcessing() {
  */
 export async function triggerFollowUpProcessing() {
   await getQueue().add("process-follow-ups", {});
+}
+
+/**
+ * Manually trigger bounce synchronization (for testing)
+ */
+export async function triggerBounceSync() {
+  await getQueue().add("sync-bounces", {});
 }
 
 // Export queue getter for external use

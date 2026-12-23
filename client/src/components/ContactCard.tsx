@@ -1,5 +1,6 @@
 import type { Contact } from '../lib/contacts-api';
 import { emailsOf } from '../lib/contact-emails.js';
+import { BrandSelect } from './BrandSelect.js';
 import { GitHubIcon, GmailIcon, LinkedInIcon, PhoneIcon, XIcon } from './Icons.js';
 import { Glyph } from './Glyph.js';
 import { Check } from 'lucide-react';
@@ -42,12 +43,35 @@ function contactLocation(contact: Contact): string | null {
   return typeof location === 'string' && location.trim() ? location.trim() : null;
 }
 
+function bouncedReasonFor(contact: Contact, email: string | null | undefined): string | null {
+  const data = contact.sourceData;
+  if (!email || !data || typeof data !== 'object') return null;
+  const record = data as {
+    bouncedEmails?: Record<string, unknown>;
+    bounce?: { recipientEmail?: string; reason?: string };
+  };
+  const normalized = email.trim().toLowerCase();
+  const hit = record.bouncedEmails?.[normalized];
+  if (hit) {
+    if (typeof hit === 'string') return hit;
+    if (typeof hit === 'object' && hit && typeof (hit as { reason?: unknown }).reason === 'string') {
+      return (hit as { reason: string }).reason;
+    }
+    return 'Recipient address bounced';
+  }
+  if (record.bounce && (record.bounce.recipientEmail ?? '').toLowerCase() === normalized) {
+    return record.bounce.reason || 'Recipient address bounced';
+  }
+  return null;
+}
+
 export default function ContactCard({ contact, onSelect, selected, onPrimaryEmailChange, primaryEmailBusy }: ContactCardProps) {
   const snapshot = contactOutSnapshot(contact);
   const emails = emailsOf(contact);
   const confidence = contact.confidence ?? 0;
   const company = contact.companyLead?.name ?? snapshot?.company ?? null;
   const location = contactLocation(contact);
+  const primaryBounceReason = bouncedReasonFor(contact, contact.email);
   const tone =
     confidence >= 80 ? 'bg-emerald-600' : confidence >= 60 ? 'bg-amber-500' : 'bg-neutral-400';
 
@@ -83,6 +107,14 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
                 Verified
               </span>
             )}
+            {primaryBounceReason && (
+              <span
+                title={primaryBounceReason}
+                className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200"
+              >
+                Bounced
+              </span>
+            )}
           </div>
           <p className="mt-0.5 truncate text-sm text-neutral-600">{contact.position || 'Team member'}</p>
           <p className="mt-1 truncate text-xs text-neutral-500">
@@ -100,8 +132,8 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
             aria-label={selected ? `Deselect ${contact.fullName}` : `Select ${contact.fullName}`}
             className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fae78] ${
               selected
-                ? 'border-transparent bg-indigo-700 text-white'
-                : 'border-slate-200 bg-white text-transparent group-hover:border-sky-300'
+                ? 'border-transparent bg-[#4f6e44] text-white'
+                : 'border-[#d7d2c6] bg-white text-transparent group-hover:border-[#8fae78] group-hover:bg-[#f3f7ef]'
             }`}
           >
             <Glyph icon={Check} size={12} strokeWidth={3} />
@@ -111,8 +143,8 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
             aria-hidden="true"
             className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs transition ${
               selected
-                ? 'border-transparent bg-indigo-700 text-white'
-                : 'border-slate-200 bg-white text-transparent group-hover:border-sky-300'
+                ? 'border-transparent bg-[#4f6e44] text-white'
+                : 'border-[#d7d2c6] bg-white text-transparent group-hover:border-[#8fae78]'
             }`}
           >
             <Glyph icon={Check} size={12} strokeWidth={3} />
@@ -123,17 +155,27 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
       <div className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
         {emails.length > 0 ? (
           <ul className="grid gap-1.5">
-            {emails.map((email) => (
-              <li key={email} className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="shrink-0"><GmailIcon className="size-4" /></span>
-                <span className={`min-w-0 flex-1 truncate ${email === contact.email ? 'font-medium text-neutral-900' : 'text-neutral-600'}`}>
-                  {email}
-                </span>
-                {email === contact.email && (
-                  <span className="shrink-0 rounded-full bg-[#e2eed9] px-1.5 py-0.5 text-[9px] font-semibold text-[#3a5033]">Sending</span>
-                )}
-              </li>
-            ))}
+            {emails.map((email) => {
+              const bounceReason = bouncedReasonFor(contact, email);
+              return (
+                <li key={email} className="flex min-w-0 items-center gap-2 text-sm">
+                  <span className="shrink-0"><GmailIcon className="size-4" /></span>
+                  <span className={`min-w-0 flex-1 truncate ${email === contact.email ? 'font-medium text-neutral-900' : 'text-neutral-600'}`}>
+                    {email}
+                  </span>
+                  {bounceReason ? (
+                    <span
+                      title={bounceReason}
+                      className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200"
+                    >
+                      Bounced
+                    </span>
+                  ) : email === contact.email && (
+                    <span className="shrink-0 rounded-full bg-[#e2eed9] px-1.5 py-0.5 text-[9px] font-semibold text-[#3a5033]">Sending</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <div className="flex items-center gap-2 text-sm text-neutral-500">
@@ -142,20 +184,18 @@ export default function ContactCard({ contact, onSelect, selected, onPrimaryEmai
           </div>
         )}
         {emails.length > 1 && onPrimaryEmailChange && (
-          <label className="mt-0.5 flex items-center gap-2 border-t border-slate-200 pt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
-            Send to
-            <select
+          <div className="mt-0.5 flex items-center gap-2 border-t border-slate-200 pt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
+            <span>Send to</span>
+            <BrandSelect
               value={contact.email ?? ''}
               disabled={primaryEmailBusy}
-              onClick={(event) => event.stopPropagation()}
-              onChange={(event) => onPrimaryEmailChange(contact, event.target.value)}
+              onChange={(next) => onPrimaryEmailChange(contact, next)}
+              aria-label={`Primary sending email for ${contact.fullName}`}
               className="field-input field-input-sm min-w-0 flex-1"
-            >
-              {emails.map((email) => (
-                <option key={email} value={email}>{email}</option>
-              ))}
-            </select>
-          </label>
+              options={emails.map((email) => ({ value: email, label: email }))}
+              menuMinWidth={220}
+            />
+          </div>
         )}
         {contact.phoneNumber && (
           <div className="flex items-center gap-2 text-sm text-neutral-800">

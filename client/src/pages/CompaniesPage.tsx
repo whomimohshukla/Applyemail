@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { GmailConnectButton } from "../components/GmailConnectButton.js";
 import { Glyph } from "../components/Glyph.js";
 import { CompanyLogo } from "../components/CompanyLogo.js";
+import { BrandSelect } from "../components/BrandSelect.js";
 import { PersonModal, type ContactOutDetails } from "../components/PersonModal.js";
 import { SendingOverlay } from "../components/SendingOverlay.js";
 import { emailsOf, otherEmailsOf } from "../lib/contact-emails.js";
@@ -16,6 +17,7 @@ import { PromptEditor } from "../components/PromptEditor.js";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
   Ban,
   Briefcase,
   Building2,
@@ -70,6 +72,7 @@ import type {
 } from "../types/research.js";
 
 type StatusFilter = "ALL" | CompanyLeadStatus;
+type SortOption = "match" | "recent" | "name";
 
 /** Step 4 composer wizard: 1 recipient → 2 draft/polish → 3 review & send. */
 type ComposerStep = 1 | 2 | 3;
@@ -133,10 +136,24 @@ function statusStyle(status: CompanyLeadStatus) {
 }
 
 function statusCardStyle(status: CompanyLeadStatus) {
-  if (status === "WATCHING") return "border-[#ecd9a9] bg-[#fbf2d8] text-[#5c4713] ring-[#f6dfa0]/60";
-  if (status === "CONTACTED") return "border-[#f3c4ab] bg-[#fce8dc] text-[#7c3517] ring-[#ef8556]/30";
-  if (status === "DISMISSED") return "border-neutral-200 bg-[#f0ece3] text-neutral-600 ring-neutral-200/60";
-  return "border-[#c2d6b2] bg-[#eef5e6] text-[#2f3d1c] ring-[#8fae78]/30";
+  if (status === "WATCHING") return "border-[#ecd9a9] bg-[linear-gradient(145deg,#fffaf0,#fbf2d8)] text-[#5c4713] ring-[#f6dfa0]/60";
+  if (status === "CONTACTED") return "border-[#f3c4ab] bg-[linear-gradient(145deg,#fff7f1,#fce8dc)] text-[#7c3517] ring-[#ef8556]/30";
+  if (status === "DISMISSED") return "border-neutral-200 bg-[linear-gradient(145deg,#faf9f6,#f0ece3)] text-neutral-600 ring-neutral-200/60";
+  return "border-[#c2d6b2] bg-[linear-gradient(145deg,#f8fbf4,#e9f2e0)] text-[#2f3d1c] ring-[#8fae78]/30";
+}
+
+function statusAccentBar(status: CompanyLeadStatus) {
+  if (status === "WATCHING") return "from-[#e7c46b] via-[#d4a544] to-[#e9cc83]";
+  if (status === "CONTACTED") return "from-[#ef8556] via-[#d56536] to-[#f4a077]";
+  if (status === "DISMISSED") return "from-neutral-300 via-neutral-400 to-neutral-300";
+  return "from-[#8fae78] via-[#5d7f50] to-[#a8c594]";
+}
+
+function scoreGradient(score: number | null) {
+  if (score !== null && score >= 85) return "from-[#3f5b36] via-[#5d7f50] to-[#8fae78]";
+  if (score !== null && score >= 70) return "from-[#5d7f50] via-[#8fae78] to-[#b7d1a2]";
+  if (score !== null && score >= 50) return "from-[#c59a3c] via-[#ddb868] to-[#efd79e]";
+  return "from-[#b8b3a7] via-[#d2cdc1] to-[#e7e3da]";
 }
 
 function companyHost(website: string) {
@@ -363,6 +380,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   const [leads, setLeads] = useState<CompanyLead[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [sortBy, setSortBy] = useState<SortOption>("match");
   const [page, setPage] = useState(1);
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -600,19 +618,38 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
   const filteredLeads = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return leads.filter((lead) => {
+    const results = leads.filter((lead) => {
       const matchesStatus = statusFilter === "ALL" || lead.status === statusFilter;
+      const intel = lead.enrichment ?? null;
       const matchesQuery = !normalizedQuery || [
         lead.name,
         lead.industry ?? "",
         lead.location ?? "",
         lead.website ?? "",
         lead.description ?? "",
-        lead.fitReason ?? ""
+        lead.fitReason ?? "",
+        intel?.fundingStage ?? "",
+        intel?.fundingTotal ?? "",
+        intel?.ycBatch ?? "",
+        intel?.hiringSignals ?? "",
+        ...(intel?.technologies ?? []),
+        ...(intel?.investors ?? []),
+        ...(intel?.matchReasons ?? [])
       ].some((value) => value.toLowerCase().includes(normalizedQuery));
       return matchesStatus && matchesQuery;
     });
-  }, [leads, query, statusFilter]);
+    const scoreOf = (lead: CompanyLead) => lead.score ?? -1;
+    return results.sort((a, b) => {
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "recent") {
+        return new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime()
+          || scoreOf(b) - scoreOf(a);
+      }
+      return scoreOf(b) - scoreOf(a)
+        || b.timesFound - a.timesFound
+        || a.name.localeCompare(b.name);
+    });
+  }, [leads, query, statusFilter, sortBy]);
 
   const COMPANIES_PER_PAGE = 10;
   const pageCount = Math.max(1, Math.ceil(filteredLeads.length / COMPANIES_PER_PAGE));
@@ -622,10 +659,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     [filteredLeads, currentPage]
   );
 
-  // A new search or status filter starts from the first page again.
+  // A new search, status filter or sort starts from the first page again.
   useEffect(() => {
     setPage(1);
-  }, [query, statusFilter]);
+  }, [query, statusFilter, sortBy]);
 
   function goToPage(next: number) {
     setPage(Math.max(1, Math.min(pageCount, next)));
@@ -736,7 +773,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     }
   }
 
-  async function writeDraft(contact: OutreachContact) {
+  async function writeDraft(contact: OutreachContact, options: { openReview?: boolean } = {}) {
     if (!selectedLeadId) return;
     const requestId = draftRequest.current + 1;
     draftRequest.current = requestId;
@@ -756,7 +793,17 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
           body: JSON.stringify({ contactId: contact.id, modelId: detail?.modelId ?? undefined })
         }
       );
-      if (draftRequest.current === requestId) setDraft(result.draft);
+      if (draftRequest.current === requestId) {
+        setDraft(result.draft);
+        // When the user chose "Send email" (or just found the address),
+        // hand the finished draft straight to the Review & send step so the
+        // Send email action is visible instead of leaving them on the
+        // draft-only surface.
+        if (options.openReview && result.draft.subject.trim() && result.draft.body.trim()) {
+          setComposerStep(3);
+          scrollToComposer();
+        }
+      }
     } catch (draftError) {
       if (draftRequest.current === requestId) {
         setComposerError(draftError instanceof Error ? draftError.message : "Could not write an email for this contact.");
@@ -901,6 +948,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setPolishNotice("");
     setFollowUpOpen(false);
     setDraftView("edit");
+    // Reopening a person (Open draft / Send email / return from Gmail OAuth)
+    // always starts from the full saved address list so a stale selection
+    // can never leave the Send email action disabled.
+    setSendEmailSelection(null);
 
     const saved = savedDraftFor(contact.id);
     if (saved) {
@@ -917,13 +968,15 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
       setDraft(restored);
       lastSavedDraftSig.current = draftSignature(contact.id, restored);
       setDraftSavedAt(saved.updatedAt ? new Date(saved.updatedAt) : saved.createdAt ? new Date(saved.createdAt) : null);
-      setComposerStep(2);
+      // A saved draft opens ready to send: Review & send carries the Send
+      // email action, with one click back to Draft & polish to edit.
+      setComposerStep(restored.subject.trim() && restored.body.trim() ? 3 : 2);
     } else {
       setDraft(null);
       lastSavedDraftSig.current = "";
       setDraftSavedAt(null);
       setComposerStep(contact.email ? 2 : 1);
-      if (contact.email) void writeDraft(contact);
+      if (contact.email) void writeDraft(contact, { openReview: true });
     }
     if (options.scroll) scrollToComposer();
   }
@@ -1040,7 +1093,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             ? `${result.contact.fullName} will be emailed at ${options.primary}.`
             : `Email found for ${result.contact.fullName}.`
       );
-      setSelectedContactId(result.contact.id);
+      setSelectedContactId(contact.id);
       // Freshly saved addresses default to all-ticked for the next send.
       setSendEmailSelection(null);
       setDraft(null);
@@ -1051,7 +1104,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
           ? `${options.emails.length} email${options.emails.length === 1 ? "" : "s"} saved for ${result.contact.fullName}.`
           : `Work email found for ${result.contact.fullName}.`
       );
-      if (result.contact.email) { handedOffToDraft = true; void writeDraft(result.contact); } else setComposerStep(1);
+      if (result.contact.email) { handedOffToDraft = true; void writeDraft(result.contact, { openReview: true }); } else setComposerStep(1);
     } catch (emailError) {
       setComposerError(emailError instanceof Error ? emailError.message : "Could not find an email for this contact.");
     } finally {
@@ -1229,23 +1282,75 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     }
   }
 
+  const strongFitCount = leads.filter((lead) => (lead.score ?? 0) >= 80).length;
+  const contactedCount = leads.filter((lead) => lead.status === "CONTACTED").length;
+  const activeFilters = Boolean(query.trim() || statusFilter !== "ALL" || sortBy !== "match");
+  const statusFilterCards: Array<{
+    key: StatusFilter;
+    label: string;
+    caption: string;
+    icon: typeof Building2;
+    count: number;
+    accent: string;
+    bar: string;
+  }> = [
+    {
+      key: "ALL",
+      label: "All companies",
+      caption: "Full list",
+      icon: Building2,
+      count: leads.length,
+      accent: "border-[#d9d2c2] bg-[linear-gradient(145deg,#ffffff,#f4efe5)] text-[#2a3a24] ring-[#c9bfa9]/50",
+      bar: "from-[#435e3a] via-[#6f8f5d] to-[#8fae78]"
+    },
+    ...statuses.map((status) => ({
+      key: status as StatusFilter,
+      label: statusNames[status],
+      caption: status === "NEW" ? "Not reviewed yet" : status === "WATCHING" ? "Keep an eye on" : status === "CONTACTED" ? "Outreach sent" : "Hidden for now",
+      icon: statusIcons[status],
+      count: leads.filter((lead) => lead.status === status).length,
+      accent: statusCardStyle(status),
+      bar: statusAccentBar(status)
+    }))
+  ];
+
   return (
     <main className="workspace-ui app-aurora min-h-screen pb-24 text-neutral-900 sm:pb-0">
       <section className="mx-auto w-full max-w-7xl px-6 py-9 max-sm:px-4 max-sm:py-6">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <p className="eyebrow">Company · people · email · follow-up</p>
-            <h1 className="page-title">Companies &amp; outreach</h1>
-            <p className="page-subtitle">Open a company to find its senior people from public sources. On Starter and Pro, get verified work emails, write a personalized email from your resume, send it, and schedule the follow-up — all in one place.</p>
+        <div className="company-hero relative overflow-hidden rounded-[30px] border border-[#ddd5c4] p-6 shadow-[0_28px_70px_-48px_rgba(31,51,28,.55)] sm:p-8">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[radial-gradient(circle_at_center,rgba(239,133,86,.2),transparent_64%)]" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/3 size-80 rounded-full bg-[radial-gradient(circle_at_center,rgba(143,174,120,.24),transparent_66%)]" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(67,94,58,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(67,94,58,.06)_1px,transparent_1px)] [background-size:28px_28px]" />
+          <div className="relative flex flex-wrap items-end justify-between gap-6">
+            <div className="min-w-0 max-w-2xl">
+              <p className="eyebrow inline-flex items-center gap-2"><span className="h-px w-6 bg-[#ef8556]" aria-hidden="true" />Company · people · email · follow-up</p>
+              <h1 className="page-title mt-1">Companies &amp; outreach</h1>
+              <p className="page-subtitle">Open a company to find its senior people from public sources. On Starter and Pro, get verified work emails, write a personalized email from your resume, send it, and schedule the follow-up — all in one place.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd9cc] bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#435e3a] shadow-sm backdrop-blur">
+                  <Glyph icon={Building2} size={12} /> {leads.length} {leads.length === 1 ? "company" : "companies"} tracked
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d7c6] bg-[#fff8f2]/90 px-3 py-1 text-[11px] font-semibold text-[#9a3a1b] shadow-sm backdrop-blur">
+                  <Glyph icon={Sparkles} size={12} /> {strongFitCount} strong {strongFitCount === 1 ? "fit" : "fits"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd9cc] bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#5c584c] shadow-sm backdrop-blur">
+                  <Glyph icon={Send} size={12} /> {contactedCount} contacted
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/workspace")}
+              className="btn-primary group max-sm:w-full max-sm:justify-center shadow-[0_18px_38px_-22px_rgba(31,51,28,.85)] transition hover:shadow-[0_24px_44px_-22px_rgba(31,51,28,.9)]"
+            >
+              <Glyph icon={Search} size={16} />
+              Find more companies
+              <Glyph icon={ArrowRight} size={15} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
           </div>
-          <button type="button" onClick={() => navigate("/workspace")} className="btn-primary max-sm:w-full max-sm:justify-center">
-            <Glyph icon={Search} size={16} />
-            Find more companies
-            <Glyph icon={ArrowRight} size={15} />
-          </button>
         </div>
 
-        <nav className="mt-6 grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Outreach flow">
+        <nav className="mt-5 grid grid-cols-2 gap-2.5 md:grid-cols-4" aria-label="Outreach flow">
           {[
             { number: "01", icon: Search, title: "Search", caption: "Resume + prompt" },
             { number: "02", icon: Building2, title: "Company", caption: "Pick a match" },
@@ -1256,10 +1361,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               key={item.number}
               data-reveal
               style={{ "--reveal-delay": `${index * 70}ms` } as React.CSSProperties}
-              className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#c2d6b2] hover:shadow-md"
+              className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[#e4ded2] bg-[linear-gradient(145deg,#ffffff,#fbf8f2)] px-3.5 py-3 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#b7cba5] hover:shadow-[0_18px_36px_-26px_rgba(31,51,28,.45)]"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#eaf2e2] text-[#4f6e44] shadow-sm transition-colors duration-200 group-hover:bg-[#4f6e44] group-hover:text-white">
-                <Glyph icon={item.icon} size={16} />
+              <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 origin-top scale-y-0 bg-gradient-to-b from-[#ef8556] to-[#8fae78] transition-transform duration-300 group-hover:scale-y-100" />
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e2] text-[#4f6e44] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#4f6e44] group-hover:text-white">
+                <Glyph icon={item.icon} size={17} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[10px] font-semibold tracking-[.12em] text-neutral-400">{item.number}</span>
@@ -1271,33 +1377,38 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
           ))}
         </nav>
 
-        <div className="mt-5 grid grid-cols-4 gap-3 max-sm:grid-cols-2">
-          {statuses.map((status, index) => {
-            const StatusIcon = statusIcons[status];
-            const isActiveFilter = statusFilter === status;
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {statusFilterCards.map((card, index) => {
+            const StatusIcon = card.icon;
+            const isActiveFilter = statusFilter === card.key;
             return (
               <button
-                key={status}
+                key={card.key}
                 type="button"
                 data-reveal
-                style={{ "--reveal-delay": `${index * 70}ms` } as React.CSSProperties}
+                style={{ "--reveal-delay": `${index * 55}ms` } as React.CSSProperties}
                 aria-pressed={isActiveFilter}
-                aria-label={`${statusNames[status]}: ${leads.filter((lead) => lead.status === status).length} companies${isActiveFilter ? ", filter on — activate to clear" : ""}`}
-                className={`group rounded-2xl border p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${statusCardStyle(status)} ${isActiveFilter ? "ring-2 ring-neutral-900/70" : ""}`}
-                onClick={() => setStatusFilter((current) => current === status ? "ALL" : status)}
+                aria-label={`${card.label}: ${card.count} companies${isActiveFilter ? ", filter on — activate to clear" : ""}`}
+                className={`group relative overflow-hidden rounded-2xl border p-4 text-left shadow-sm ring-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg ${card.accent} ${isActiveFilter ? "ring-2 ring-[#2a3a24]/75" : ""}`}
+                onClick={() => {
+                  if (card.key === "ALL") setStatusFilter("ALL");
+                  else setStatusFilter((current) => current === card.key ? "ALL" : card.key);
+                }}
               >
                 <span className="flex items-start justify-between gap-2">
-                  <span className="grid size-9 place-items-center rounded-xl bg-white/80 text-neutral-700 shadow-sm transition duration-200 group-hover:scale-105">
-                    <Glyph icon={StatusIcon} size={16} />
+                  <span className={`grid size-10 place-items-center rounded-xl shadow-sm transition-all duration-200 group-hover:scale-105 ${isActiveFilter ? "bg-[#2a3a24] text-white" : "bg-white/85 text-neutral-700"}`}>
+                    <Glyph icon={StatusIcon} size={17} />
                   </span>
                   {isActiveFilter && (
-                    <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">Filtering</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#2a3a24] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white shadow-sm">
+                      <Glyph icon={Check} size={9} strokeWidth={3} /> Filtering
+                    </span>
                   )}
                 </span>
-                <span className="mt-3 block text-[26px] font-semibold leading-none tracking-tight">{leads.filter((lead) => lead.status === status).length}</span>
-                <span className="mt-1.5 block text-[13px] font-medium text-neutral-600">
-                  {statusNames[status]}{isActiveFilter ? " · tap to clear" : ""}
-                </span>
+                <span className="mt-3 block text-[27px] font-semibold leading-none tracking-tight tabular-nums">{card.count}</span>
+                <span className="mt-1.5 block text-[13px] font-semibold leading-tight text-neutral-700">{card.label}</span>
+                <span className="mt-0.5 block text-[10px] font-medium leading-tight text-neutral-500/80">{card.caption}</span>
+                <span className={`mt-3 block h-1 w-9 rounded-full bg-gradient-to-r transition-all duration-300 group-hover:w-16 ${card.bar}`} />
               </button>
             );
           })}
@@ -1316,19 +1427,19 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         )}
         {notice && <div className="alert alert-success mt-5" role="status"><p>{notice}</p><button type="button" className="alert-dismiss" onClick={() => setNotice("")}>Dismiss</button></div>}
 
-        <div className="sticky top-[68px] z-20 lg:top-4 mt-6 rounded-2xl border border-neutral-200/80 bg-[#f7f3eb]/90 p-3 shadow-sm backdrop-blur-xl">
+        <div className="sticky top-[68px] z-30 mt-6 rounded-[22px] border border-[#ddd6c8]/90 bg-[linear-gradient(180deg,rgba(251,248,242,.96),rgba(245,240,230,.92))] p-3.5 shadow-[0_20px_44px_-32px_rgba(31,51,28,.6)] backdrop-blur-xl lg:top-4">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="relative min-w-48 flex-1 max-sm:min-w-full">
+            <span className="relative min-w-[220px] flex-1 max-sm:min-w-full">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true">
                 <Glyph icon={Search} size={17} />
               </span>
               <label className="sr-only" htmlFor="company-search">Search companies</label>
               <input
                 id="company-search"
-                className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-10 text-sm shadow-sm outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
+                className="h-12 w-full rounded-2xl border border-[#e4ded2] bg-white pl-10 pr-10 text-sm shadow-[0_8px_18px_-16px_rgba(31,51,28,.5)] outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name, industry, location..."
+                placeholder="Search name, industry, location, tech, funding..."
               />
               {query && (
                 <button
@@ -1342,48 +1453,99 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               )}
             </span>
             <span className="relative max-sm:flex-1">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4f6e44]" aria-hidden="true">
                 <Glyph icon={SlidersHorizontal} size={15} />
               </span>
               <label className="sr-only" htmlFor="company-status-filter">Filter by status</label>
-              <select
+              <BrandSelect
                 id="company-status-filter"
                 className="field-input !h-12 w-full !pl-10 sm:w-auto"
                 value={statusFilter}
-                onChange={(event) => {
-                  if (isStatusFilter(event.target.value)) setStatusFilter(event.target.value);
+                onChange={(next) => {
+                  if (isStatusFilter(next)) setStatusFilter(next);
                 }}
-              >
-                <option value="ALL">All statuses</option>
-                {statuses.map((status) => <option value={status} key={status}>{statusNames[status]}</option>)}
-              </select>
+                options={[
+                  { value: "ALL", label: "All statuses" },
+                  ...statuses.map((status) => ({ value: status, label: statusNames[status] }))
+                ]}
+              />
             </span>
-            <span className="ml-auto text-[13px] font-medium tabular-nums text-slate-500 max-sm:w-full max-sm:text-right" aria-live="polite">
+            <span className="relative max-sm:flex-1">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b4522f]" aria-hidden="true">
+                <Glyph icon={ArrowUpDown} size={14} />
+              </span>
+              <label className="sr-only" htmlFor="company-sort">Sort companies</label>
+              <BrandSelect
+                id="company-sort"
+                className="field-input !h-12 w-full !pl-10 sm:w-auto"
+                value={sortBy}
+                onChange={(next) => {
+                  if (next === "match" || next === "recent" || next === "name") setSortBy(next);
+                }}
+                options={[
+                  { value: "match", label: "Best match" },
+                  { value: "recent", label: "Recently seen" },
+                  { value: "name", label: "Name A–Z" }
+                ]}
+              />
+            </span>
+            <span className="ml-auto text-[13px] font-semibold tabular-nums text-[#4f5a47] max-sm:w-full max-sm:text-right" aria-live="polite">
               {loading
                 ? "Loading your companies…"
-                : `Showing ${filteredLeads.length === 0 ? 0 : (currentPage - 1) * COMPANIES_PER_PAGE + 1}–${Math.min(currentPage * COMPANIES_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length} companies`}
+                : `Showing ${filteredLeads.length === 0 ? 0 : (currentPage - 1) * COMPANIES_PER_PAGE + 1}–${Math.min(currentPage * COMPANIES_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length} ${filteredLeads.length === 1 ? "company" : "companies"}`}
             </span>
           </div>
+          {activeFilters && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#e7e1d5] pt-3">
+              <span className="mr-0.5 text-[10px] font-bold uppercase tracking-[.16em] text-neutral-400">Active</span>
+              {query.trim() && (
+                <button type="button" onClick={() => setQuery("")} className="inline-flex items-center gap-1.5 rounded-full border border-[#d9e2cf] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#435e3a] shadow-sm transition hover:border-[#8fae78] hover:bg-[#f4f8f0]" aria-label={`Clear search ${query.trim()}`}>
+                  <Glyph icon={Search} size={11} /> “{query.trim().length > 26 ? `${query.trim().slice(0, 26)}…` : query.trim()}” <Glyph icon={X} size={11} />
+                </button>
+              )}
+              {statusFilter !== "ALL" && (
+                <button type="button" onClick={() => setStatusFilter("ALL")} className="inline-flex items-center gap-1.5 rounded-full border border-[#e9d7b3] bg-[#fffaf0] px-2.5 py-1 text-[11px] font-semibold text-[#755e22] shadow-sm transition hover:border-[#d4a544] hover:bg-[#fbf2d8]" aria-label={`Clear status filter ${statusNames[statusFilter]}`}>
+                  <Glyph icon={statusIcons[statusFilter]} size={11} /> {statusNames[statusFilter]} <Glyph icon={X} size={11} />
+                </button>
+              )}
+              {sortBy !== "match" && (
+                <button type="button" onClick={() => setSortBy("match")} className="inline-flex items-center gap-1.5 rounded-full border border-[#f0d7c6] bg-[#fff8f2] px-2.5 py-1 text-[11px] font-semibold text-[#9a3a1b] shadow-sm transition hover:border-[#ef8556] hover:bg-[#fce8dc]" aria-label={`Clear sort ${sortBy === "recent" ? "Recently seen" : "Name A–Z"}`}>
+                  <Glyph icon={ArrowUpDown} size={11} /> {sortBy === "recent" ? "Recently seen" : "Name A–Z"} <Glyph icon={X} size={11} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => { setQuery(""); setStatusFilter("ALL"); setSortBy("match"); }}
+                className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-neutral-500 transition hover:bg-white hover:text-[#2a3a24] hover:shadow-sm"
+              >
+                <Glyph icon={RotateCcw} size={11} /> Clear all
+              </button>
+            </div>
+          )}
         </div>
 
         {loading ? (
           <div className="mt-4 grid gap-3 lg:grid-cols-2" role="status" aria-busy="true" aria-label="Loading your company list">
             {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="animate-pulse rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-                <div className="flex items-start gap-3">
-                  <div className="size-12 rounded-xl bg-[#e7e0cf]" />
+              <div key={item} className="animate-pulse rounded-[20px] border border-[#e2dccf] bg-white p-5 shadow-sm">
+                <div className="flex items-start gap-3.5">
+                  <div className="size-[76px] shrink-0 rounded-[20px] bg-[#e7e0cf]" />
                   <div className="min-w-0 flex-1">
-                    <div className="h-4 w-44 max-w-full rounded bg-[#e7e0cf]" />
-                    <div className="mt-2 h-3 w-56 max-w-full rounded bg-[#f1ebdd]" />
-                    <div className="mt-2 h-3 w-36 max-w-full rounded bg-[#f1ebdd]" />
+                    <div className="h-5 w-44 max-w-full rounded bg-[#e7e0cf]" />
+                    <div className="mt-2.5 flex gap-1.5">
+                      <div className="h-5 w-20 rounded-lg bg-[#f1ebdd]" />
+                      <div className="h-5 w-24 rounded-lg bg-[#f1ebdd]" />
+                    </div>
+                    <div className="mt-2 h-3 w-40 max-w-full rounded bg-[#f1ebdd]" />
                   </div>
-                  <div className="h-8 w-16 rounded-lg bg-[#f1ebdd]" />
+                  <div className="h-8 w-16 rounded-xl bg-[#f1ebdd]" />
                 </div>
-                <div className="mt-5 grid gap-2">
+                <div className="mt-4 grid gap-2">
+                  <div className="h-11 w-full rounded-xl bg-[#f7f2e9]" />
                   <div className="h-3 w-full rounded bg-[#f1ebdd]" />
                   <div className="h-3 w-11/12 rounded bg-[#f1ebdd]" />
                 </div>
-                <div className="mt-5 h-9 w-full rounded-xl bg-[#f1ebdd]" />
+                <div className="mt-4 h-10 w-full rounded-xl bg-[#f1ebdd]" />
               </div>
             ))}
           </div>
@@ -1410,68 +1572,129 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             )}
           </div>
         ) : (
-          <ul id="companies-list" className="mt-4 grid scroll-mt-20 md:scroll-mt-6 grid-cols-1 gap-3 lg:grid-cols-2">
+          <ul id="companies-list" className="mt-4 grid scroll-mt-20 md:scroll-mt-6 grid-cols-1 gap-3.5 lg:grid-cols-2">
             {pagedLeads.map((lead, index) => {
               const intel = lead.enrichment ?? null;
+              const metaItems = [
+                lead.industry ? { icon: Briefcase, label: lead.industry } : null,
+                lead.location ? { icon: MapPin, label: lead.location } : null,
+                lead.teamSize ? { icon: Users, label: `~${lead.teamSize} people` } : null,
+                intel?.foundedYear ? { icon: Calendar, label: `Founded ${intel.foundedYear}` } : null
+              ].filter((item): item is { icon: typeof Briefcase; label: string } => Boolean(item));
+              const technologies = intel?.technologies ?? [];
+              const investors = intel?.investors ?? [];
+              const matchReasons = intel?.matchReasons ?? [];
               return (
-              <li key={lead.id} data-reveal style={{ "--reveal-delay": `${(index % 4) * 60}ms` } as React.CSSProperties} className="card-dark border-dark group flex min-w-0 flex-col overflow-hidden p-0">
-                <div className="flex flex-1 flex-col gap-3 p-5">
-                  <div className="flex items-start gap-3">
-                    <span className="shrink-0 transition-transform duration-300 group-hover:scale-[1.05]">
-                      <CompanyLogo name={lead.name} website={lead.website} logoUrl={intel?.logoUrl ?? null} size="md" />
+              <li key={lead.id} data-reveal style={{ "--reveal-delay": `${(index % 4) * 60}ms` } as React.CSSProperties} className="company-card group flex min-w-0 flex-col overflow-hidden">
+                <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${statusAccentBar(lead.status)}`} />
+                <div className="flex flex-1 flex-col gap-3.5 p-5 pt-6">
+                  <div className="flex items-start gap-3.5">
+                    <span className="company-logo-shell shrink-0">
+                      <CompanyLogo name={lead.name} website={lead.website} logoUrl={intel?.logoUrl ?? null} size="xl" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <h2 className="break-words text-[17px] font-semibold tracking-[-0.01em] text-neutral-900">{lead.name}</h2>
-                        {intel?.ycBatch && <span className="inline-flex items-center gap-1 rounded-full bg-[#d56536] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white"><YCombinatorIcon className="size-2.5 rounded-[2px]" /> YC {intel.ycBatch}</span>}
-                        {lead.remoteFriendly === true && <span className="rounded-full bg-[#e2eed9] px-1.5 py-0.5 text-[9px] font-semibold text-[#435e3a]">Remote</span>}
+                        <h2 className="break-words text-[19px] font-semibold leading-tight tracking-[-0.015em] text-neutral-900">{lead.name}</h2>
+                        {intel?.ycBatch && <span className="inline-flex items-center gap-1 rounded-full bg-[#d56536] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white shadow-sm"><YCombinatorIcon className="size-2.5 rounded-[2px]" /> YC {intel.ycBatch}</span>}
+                        {lead.remoteFriendly === true && <span className="rounded-full border border-[#cfe0bf] bg-[#eef5e6] px-1.5 py-0.5 text-[9px] font-semibold text-[#435e3a]">Remote</span>}
                       </div>
-                      <p className="mt-1 text-xs text-neutral-500">{[lead.industry, lead.location, lead.teamSize ? `~${lead.teamSize} people` : ""].filter(Boolean).join(" · ") || "Company details unverified"}</p>
-                      {intel?.fundingStage && <p className="mt-1 text-[10px] font-medium text-[#755e22]">{intel.fundingStage}{intel.fundingTotal ? ` · ${intel.fundingTotal} raised` : ""}</p>}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {metaItems.map((item) => (
+                          <span key={item.label} className="inline-flex items-center gap-1 rounded-lg border border-[#ebe5d9] bg-[#faf7f1] px-2 py-1 text-[10px] font-medium leading-none text-[#5c584c]">
+                            <Glyph icon={item.icon} size={11} className="text-[#7a7465]" /> {item.label}
+                          </span>
+                        ))}
+                        {metaItems.length === 0 && <span className="text-[11px] text-neutral-400">Company details unverified</span>}
+                      </div>
+                      {lead.website && (
+                        <a className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-[#435e3a] hover:underline hover:decoration-[#b6cfa4] hover:underline-offset-4" href={lead.website} target="_blank" rel="noreferrer">
+                          <Glyph icon={Link2} size={12} />
+                          <span className="truncate">{companyHost(lead.website)}</span>
+                          <Glyph icon={ExternalLink} size={10} className="company-card-arrow" />
+                        </a>
+                      )}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       {lead.score !== null && (
                         <>
-                          <span className="rounded-lg border border-[#cfe0bf] bg-[#f4f8f0] px-2.5 py-1 text-xs font-bold tabular-nums text-neutral-800">{lead.score}<span className="text-[9px] font-medium text-neutral-500">/100</span></span>
-                          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-200/80" role="img" aria-label={`Fit score ${lead.score} of 100`}>
-                            <span className="block h-full rounded-full bg-[#74965f]" style={{ width: `${Math.max(0, Math.min(100, lead.score))}%` }} />
+                          <span className="inline-flex items-baseline gap-0.5 rounded-xl border border-[#cfe0bf] bg-white/90 px-2.5 py-1 text-sm font-bold tabular-nums text-[#2a3a24] shadow-sm">
+                            {lead.score}<span className="text-[10px] font-medium text-neutral-500">/100</span>
+                          </span>
+                          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#ece7dc]" role="img" aria-label={`Fit score ${lead.score} of 100`}>
+                            <span className={`block h-full rounded-full bg-gradient-to-r ${scoreGradient(lead.score)}`} style={{ width: `${Math.max(0, Math.min(100, lead.score))}%` }} />
                           </span>
                         </>
                       )}
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusStyle(lead.status)}`}>{statusNames[lead.status]}</span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle(lead.status)}`}>{statusNames[lead.status]}</span>
                     </div>
                   </div>
-                  {lead.website && (
-                    <a className="inline-flex max-w-full items-center gap-1.5 text-xs font-medium text-neutral-500 transition hover:text-[#435e3a] hover:underline hover:decoration-[#b6cfa4] hover:underline-offset-4" href={lead.website} target="_blank" rel="noreferrer">
-                      <Glyph icon={Link2} size={12} />
-                      <span className="truncate">{companyHost(lead.website)}</span>
-                      <Glyph icon={ExternalLink} size={10} />
-                    </a>
+
+                  {(intel?.fundingStage || intel?.fundingTotal || intel?.hiringSignals) && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(intel?.fundingStage || intel?.fundingTotal) && (
+                        <div className="rounded-xl border border-[#efe3c8] bg-[linear-gradient(145deg,#fffdf8,#fff8ea)] px-3 py-2">
+                          <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#9b7b2c]">Funding</p>
+                          <p className="mt-0.5 text-xs font-semibold leading-snug text-[#5c4713]">{[intel.fundingStage, intel.fundingTotal].filter(Boolean).join(" · ")}</p>
+                        </div>
+                      )}
+                      {intel?.hiringSignals && (
+                        <div className="rounded-xl border border-[#f0d7c6] bg-[linear-gradient(145deg,#fffaf6,#fff2e9)] px-3 py-2">
+                          <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[.14em] text-[#b4522f]"><Glyph icon={Sparkles} size={10} /> Hiring signal</p>
+                          <p className="mt-0.5 line-clamp-2 text-xs font-semibold leading-snug text-[#7c3517]">{intel.hiringSignals}</p>
+                        </div>
+                      )}
+                    </div>
                   )}
+
                   {lead.description && <p className="line-clamp-2 text-[13px] leading-6 text-neutral-600">{lead.description}</p>}
-                  {lead.fitReason && <p className="line-clamp-2 text-[13px] leading-6 text-neutral-600"><span className="font-semibold text-neutral-700">Why it fits: </span>{lead.fitReason}</p>}
+                  {lead.fitReason && (
+                    <p className="rounded-xl border-l-2 border-[#8fae78] bg-[#f6f9f2] px-3 py-2 text-[13px] leading-6 text-neutral-600">
+                      <span className="font-semibold text-[#2f3d1c]">Why it fits: </span>{lead.fitReason}
+                    </p>
+                  )}
+                  {matchReasons.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[9px] font-bold uppercase tracking-[.14em] text-neutral-400">Matches</span>
+                      {matchReasons.slice(0, 3).map((reason) => (
+                        <span key={reason} className="rounded-full border border-[#cfe0bf] bg-[#f4f8f0] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a]">{reason}</span>
+                      ))}
+                    </div>
+                  )}
+                  {(technologies.length > 0 || investors.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {technologies.slice(0, 4).map((tech) => (
+                        <span key={tech} className="rounded-lg bg-[#f3f0e9] px-2 py-0.5 text-[10px] font-medium text-neutral-600">{tech}</span>
+                      ))}
+                      {technologies.length > 4 && <span className="rounded-lg bg-[#f3f0e9] px-2 py-0.5 text-[10px] font-medium text-neutral-500">+{technologies.length - 4}</span>}
+                      {investors.length > 0 && (
+                        <span className="ml-0.5 truncate text-[10px] font-medium text-neutral-500" title={investors.join(", ")}>
+                          Backed by {investors.slice(0, 2).join(", ")}{investors.length > 2 ? ` +${investors.length - 2}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {intel?.linkedinUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:shadow-sm" href={intel.linkedinUrl} target="_blank" rel="noreferrer"><LinkedInIcon /> LinkedIn</a>}
-                    {intel?.wellfoundUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:shadow-sm" href={intel.wellfoundUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Wellfound</a>}
-                    {intel?.ycUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#fce8dc] px-2.5 py-1 text-[10px] font-semibold text-[#b4522f] transition duration-200 hover:-translate-y-px hover:shadow-sm" href={intel.ycUrl} target="_blank" rel="noreferrer"><YCombinatorIcon className="size-3 rounded-[2px]" /> YC profile</a>}
-                    {intel?.careersUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#f2eee6] px-2.5 py-1 text-[10px] font-semibold text-neutral-600 transition duration-200 hover:-translate-y-px hover:shadow-sm" href={intel.careersUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Careers</a>}
-                    {(intel?.jobBoardUrls ?? []).slice(0, 2).map((url) => <a key={url} className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:shadow-sm" href={url} target="_blank" rel="noreferrer">Open role <Glyph icon={ExternalLink} size={10} /></a>)}
+                    {intel?.linkedinUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={intel.linkedinUrl} target="_blank" rel="noreferrer"><LinkedInIcon /> LinkedIn</a>}
+                    {intel?.wellfoundUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={intel.wellfoundUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Wellfound</a>}
+                    {intel?.ycUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#fce8dc] px-2.5 py-1 text-[10px] font-semibold text-[#b4522f] transition duration-200 hover:-translate-y-px hover:bg-[#fadbca] hover:shadow-sm" href={intel.ycUrl} target="_blank" rel="noreferrer"><YCombinatorIcon className="size-3 rounded-[2px]" /> YC profile</a>}
+                    {intel?.careersUrl && <a className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#f2eee6] px-2.5 py-1 text-[10px] font-semibold text-neutral-600 transition duration-200 hover:-translate-y-px hover:bg-[#e9e3d7] hover:shadow-sm" href={intel.careersUrl} target="_blank" rel="noreferrer"><Glyph icon={Briefcase} size={11} /> Careers</a>}
+                    {(intel?.jobBoardUrls ?? []).slice(0, 2).map((url) => <a key={url} className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-[#eaf2e2] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a] transition duration-200 hover:-translate-y-px hover:bg-[#dfeed4] hover:shadow-sm" href={url} target="_blank" rel="noreferrer">Open role <Glyph icon={ExternalLink} size={10} /></a>)}
                   </div>
                   <CompanyEvidence evidence={lead.evidence} />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200/70 bg-[#fcf9f4] px-5 py-3">
-                  <span className="relative inline-block shrink-0">
-                    <select
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ece6da] bg-[linear-gradient(180deg,#fdfbf7,#f8f3ea)] px-5 py-3">
+                  <span className="relative inline-flex items-center gap-1.5 shrink-0">
+                    <BrandSelect
                       aria-label={`Status for ${lead.name}`}
                       className="field-input field-input-sm !w-auto !min-h-9 cursor-pointer font-semibold"
                       value={lead.status}
                       disabled={savingIds.has(lead.id)}
-                      onChange={(event) => {
-                        if (isStatus(event.target.value)) void changeStatus(lead, event.target.value);
+                      onChange={(next) => {
+                        if (isStatus(next)) void changeStatus(lead, next);
                       }}
-                    >
-                      {statuses.map((status) => <option value={status} key={status}>{statusNames[status]}</option>)}
-                    </select>
+                      options={statuses.map((status) => ({ value: status, label: statusNames[status] }))}
+                      menuMinWidth={184}
+                    />
                   </span>
                   <button
                     type="button"
@@ -1488,7 +1711,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                       </>
                     ) : (
                       <>
-                        <Glyph icon={Users} size={14} /> Find people &amp; email <Glyph icon={ArrowRight} size={13} />
+                        <Glyph icon={Users} size={14} /> Find people &amp; email <Glyph icon={ArrowRight} size={13} className="company-card-arrow" />
                       </>
                     )}
                   </button>
@@ -2008,19 +2231,20 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 ) : (
                                   <>
                                     {selectableEmails.length > 0 && (
-                                      <label className="ml-auto flex min-w-0 items-center gap-1.5 rounded-lg border border-[#cfe0bf] bg-white px-2 py-1 text-[10px] font-semibold text-[#3a5033]">
-                                        <span className="sr-only">Choose the sending email for {contact.fullName}</span>
-                                        <select
+                                      <span className="ml-auto flex min-w-0 items-center gap-1.5 rounded-lg border border-[#cfe0bf] bg-white px-2 py-1 text-[10px] font-semibold text-[#3a5033]">
+                                        <BrandSelect
                                           value={contact.email ?? ""}
                                           disabled={findingEmailId === contact.id}
-                                          onChange={(event) => void findEmail(contact, { primary: event.target.value })}
-                                          className="select-ghost max-w-40 cursor-pointer text-[10px] font-semibold disabled:opacity-50"
-                                        >
-                                          {contactEmails.map((email) => (
-                                            <option key={email} value={email}>{email}{email === contact.email ? " · sending" : ""}</option>
-                                          ))}
-                                        </select>
-                                      </label>
+                                          onChange={(next) => void findEmail(contact, { primary: next })}
+                                          aria-label={`Choose the sending email for ${contact.fullName}`}
+                                          className="brand-select-ghost max-w-40 cursor-pointer text-[10px] font-semibold disabled:opacity-50"
+                                          options={contactEmails.map((email) => ({
+                                            value: email,
+                                            label: `${email}${email === contact.email ? " · sending" : ""}`
+                                          }))}
+                                          menuMinWidth={248}
+                                        />
+                                      </span>
                                     )}
                                     <button
                                       type="button"
@@ -2895,7 +3119,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 disabled={!composerHasDraft || drafting || polishing}
                                 className="btn-primary btn-sm"
                               >
-                                Continue to review <Glyph icon={ArrowRight} size={14} />
+                                Continue to send <Glyph icon={ArrowRight} size={14} />
                               </button>
                             )}
                             {composerStep === 3 && (
@@ -2903,6 +3127,15 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 type="button"
                                 onClick={() => void sendEmail()}
                                 disabled={sending || !composerHasEmail || selectedSendEmails.length === 0 || !detail.emailAccount || !draft?.subject.trim() || !draft?.body.trim()}
+                                title={
+                                  !detail.emailAccount
+                                    ? "Connect Gmail above to send"
+                                    : selectedSendEmails.length === 0
+                                      ? "Tick at least one email address on the left to send"
+                                      : !draft?.subject.trim() || !draft?.body.trim()
+                                        ? "Add a subject and message before sending"
+                                        : undefined
+                                }
                                 className="btn-primary btn-sm"
                               >
                                 {sending

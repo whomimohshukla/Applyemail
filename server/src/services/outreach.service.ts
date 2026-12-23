@@ -38,6 +38,7 @@ import {
 } from "./followup.service.js";
 import { hasPremiumAccess } from "./subscription.service.js";
 import { bumpCacheVersion } from "./cache.service.js";
+import { assertRecipientAllowed } from "./bounce.service.js";
 import { companyDomainFromEmail, domainNameMatchesCompany, replaceSiblingDomains } from "./website-verify.service.js";
 import { NO_COMPANY_NAME } from "./company-identity.service.js";
 
@@ -2903,6 +2904,24 @@ export async function sendOutreachEmail(input: {
   let firstFollowUp: Awaited<ReturnType<typeof scheduleFollowUpOnce>> = null;
 
   for (const recipient of recipients) {
+    // Never send to an address that previously bounced.
+    let allowedRecipient: string;
+    try {
+      allowedRecipient = await assertRecipientAllowed({
+        userId: input.userId,
+        email: recipient,
+        contact
+      });
+    } catch (blockError) {
+      recipientResults.push({
+        email: recipient,
+        status: "FAILED",
+        messageId: null,
+        error: blockError instanceof Error ? blockError.message : "This address cannot receive email."
+      });
+      continue;
+    }
+
     // Double-click/retry guard, per address: the identical email already
     // sent to THIS address within 5 minutes is a duplicate, not a resend.
     // (Checked per recipient so sending copies to several of the person's
@@ -2918,9 +2937,9 @@ export async function sendOutreachEmail(input: {
       select: { metadata: true },
       take: 10
     });
-    if (recent.some((item) => messageRecipientEmail(item.metadata, contact.email) === recipient)) {
+    if (recent.some((item) => messageRecipientEmail(item.metadata, contact.email) === allowedRecipient)) {
       recipientResults.push({
-        email: recipient,
+        email: allowedRecipient,
         status: "DUPLICATE",
         messageId: null,
         error: "This exact email was just sent to this address."
@@ -2930,7 +2949,7 @@ export async function sendOutreachEmail(input: {
 
     try {
       const result = await sendGmailMessage(credentials, {
-        to: recipient,
+        to: allowedRecipient,
         subject: input.subject,
         body: rendered.text,
         attachments: resumeAttachment ? [resumeAttachment] : undefined
@@ -2949,7 +2968,7 @@ export async function sendOutreachEmail(input: {
           metadata: {
             direct: true,
             plainText: true,
-            recipientEmail: recipient,
+            recipientEmail: allowedRecipient,
             ...(recipients.length > 1 ? { multiRecipient: true, recipientCount: recipients.length } : {}),
             resumeAttached: Boolean(resumeAttachment),
             resumeFileName: resumeAttachment?.filename ?? null,
@@ -2979,7 +2998,7 @@ export async function sendOutreachEmail(input: {
         firstMessage = message;
         firstFollowUp = followUp;
       }
-      recipientResults.push({ email: recipient, status: "SENT", messageId: message.id });
+      recipientResults.push({ email: allowedRecipient, status: "SENT", messageId: message.id });
     } catch (sendError) {
       // One bad address must not block the person's other addresses.
       recipientResults.push({

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Glyph } from "../components/Glyph.js";
+import { BrandSelect } from "../components/BrandSelect.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import { SendingOverlay } from "../components/SendingOverlay.js";
 import { toast } from "../lib/feedback.js";
@@ -1033,28 +1034,24 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                 <span className="inline-flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
                   <Sparkles size={12} className="text-[#6f8a52]" /> Polish
                 </span>
-                <select
+                <BrandSelect
                   className="field-input field-input-sm qs-compose-select"
                   style={{ width: "auto", maxWidth: "100%" }}
                   value={tone}
-                  onChange={(event) => setTone(event.target.value as Tone)}
+                  onChange={(next) => setTone(next as Tone)}
                   aria-label="Polish tone"
-                >
-                  {toneOptions.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
-                <select
+                  options={toneOptions.map((option) => ({ value: option.id, label: option.label }))}
+                  menuMinWidth={184}
+                />
+                <BrandSelect
                   className="field-input field-input-sm qs-compose-select"
                   style={{ width: "auto", maxWidth: "100%" }}
                   value={length}
-                  onChange={(event) => setLength(event.target.value as Length)}
+                  onChange={(next) => setLength(next as Length)}
                   aria-label="Polish length"
-                >
-                  {lengthOptions.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
+                  options={lengthOptions.map((option) => ({ value: option.id, label: option.label }))}
+                  menuMinWidth={196}
+                />
                 <button
                   type="button"
                   className="btn-ghost btn-sm"

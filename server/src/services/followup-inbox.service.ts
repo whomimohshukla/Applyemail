@@ -25,12 +25,20 @@ import {
   normalizeForComparison,
   sanitizeFollowUpBody
 } from "./followup.service.js";
+import {
+  applyBounceToMessage,
+  assertRecipientAllowed,
+  bounceFollowUpCancelReason,
+  findEmailSuppression,
+  syncBouncesForUser
+} from "./bounce.service.js";
 
 type ConversationMessage = {
   id: string;
   subject: string;
   body: string;
   status: string;
+  error?: string | null;
   sentAt: Date | null;
   createdAt: Date;
   repliedAt: Date | null;
@@ -133,20 +141,37 @@ function followUpStateOf(followUp: FollowUpRow | null) {
 function conversationFromMessage(message: ConversationMessage, accountActive: boolean) {
   const meta = asRecord(message.metadata);
   const followUpRow = message.followUps[0] ?? null;
-  const replied = message.status === "REPLIED" || Boolean(message.repliedAt) || replySkip(followUpRow);
+  const bounced = message.status === "BOUNCED";
+  const replied = !bounced && (message.status === "REPLIED" || Boolean(message.repliedAt) || replySkip(followUpRow));
+  const bounceMeta = asRecord(meta.bounce);
+  const bounceReason = bounced
+    ? (typeof bounceMeta.reason === "string" && bounceMeta.reason.trim()
+        ? bounceMeta.reason
+        : message.error || "Recipient address bounced")
+    : null;
+  const bouncedAt = bounced
+    ? (typeof bounceMeta.detectedAt === "string" && bounceMeta.detectedAt
+        || typeof bounceMeta.bouncedAt === "string" && bounceMeta.bouncedAt
+        || message.repliedAt?.toISOString()
+        || null)
+    : null;
   const displayBody = typeof meta.renderedBody === "string" && meta.renderedBody.trim()
     ? meta.renderedBody
     : message.body;
   const sentAt = message.sentAt ?? message.createdAt;
   const recipientEmail = messageRecipientEmail(message.metadata, message.contact.email);
   const followUpEditable = Boolean(
-    followUpRow && !replied && ["PENDING", "CANCELLED", "SKIPPED"].includes(followUpRow.status)
+    followUpRow
+    && !replied
+    && !bounced
+    && ["PENDING", "CANCELLED", "SKIPPED"].includes(followUpRow.status)
   );
   const lastActivityAt = [
     sentAt,
     message.repliedAt,
-    followUpRow?.sentAt
-  ].filter((value): value is Date => value instanceof Date).reduce(
+    followUpRow?.sentAt,
+    bouncedAt ? new Date(bouncedAt) : null
+  ].filter((value): value is Date => value instanceof Date && Number.isFinite(value.getTime())).reduce(
     (latest, value) => (value.getTime() > latest.getTime() ? value : latest),
     sentAt
   );
@@ -183,6 +208,10 @@ function conversationFromMessage(message: ConversationMessage, accountActive: bo
     resumeFileName: typeof meta.resumeFileName === "string" ? meta.resumeFileName : null,
     replied,
     repliedAt: (message.repliedAt ?? (replySkip(followUpRow) ? followUpRow?.cancelledAt ?? null : null))?.toISOString() ?? null,
+    bounced,
+    bouncedAt,
+    bounceReason,
+    bounceCode: bounced && typeof bounceMeta.code === "string" ? bounceMeta.code : null,
     followUpState: followUpStateOf(followUpRow),
     followUp: followUpRow
       ? {
@@ -198,7 +227,7 @@ function conversationFromMessage(message: ConversationMessage, accountActive: bo
           canSendNow: Boolean(followUpEditable)
         }
       : null,
-    canSchedule: accountActive && !replied,
+    canSchedule: accountActive && !replied && !bounced,
     lastActivityAt: lastActivityAt.toISOString()
   };
 }
@@ -251,6 +280,17 @@ async function loadInboxMessages(userId: string, take = 250) {
 
 function activityForConversation(item: FollowUpConversation) {
   const at = item.lastActivityAt;
+  if (item.bounced) {
+    return {
+      id: `bounce:${item.id}`,
+      type: "follow_up_closed" as const,
+      messageId: item.id,
+      at: item.bouncedAt || at,
+      title: `Email bounced for ${item.contact.fullName}`,
+      description: item.bounceReason || "Recipient address bounced",
+      href: "/follow-ups"
+    };
+  }
   if (item.replied) {
     return {
       id: `reply:${item.id}`,
@@ -366,7 +406,7 @@ async function syncInboxRepliesNow(userId: string): Promise<number> {
     where: {
       contact: { userId },
       sentAt: { not: null },
-      NOT: repliedClauses
+      NOT: [...repliedClauses, { status: "BOUNCED" }]
     },
     orderBy: { sentAt: "desc" },
     take: 400,
@@ -416,11 +456,23 @@ async function syncInboxRepliesNow(userId: string): Promise<number> {
   if (senders.size === 0) return 0;
 
   const credentials = await getFreshGmailCredentials(account);
+  // Bounces are not replies — detect them separately so a mailer-daemon
+  // message never marks the conversation REPLIED and always cancels
+  // follow-ups and suppresses the address.
+  let bouncedCount = 0;
+  try {
+    bouncedCount = await syncBouncesForUser(userId, {
+      credentials,
+      accountEmail: account.email
+    });
+  } catch (error) {
+    console.warn("[inbox] bounce sync failed:", error instanceof Error ? error.message : error);
+  }
   const matches = await findInboxRepliesBySender(
     credentials,
     [...senders.entries()].map(([email, info]) => ({ email, since: info.since }))
   );
-  if (matches.length === 0) return 0;
+  if (matches.length === 0) return bouncedCount;
 
   const repliedAt = new Map<string, Date>();
   for (const match of matches) {
@@ -436,7 +488,7 @@ async function syncInboxRepliesNow(userId: string): Promise<number> {
       }
     }
   }
-  if (repliedAt.size === 0) return 0;
+  if (repliedAt.size === 0) return bouncedCount;
 
   const pendingFollowUpIds: string[] = [];
   for (const [messageId, at] of repliedAt) {
@@ -445,6 +497,7 @@ async function syncInboxRepliesNow(userId: string): Promise<number> {
     await prisma.outreachMessage.updateMany({
       where: {
         id: messageId,
+        status: { not: "BOUNCED" },
         OR: [
           { status: { not: "REPLIED" } },
           { repliedAt: null },
@@ -465,7 +518,7 @@ async function syncInboxRepliesNow(userId: string): Promise<number> {
     }).catch(() => undefined);
   }
   void bumpCacheVersion("inbox-activity", userId);
-  return repliedAt.size;
+  return repliedAt.size + bouncedCount;
 }
 
 export async function getInboxSummary(userId: string) {
@@ -482,20 +535,27 @@ export async function getInboxSummary(userId: string) {
     { repliedAt: { not: null } },
     { followUps: { some: { status: "SKIPPED", cancelReason: { contains: "Reply" } } } }
   ];
-  const [allCount, repliedCount, scheduledCount, sentCount, cancelledCount] = await Promise.all([
+  const [allCount, repliedCount, scheduledCount, sentCount, cancelledCount, bouncedCount] = await Promise.all([
     prisma.outreachMessage.count({ where: sentWhere }),
-    prisma.outreachMessage.count({ where: { ...sentWhere, OR: repliedClauses } }),
+    prisma.outreachMessage.count({ where: { ...sentWhere, status: { not: "BOUNCED" }, OR: repliedClauses } }),
     prisma.outreachMessage.count({
-      where: { ...sentWhere, NOT: repliedClauses, followUps: { some: { status: { in: ["PENDING", "SCHEDULED"] } } } }
+      where: {
+        ...sentWhere,
+        status: { not: "BOUNCED" },
+        NOT: repliedClauses,
+        followUps: { some: { status: { in: ["PENDING", "SCHEDULED"] } } }
+      }
     }),
     prisma.outreachMessage.count({ where: { ...sentWhere, followUps: { some: { status: "SENT" } } } }),
-    prisma.outreachMessage.count({ where: { ...sentWhere, followUps: { some: { status: "CANCELLED" } } } })
+    prisma.outreachMessage.count({ where: { ...sentWhere, status: { not: "BOUNCED" }, followUps: { some: { status: "CANCELLED" } } } }),
+    prisma.outreachMessage.count({ where: { ...sentWhere, status: "BOUNCED" } })
   ]);
   const needsCount = await prisma.outreachMessage.count({
     where: {
       ...sentWhere,
       NOT: [
         ...repliedClauses,
+        { status: "BOUNCED" },
         { followUps: { some: { status: { in: ["PENDING", "SCHEDULED", "SENT"] } } } }
       ]
     }
@@ -506,7 +566,8 @@ export async function getInboxSummary(userId: string) {
     scheduled: scheduledCount,
     sent: sentCount,
     replied: repliedCount,
-    cancelled: cancelledCount
+    cancelled: cancelledCount,
+    bounced: bouncedCount
   };
   const recent = conversations
     .slice()
@@ -514,7 +575,7 @@ export async function getInboxSummary(userId: string) {
     .slice(0, 8)
     .map(activityForConversation);
   const actionable = conversations
-    .filter((item) => item.replied || (!item.replied && ["none", "cancelled", "skipped"].includes(item.followUpState)))
+    .filter((item) => item.replied || (!item.replied && !item.bounced && ["none", "cancelled", "skipped"].includes(item.followUpState)))
     .slice(0, 8)
     .map((item) => {
       const a = activityForConversation(item);
@@ -546,14 +607,15 @@ export async function listFollowUpInbox(userId: string, options?: { refresh?: bo
     totals: {
       all: conversations.length,
       needsFollowUp: conversations.filter(
-        (item) => !item.replied && ["none", "cancelled", "skipped"].includes(item.followUpState)
+        (item) => !item.replied && !item.bounced && ["none", "cancelled", "skipped"].includes(item.followUpState)
       ).length,
       scheduled: conversations.filter(
-        (item) => !item.replied && item.followUpState === "scheduled"
+        (item) => !item.replied && !item.bounced && item.followUpState === "scheduled"
       ).length,
       sent: conversations.filter((item) => item.followUpState === "sent").length,
       replied: conversations.filter((item) => item.replied).length,
-      cancelled: conversations.filter((item) => item.followUpState === "cancelled").length
+      cancelled: conversations.filter((item) => !item.bounced && item.followUpState === "cancelled").length,
+      bounced: conversations.filter((item) => item.bounced).length
     },
     emailAccount: account
       ? { connected: account.isActive, email: account.email }
@@ -636,9 +698,17 @@ export async function getFollowUpThread(userId: string, messageId: string) {
 
   const originalMessage = findOriginalGmailMessage(gmailMessages, message, sentAt);
   const originalGmailId = originalMessage?.id;
+  const bounceMessages = gmailMessages
+    .filter((item) =>
+      item.isBounce
+      && item.bounce?.permanent
+      && new Date(item.receivedAt).getTime() >= sinceMs - 60_000
+    )
+    .sort((a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());
   const inbound = gmailMessages
     .filter((item) =>
       !item.isFromMe
+      && !item.isBounce
       && !item.isAutomated
       && new Date(item.receivedAt).getTime() >= sinceMs - 60_000
     )
@@ -652,9 +722,64 @@ export async function getFollowUpThread(userId: string, messageId: string) {
 
   let effectiveStatus = message.status;
   let effectiveRepliedAt = message.repliedAt;
+  let effectiveError = message.error ?? null;
+  let effectiveMetadata = message.metadata;
   let effectiveFollowUp: FollowUpRow | null = message.followUps[0] ? { ...message.followUps[0]! } : null;
+  const existingBounce = asRecord(asRecord(message.metadata).bounce);
+  let effectiveBounceAt = effectiveStatus === "BOUNCED"
+    ? (typeof existingBounce.detectedAt === "string" ? existingBounce.detectedAt : null)
+    : null;
+  let effectiveBounceReason = effectiveStatus === "BOUNCED"
+    ? (typeof existingBounce.reason === "string" ? existingBounce.reason : message.error ?? null)
+    : null;
+  let effectiveBounceCode = effectiveStatus === "BOUNCED" && typeof existingBounce.code === "string"
+    ? existingBounce.code
+    : null;
 
-  if (inbound.length > 0) {
+  if (effectiveStatus !== "BOUNCED" && effectiveStatus !== "REPLIED") {
+    const bounceMessage = bounceMessages[0];
+    if (bounceMessage?.bounce) {
+      const bounceAt = new Date(bounceMessage.receivedAt);
+      await applyBounceToMessage({
+        userId,
+        messageId: message.id,
+        bounce: bounceMessage.bounce,
+        recipientEmail,
+        bounceReceivedAt: bounceAt,
+        sourceGmailMessageId: bounceMessage.id
+      }).catch(() => false);
+      effectiveStatus = "BOUNCED";
+      effectiveError = bounceMessage.bounce.reason;
+      effectiveBounceAt = bounceAt.toISOString();
+      effectiveBounceReason = bounceMessage.bounce.reason;
+      effectiveBounceCode = bounceMessage.bounce.code;
+      effectiveMetadata = {
+        ...asRecord(message.metadata),
+        ...(recipientEmail ? { recipientEmail } : {}),
+        bounceReason: bounceMessage.bounce.reason,
+        bounce: {
+          recipientEmail,
+          reason: bounceMessage.bounce.reason,
+          code: bounceMessage.bounce.code,
+          from: bounceMessage.bounce.from,
+          subject: bounceMessage.bounce.subject,
+          diagnostic: bounceMessage.bounce.diagnostic.slice(0, 1200),
+          detectedAt: bounceAt.toISOString(),
+          sourceGmailMessageId: bounceMessage.id
+        }
+      } as unknown as Prisma.JsonValue;
+      if (effectiveFollowUp && (effectiveFollowUp.status === "PENDING" || effectiveFollowUp.status === "SCHEDULED")) {
+        effectiveFollowUp = {
+          ...effectiveFollowUp,
+          status: "SKIPPED",
+          cancelReason: bounceFollowUpCancelReason(recipientEmail),
+          cancelledAt: bounceAt
+        };
+      }
+    }
+  }
+
+  if (inbound.length > 0 && effectiveStatus !== "BOUNCED") {
     const earliestReplyAt = new Date(inbound[0]!.receivedAt);
     const nextRepliedAt = !effectiveRepliedAt || earliestReplyAt.getTime() < effectiveRepliedAt.getTime()
       ? earliestReplyAt
@@ -693,14 +818,27 @@ export async function getFollowUpThread(userId: string, messageId: string) {
   const effectiveMessage: ConversationMessage = {
     ...message,
     status: effectiveStatus,
+    error: effectiveError,
+    metadata: effectiveMetadata,
     repliedAt: effectiveRepliedAt,
     followUps: effectiveFollowUp ? [effectiveFollowUp] : []
   };
-  const conversation = conversationFromMessage(effectiveMessage, accountActive);
+  const conversation: FollowUpConversation & {
+    bounced: boolean;
+    bouncedAt: string | null;
+    bounceReason: string | null;
+    bounceCode: string | null;
+  } = {
+    ...conversationFromMessage(effectiveMessage, accountActive),
+    bounced: effectiveStatus === "BOUNCED",
+    bouncedAt: effectiveBounceAt,
+    bounceReason: effectiveBounceReason,
+    bounceCode: effectiveBounceCode
+  };
 
   type TimelineItem = {
     id: string;
-    type: "original" | "followup" | "reply";
+    type: "original" | "followup" | "reply" | "bounce";
     direction: "out" | "in";
     subject: string;
     body: string;
@@ -801,6 +939,21 @@ export async function getFollowUpThread(userId: string, messageId: string) {
     });
   }
 
+  for (const bounceMessage of bounceMessages) {
+    if (!bounceMessage.bounce) continue;
+    timeline.push({
+      id: bounceMessage.id,
+      type: "bounce",
+      direction: "in",
+      subject: bounceMessage.subject || "Delivery Status Notification (Failure)",
+      body: bounceMessage.bounce.reason,
+      from: bounceMessage.from || "Mail Delivery Subsystem",
+      to: bounceMessage.to || account?.email || null,
+      at: bounceMessage.receivedAt,
+      snippet: bounceMessage.snippet
+    });
+  }
+
   timeline.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
   return {
@@ -863,9 +1016,25 @@ async function loadReplyContext(userId: string, messageId: string) {
     since: sentAt
   });
   const originalMessage = findOriginalGmailMessage(gmailMessages, message, sentAt);
+  const bounceMessage = gmailMessages.find((item) =>
+    item.isBounce
+    && item.bounce?.permanent
+    && new Date(item.receivedAt).getTime() >= sentAt.getTime() - 60_000
+  );
+  if (bounceMessage?.bounce && message.status !== "REPLIED") {
+    await applyBounceToMessage({
+      userId,
+      messageId: message.id,
+      bounce: bounceMessage.bounce,
+      recipientEmail,
+      bounceReceivedAt: new Date(bounceMessage.receivedAt),
+      sourceGmailMessageId: bounceMessage.id
+    }).catch(() => false);
+  }
   const inbound = gmailMessages
     .filter((item) =>
       !item.isFromMe
+      && !item.isBounce
       && !item.isAutomated
       && new Date(item.receivedAt).getTime() >= sentAt.getTime() - 60_000
     )
@@ -879,6 +1048,7 @@ async function loadReplyContext(userId: string, messageId: string) {
     gmailMessages,
     originalMessage,
     inbound,
+    bouncedReason: bounceMessage?.bounce?.reason ?? null,
     reply: inbound[inbound.length - 1] ?? null
   };
 }
@@ -948,7 +1118,14 @@ export async function sendReplyToConversation(input: {
   try {
     const context = await loadReplyContext(input.userId, input.messageId);
     const latestReply = context.reply;
-    if (!latestReply) throw new Error("No reply found on this email yet.");
+    if (!latestReply) {
+      if (context.bouncedReason || context.message.status === "BOUNCED") {
+        throw new Error(
+          `This email bounced${context.bouncedReason ? ` (${context.bouncedReason})` : ""} — there is no reply to respond to.`
+        );
+      }
+      throw new Error("No reply found on this email yet.");
+    }
     const latestReplyAt = new Date(latestReply.receivedAt).getTime();
     const normalizedBody = normalizeForComparison(rawBody);
     const alreadySent = context.gmailMessages.some((item) => {
@@ -977,6 +1154,7 @@ export async function sendReplyToConversation(input: {
     });
     const replyToEmail = emailOfHeader(latestReply.from) ?? context.recipientEmail;
     if (!replyToEmail) throw new Error("Could not find the address to reply to.");
+    await assertRecipientAllowed({ userId: input.userId, email: replyToEmail });
     const subject = formatReplySubject(input.subject, latestReply.subject || context.message.subject);
     const threadId = latestReply.threadId
       || context.originalMessage?.threadId
@@ -1090,12 +1268,25 @@ export async function scheduleOrSendFollowUp(input: {
   if (existing?.status === "SCHEDULED") {
     throw new Error("This follow-up is being sent right now. Refresh in a moment.");
   }
+  if (message.status === "BOUNCED") {
+    const bounceMeta = asRecord(asRecord(message.metadata).bounce);
+    const reason = typeof bounceMeta.reason === "string" && bounceMeta.reason.trim()
+      ? bounceMeta.reason
+      : message.error || "Recipient address bounced";
+    throw new Error(`This email bounced (${reason}) — no follow-up is needed. Use a different address for this contact.`);
+  }
   if (message.status === "REPLIED" || message.repliedAt || replySkip(existing)) {
     throw new Error("They already replied to this email — no follow-up is needed.");
   }
 
   const recipientEmail = messageRecipientEmail(message.metadata, message.contact.email);
   if (!recipientEmail) throw new Error("This contact has no email address.");
+  const alreadySuppressed = await findEmailSuppression(input.userId, recipientEmail);
+  if (alreadySuppressed) {
+    throw new Error(
+      `${recipientEmail} previously bounced (${alreadySuppressed.reason}) and can't receive email. Use a different address for this contact.`
+    );
+  }
   const sentAt = message.sentAt ?? message.createdAt;
 
   // Live reply check before scheduling/sending. If Gmail itself is briefly
@@ -1109,8 +1300,25 @@ export async function scheduleOrSendFollowUp(input: {
       recipientEmail,
       since: sentAt
     });
+    const bounce = messages.find((item) =>
+      item.isBounce
+      && item.bounce?.permanent
+      && new Date(item.receivedAt).getTime() >= sentAt.getTime() - 60_000
+    );
+    if (bounce?.bounce) {
+      await applyBounceToMessage({
+        userId: input.userId,
+        messageId: message.id,
+        bounce: bounce.bounce,
+        recipientEmail,
+        bounceReceivedAt: new Date(bounce.receivedAt),
+        sourceGmailMessageId: bounce.id
+      }).catch(() => false);
+      throw new Error(`This email bounced (${bounce.bounce.reason}) — no follow-up is needed. Use a different address for this contact.`);
+    }
     const reply = messages.find((item) =>
       !item.isFromMe
+      && !item.isBounce
       && !item.isAutomated
       && new Date(item.receivedAt).getTime() >= sentAt.getTime() - 60_000
     );
@@ -1119,6 +1327,7 @@ export async function scheduleOrSendFollowUp(input: {
       await prisma.outreachMessage.updateMany({
         where: {
           id: message.id,
+          status: { not: "BOUNCED" },
           OR: [{ status: { not: "REPLIED" } }, { repliedAt: null }]
         },
         data: { status: "REPLIED", repliedAt }
@@ -1136,7 +1345,7 @@ export async function scheduleOrSendFollowUp(input: {
       throw new Error("They already replied to this email — no follow-up is needed.");
     }
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith("They already replied")) throw error;
+    if (error instanceof Error && (error.message.startsWith("They already replied") || error.message.startsWith("This email bounced"))) throw error;
     console.warn("[follow-up] reply check before schedule failed:", error instanceof Error ? error.message : error);
   }
 

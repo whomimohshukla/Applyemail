@@ -45,7 +45,7 @@ import { Glyph } from "../components/Glyph.js";
 import { LogoMark } from "../components/Logo.js";
 import { notifyActivityChanged, toast } from "../lib/feedback.js";
 
-type FilterKey = "all" | "needs_follow_up" | "scheduled" | "sent" | "replied" | "cancelled";
+type FilterKey = "all" | "needs_follow_up" | "scheduled" | "sent" | "replied" | "bounced" | "cancelled";
 
 type ConfirmAction =
   | { type: "cancel"; followUpId: string; contactName: string; companyName: string | null }
@@ -85,6 +85,7 @@ const filterDefinitions: Array<{ key: FilterKey; label: string }> = [
   { key: "scheduled", label: "Scheduled" },
   { key: "sent", label: "Follow-up sent" },
   { key: "replied", label: "Replied" },
+  { key: "bounced", label: "Bounced" },
   { key: "cancelled", label: "Cancelled" }
 ];
 
@@ -143,26 +144,28 @@ function summarize(conversations: InboxConversation[]) {
   return {
     all: conversations.length,
     needsFollowUp: conversations.filter(
-      (item) => !item.replied && ["none", "cancelled", "skipped"].includes(item.followUpState)
+      (item) => !item.replied && !item.bounced && ["none", "cancelled", "skipped"].includes(item.followUpState)
     ).length,
     scheduled: conversations.filter(
-      (item) => !item.replied && item.followUpState === "scheduled"
+      (item) => !item.replied && !item.bounced && item.followUpState === "scheduled"
     ).length,
     sent: conversations.filter((item) => item.followUpState === "sent").length,
     replied: conversations.filter((item) => item.replied).length,
-    cancelled: conversations.filter((item) => item.followUpState === "cancelled").length
+    bounced: conversations.filter((item) => item.bounced).length,
+    cancelled: conversations.filter((item) => !item.bounced && item.followUpState === "cancelled").length
   };
 }
 
 function matchesFilter(conversation: InboxConversation, filter: FilterKey) {
   if (filter === "all") return true;
   if (filter === "needs_follow_up") {
-    return !conversation.replied && ["none", "cancelled", "skipped"].includes(conversation.followUpState);
+    return !conversation.replied && !conversation.bounced && ["none", "cancelled", "skipped"].includes(conversation.followUpState);
   }
-  if (filter === "scheduled") return !conversation.replied && conversation.followUpState === "scheduled";
+  if (filter === "scheduled") return !conversation.replied && !conversation.bounced && conversation.followUpState === "scheduled";
   if (filter === "sent") return conversation.followUpState === "sent";
   if (filter === "replied") return conversation.replied;
-  return conversation.followUpState === "cancelled";
+  if (filter === "bounced") return Boolean(conversation.bounced);
+  return !conversation.bounced && conversation.followUpState === "cancelled";
 }
 
 function followUpStatusLabel(followUp: InboxFollowUp) {
@@ -174,6 +177,10 @@ function followUpStatusLabel(followUp: InboxFollowUp) {
 
 function conversationPreview(conversation: InboxConversation) {
   const followUp = conversation.followUp;
+  if (conversation.bounced) {
+    const when = conversation.bouncedAt ? ` ${formatListDate(conversation.bouncedAt)}` : "";
+    return `Address bounced${when}${conversation.bounceReason ? ` — ${trimPreview(conversation.bounceReason, 120)}` : ""}. This address won't be emailed again.`;
+  }
   if (conversation.replied) {
     const when = conversation.repliedAt ? ` ${formatListDate(conversation.repliedAt)}` : "";
     return `They replied${when} — open to read it and reply in the thread.`;
@@ -222,6 +229,16 @@ function daysUntil(value: string) {
 }
 
 function InboxStatusPill({ conversation }: { conversation: InboxConversation }) {
+  if (conversation.bounced) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200"
+        title={conversation.bounceReason ?? "Recipient address bounced"}
+      >
+        <Glyph icon={Ban} size={10} /> Bounced
+      </span>
+    );
+  }
   if (conversation.replied) {
     return (
       <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#fff2ea] px-2 py-0.5 text-[10px] font-semibold text-[#874329] ring-1 ring-inset ring-[#f8cfb8]">
@@ -344,31 +361,40 @@ function MessageCard({
   const isOriginal = item.type === "original";
   const isFollowUp = item.type === "followup";
   const isReply = item.type === "reply";
+  const isBounce = item.type === "bounce";
   const isInboundReply = isReply && !outgoing;
   const isOutgoingReply = isReply && outgoing;
-  const label = isOriginal
-    ? "Original email"
-    : isFollowUp
-      ? "Follow-up sent"
-      : isOutgoingReply
-        ? "Your reply"
-        : "Reply received";
-  const typeIcon = isOriginal ? Send : isFollowUp ? MailCheck : Reply;
-  const tone = isOriginal
-    ? "border-[#e8e2d6] bg-white"
-    : isFollowUp
-      ? "border-[#cfe0bf] border-l-[3px] border-l-[#8fae78] bg-[#fbfcf8]"
+  const label = isBounce
+    ? "Delivery failed · bounced"
+    : isOriginal
+      ? "Original email"
+      : isFollowUp
+        ? "Follow-up sent"
+        : isOutgoingReply
+          ? "Your reply"
+          : "Reply received";
+  const typeIcon = isBounce ? Ban : isOriginal ? Send : isFollowUp ? MailCheck : Reply;
+  const tone = isBounce
+    ? "border-rose-200 border-l-[3px] border-l-rose-500 bg-rose-50/60 shadow-[0_10px_30px_-26px_rgba(185,28,28,.4)]"
+    : isOriginal
+      ? "border-[#e8e2d6] bg-white"
+      : isFollowUp
+        ? "border-[#cfe0bf] border-l-[3px] border-l-[#8fae78] bg-[#fbfcf8]"
+        : isInboundReply
+          ? "border-[#f4d1bd] border-l-[3px] border-l-[#ef8556] bg-[#fffaf4] shadow-[0_10px_30px_-26px_rgba(183,91,46,.45)]"
+          : "border-[#cfe0bf] border-l-[3px] border-l-[#74965f] bg-[#f3f7ef]";
+  const labelTone = isBounce
+    ? "bg-rose-100 text-rose-700 ring-rose-200"
+    : isOriginal
+      ? "bg-[#f3efe7] text-neutral-600 ring-[#e7e2d7]"
       : isInboundReply
-        ? "border-[#f4d1bd] border-l-[3px] border-l-[#ef8556] bg-[#fffaf4] shadow-[0_10px_30px_-26px_rgba(183,91,46,.45)]"
-        : "border-[#cfe0bf] border-l-[3px] border-l-[#74965f] bg-[#f3f7ef]";
-  const labelTone = isOriginal
-    ? "bg-[#f3efe7] text-neutral-600 ring-[#e7e2d7]"
-    : isInboundReply
-      ? "bg-[#fff2ea] text-[#874329] ring-[#f8cfb8]"
-      : "bg-[#eaf2e2] text-[#435e3a] ring-[#cfe0bf]";
+        ? "bg-[#fff2ea] text-[#874329] ring-[#f8cfb8]"
+        : "bg-[#eaf2e2] text-[#435e3a] ring-[#cfe0bf]";
   const senderName = outgoing
     ? "You"
-    : item.fromName?.trim() || conversation.contact.fullName;
+    : isBounce
+      ? item.fromName?.trim() || "Mail Delivery Subsystem"
+      : item.fromName?.trim() || conversation.contact.fullName;
   const senderEmail = item.from || conversation.contact.email || "";
   const recipient = outgoing
     ? item.to || conversation.recipientEmail || conversation.contact.email || conversation.contact.fullName
@@ -388,7 +414,9 @@ function MessageCard({
             className={`grid size-9 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
               outgoing
                 ? "bg-[#17150f] text-white"
-                : "bg-[#fff2ea] text-[#a64f24] ring-1 ring-inset ring-[#f7d1bc]"
+                : isBounce
+                  ? "bg-rose-100 text-rose-700 ring-1 ring-inset ring-rose-200"
+                  : "bg-[#fff2ea] text-[#a64f24] ring-1 ring-inset ring-[#f7d1bc]"
             }`}
             aria-hidden="true"
           >
@@ -459,28 +487,34 @@ function MessageCard({
 
 function PlannedFollowUpCard({
   followUp,
-  replied
+  replied,
+  bounced
 }: {
   followUp: InboxFollowUp;
   replied: boolean;
+  bounced?: boolean;
 }) {
   const pending = followUp.status === "PENDING" || followUp.status === "SCHEDULED";
   const cancelled = followUp.status === "CANCELLED";
   const skipped = followUp.status === "SKIPPED";
-  const title = replied
-    ? "Follow-up not sent"
-    : pending
-      ? "Planned follow-up"
-      : cancelled
-        ? "Follow-up cancelled"
-        : skipped
-          ? "Follow-up not sent"
-          : "Follow-up";
-  const description = replied
-    ? "They replied first — this planned check-in was cancelled automatically."
-    : pending
-      ? `Scheduled for ${formatDateTime(followUp.scheduledFor)} (${relativeFuture(followUp.scheduledFor)}).`
-      : followUp.cancelReason || "Not scheduled.";
+  const title = bounced
+    ? "Follow-up cancelled — address bounced"
+    : replied
+      ? "Follow-up not sent"
+      : pending
+        ? "Planned follow-up"
+        : cancelled
+          ? "Follow-up cancelled"
+          : skipped
+            ? "Follow-up not sent"
+            : "Follow-up";
+  const description = bounced
+    ? "The recipient address bounced — this planned check-in was cancelled automatically."
+    : replied
+      ? "They replied first — this planned check-in was cancelled automatically."
+      : pending
+        ? `Scheduled for ${formatDateTime(followUp.scheduledFor)} (${relativeFuture(followUp.scheduledFor)}).`
+        : followUp.cancelReason || "Not scheduled.";
 
   return (
     <article className="rounded-2xl border border-dashed border-[#d9d3c5] bg-[#fcfbf7] p-4 sm:p-5">
@@ -488,15 +522,17 @@ function PlannedFollowUpCard({
         <div className="flex min-w-0 items-start gap-3">
           <span
             className={`grid size-9 shrink-0 place-items-center rounded-xl ${
-              replied
-                ? "bg-[#f4f0e7] text-[#7d6a4f]"
-                : pending
-                  ? "bg-[#fbf2d8] text-[#75591c]"
-                  : "bg-neutral-100 text-neutral-500"
+              bounced
+                ? "bg-rose-100 text-rose-700"
+                : replied
+                  ? "bg-[#f4f0e7] text-[#7d6a4f]"
+                  : pending
+                    ? "bg-[#fbf2d8] text-[#75591c]"
+                    : "bg-neutral-100 text-neutral-500"
             }`}
             aria-hidden="true"
           >
-            <Glyph icon={replied ? CheckCheck : Clock} size={15} />
+            <Glyph icon={bounced ? Ban : replied ? CheckCheck : Clock} size={15} />
           </span>
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-neutral-900">{title}</p>
@@ -554,6 +590,36 @@ function FollowUpStatusBanner({
 }) {
   const followUp = conversation.followUp;
   const pending = followUp && (followUp.status === "PENDING" || followUp.status === "SCHEDULED");
+
+  if (conversation.bounced) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700 ring-1 ring-inset ring-rose-200"
+              aria-hidden="true"
+            >
+              <Glyph icon={Ban} size={17} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#17150f]">
+                Email bounced — this address is blocked from future sends
+              </p>
+              <p className="mt-1 break-words text-xs leading-5 text-neutral-700 [overflow-wrap:anywhere]">
+                {conversation.bounceReason || "The recipient's mail server rejected the message."}
+                {conversation.bouncedAt ? ` · Detected ${formatDateTime(conversation.bouncedAt)}` : ""}
+                {followUp?.cancelReason ? ` · ${followUp.cancelReason}.` : ""}
+              </p>
+              <p className="mt-1 text-[11px] leading-5 text-neutral-500">
+                Follow-ups were cancelled and this address won't be emailed again. Update the contact with a different address to reach them.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (conversation.replied) {
     const sentBeforeReply = followUp?.status === "SENT";
@@ -1145,6 +1211,14 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       icon: Reply,
       iconTone: "bg-[#fff2ea] text-[#a84f2a]",
       accent: "stat-accent-green"
+    },
+    {
+      key: "bounced" as FilterKey,
+      label: "Bounced",
+      value: totals.bounced,
+      icon: Ban,
+      iconTone: "bg-rose-100 text-rose-700",
+      accent: "stat-accent-coral"
     }
   ];
 
@@ -1226,7 +1300,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {statCards.map((stat) => (
               <button
                 key={stat.key}
@@ -1277,7 +1351,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </label>
               {inbox && (
                 <p className="text-[11px] leading-5 text-neutral-500 sm:text-right">
-                  {totals.all} {totals.all === 1 ? "email" : "emails"} · {totals.scheduled} scheduled · {totals.sent} follow-up{totals.sent === 1 ? "" : "s"} sent · {totals.replied} replied
+                  {totals.all} {totals.all === 1 ? "email" : "emails"} · {totals.scheduled} scheduled · {totals.sent} follow-up{totals.sent === 1 ? "" : "s"} sent · {totals.replied} replied{totals.bounced > 0 ? ` · ${totals.bounced} bounced` : ""}
                 </p>
               )}
             </div>
@@ -1292,8 +1366,10 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       ? totals.scheduled
                       : item.key === "sent"
                         ? totals.sent
-                        : item.key === "replied"
-                          ? totals.replied
+                      : item.key === "replied"
+                        ? totals.replied
+                        : item.key === "bounced"
+                          ? totals.bounced
                           : totals.cancelled;
                 const active = filter === item.key;
                 return (
@@ -1572,6 +1648,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                                   <PlannedFollowUpCard
                                     followUp={activeConversation.followUp}
                                     replied={activeConversation.replied}
+                                    bounced={activeConversation.bounced}
                                   />
                                 )}
                             </div>
@@ -1606,9 +1683,11 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                         {!activeThread.gmailError && activeThread.replies.length === 0 && (
                           <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#e5e1d7] bg-[#fcf9f4] px-4 py-3 text-center text-[11px] text-neutral-500">
                             <Glyph icon={Reply} size={13} />
-                            {activeConversation.replied
-                              ? "Reply marked as received — refresh replies or open this thread in Gmail to read it."
-                              : `No reply yet — replies from ${activeConversation.contact.fullName} will appear here automatically.`}
+                            {activeConversation.bounced
+                              ? "This recipient's address bounced — no reply was received and this address is blocked from future sends."
+                              : activeConversation.replied
+                                ? "Reply marked as received — refresh replies or open this thread in Gmail to read it."
+                                : `No reply yet — replies from ${activeConversation.contact.fullName} will appear here automatically.`}
                           </div>
                         )}
 

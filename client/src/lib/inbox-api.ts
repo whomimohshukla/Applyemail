@@ -56,6 +56,10 @@ export interface InboxConversation {
   resumeFileName: string | null;
   replied: boolean;
   repliedAt: string | null;
+  bounced?: boolean;
+  bouncedAt?: string | null;
+  bounceReason?: string | null;
+  bounceCode?: string | null;
   followUpState: FollowUpState;
   followUp: InboxFollowUp | null;
   canSchedule: boolean;
@@ -71,6 +75,7 @@ export interface InboxResponse {
     sent: number;
     replied: number;
     cancelled: number;
+    bounced?: number;
   };
   emailAccount: {
     connected: boolean;
@@ -80,7 +85,7 @@ export interface InboxResponse {
 
 export interface ThreadTimelineItem {
   id: string;
-  type: "original" | "followup" | "reply";
+  type: "original" | "followup" | "reply" | "bounce";
   direction: "out" | "in";
   subject: string;
   body: string;

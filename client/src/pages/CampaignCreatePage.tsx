@@ -30,6 +30,8 @@ import { toast } from "../lib/feedback.js";
 import GmailConnectButton from "../components/GmailConnectButton";
 import { Glyph } from "../components/Glyph.js";
 import { CompanyLogo } from "../components/CompanyLogo.js";
+import { BrandCheckbox, BrandSwitch } from "../components/BrandControls.js";
+import { BrandSelect } from "../components/BrandSelect.js";
 import { GmailIcon } from "../components/Icons.js";
 import { PromptEditor } from "../components/PromptEditor.js";
 import type { ResumeRecord } from "../types/research.js";
@@ -629,18 +631,18 @@ export default function CampaignCreatePage({
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center gap-3">
-                      <select
+                      <BrandSelect
                         id="campaign-company"
                         className="field-input max-w-sm"
                         value={selectedCompanyId}
-                        onChange={(event) => chooseCompany(event.target.value)}
-                      >
-                        {companies.map((company) => (
-                          <option key={company.id} value={company.id}>
-                            {company.name} · {company.contacts.length} {company.contacts.length === 1 ? "person" : "people"}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={chooseCompany}
+                        placeholder="Choose a company"
+                        options={companies.map((company) => ({
+                          value: company.id,
+                          label: `${company.name} · ${company.contacts.length} ${company.contacts.length === 1 ? "person" : "people"}`
+                        }))}
+                        menuMinWidth={288}
+                      />
                       {selectedCompany && (
                         <span className="inline-flex min-w-0 items-center gap-2 rounded-xl border border-neutral-200 bg-[#fcf9f4] px-3 py-2">
                           <CompanyLogo name={selectedCompany.name} website={selectedCompany.website} size="xs" />
@@ -722,17 +724,16 @@ export default function CampaignCreatePage({
                           </span>
                         </button>
                         {contactEmails.length > 1 ? (
-                          <select
+                          <BrandSelect
                             value={contact.email ?? ""}
                             disabled={primarySavingId === contact.id}
-                            onChange={(event) => void changeSendingEmail(contact, event.target.value)}
+                            onChange={(next) => void changeSendingEmail(contact, next)}
                             aria-label={`Sending email for ${contact.fullName}`}
                             className="max-w-40 shrink-0 rounded-lg border border-[#cfe0bf] bg-white px-2 py-1 text-[10px] font-medium text-[#3a5033] outline-none focus:border-[#8fae78] disabled:opacity-50"
-                          >
-                            {contactEmails.map((email) => (
-                              <option key={email} value={email}>{email}</option>
-                            ))}
-                          </select>
+                            options={contactEmails.map((email) => ({ value: email, label: email }))}
+                            menuMinWidth={248}
+                            menuAlign="right"
+                          />
                         ) : hasEmail ? (
                           <span className="hidden max-w-[160px] shrink-0 truncate text-[10px] font-medium text-neutral-500 sm:block">{contact.email}</span>
                         ) : (
@@ -954,10 +955,10 @@ export default function CampaignCreatePage({
               </div>
 
               <div className="mt-4 grid gap-2 rounded-xl border border-neutral-200 bg-[#fcf9f4] p-3">
-                <label className="flex items-center justify-between gap-3 text-xs font-medium text-neutral-700">
+                <div className="flex items-center justify-between gap-3 text-xs font-medium text-neutral-700">
                   <span className="inline-flex items-center gap-2"><Glyph icon={Paperclip} size={13} /> Attach my resume</span>
-                  <input type="checkbox" checked={includeResume} onChange={(event) => setIncludeResume(event.target.checked)} className="size-4 accent-[#4f6e44]" />
-                </label>
+                  <BrandCheckbox checked={includeResume} onChange={setIncludeResume} label="Attach my resume" />
+                </div>
                 <p className="text-[10px] leading-4 text-neutral-500">
                   {resume?.fileName ? `Will attach ${resume.fileName}.` : "Upload a resume in Research to attach the original file."}
                 </p>
@@ -970,10 +971,10 @@ export default function CampaignCreatePage({
                   <p className="eyebrow">03 · Delivery</p>
                   <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-neutral-900">Sending rhythm &amp; follow-up</h2>
                 </div>
-                <label className="flex items-center gap-2 text-xs font-medium text-neutral-700">
+                <span className="flex items-center gap-2 text-xs font-medium text-neutral-700">
                   Follow-ups
-                  <input type="checkbox" checked={followUpEnabled} onChange={(event) => setFollowUpEnabled(event.target.checked)} className="size-4 accent-[#4f6e44]" />
-                </label>
+                  <BrandSwitch checked={followUpEnabled} onChange={setFollowUpEnabled} label="Follow-ups" />
+                </span>
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">

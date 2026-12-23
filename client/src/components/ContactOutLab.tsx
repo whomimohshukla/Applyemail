@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FlaskConical } from "lucide-react";
+import { BrandSelect } from "./BrandSelect.js";
 import { request } from "../lib/api.js";
 import {
   testContactOut,
@@ -233,20 +234,20 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
           <label className="mb-1 block text-[11px] font-medium text-neutral-600" htmlFor="co-lab-lead">
             Load a researched company
           </label>
-          <select
+          <BrandSelect
             id="co-lab-lead"
             value={selectedLeadId}
-            onChange={(event) => void loadLead(event.target.value)}
+            onChange={(next) => void loadLead(next)}
             className="field-input"
-          >
-            <option value="">Choose a saved lead (optional)</option>
-            {leads.map((lead) => (
-              <option key={lead.id} value={lead.id}>
-                {lead.name}
-                {lead.location ? ` — ${lead.location}` : ""}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "Choose a saved lead (optional)" },
+              ...leads.map((lead) => ({
+                value: lead.id,
+                label: `${lead.name}${lead.location ? ` — ${lead.location}` : ""}`
+              }))
+            ]}
+            menuMinWidth={300}
+          />
         </div>
 
         {action !== "usage" && action !== "verify" && (
@@ -369,24 +370,23 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
             <label className="mb-1 block text-[11px] font-medium text-neutral-600" htmlFor="co-lab-contact">
               People extracted from research
             </label>
-            <select
+            <BrandSelect
               id="co-lab-contact"
               value={selectedContactId}
-              onChange={(event) => {
-                const contact = contacts.find((item) => item.id === event.target.value);
+              onChange={(next) => {
+                const contact = contacts.find((item) => item.id === next);
                 if (contact) applyContact(contact);
               }}
               className="field-input"
-            >
-              <option value="">Choose a researched person</option>
-              {contacts.map((contact) => (
-                <option key={contact.id} value={contact.id}>
-                  {contact.fullName}
-                  {contact.position ? ` — ${contact.position}` : ""}
-                  {contact.email ? ` — ${contact.email}` : ""}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Choose a researched person" },
+                ...contacts.map((contact) => ({
+                  value: contact.id,
+                  label: `${contact.fullName}${contact.position ? ` — ${contact.position}` : ""}${contact.email ? ` — ${contact.email}` : ""}`
+                }))
+              ]}
+              menuMinWidth={300}
+            />
             {selectedContact?.email ? (
               <p className="mt-1 text-[11px] text-neutral-500">
                 Saved email: <span className="font-mono">{selectedContact.email}</span>

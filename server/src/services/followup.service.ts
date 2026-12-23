@@ -173,6 +173,31 @@ export async function scheduleFollowUpOnce(input: {
     return null;
   }
 
+  const sourceMessage = await prisma.outreachMessage.findUnique({
+    where: { id: input.messageId },
+    select: {
+      status: true,
+      metadata: true,
+      contact: { select: { email: true, sourceData: true, userId: true } }
+    }
+  });
+  if (!sourceMessage || sourceMessage.status === "BOUNCED") return null;
+  const recipient = messageRecipientEmail(sourceMessage.metadata, sourceMessage.contact.email);
+  if (recipient) {
+    const normalized = recipient.trim().toLowerCase();
+    const source = sourceMessage.contact.sourceData && typeof sourceMessage.contact.sourceData === "object" && !Array.isArray(sourceMessage.contact.sourceData)
+      ? sourceMessage.contact.sourceData as Record<string, unknown>
+      : {};
+    const bounced = source.bouncedEmails && typeof source.bouncedEmails === "object" && !Array.isArray(source.bouncedEmails)
+      ? source.bouncedEmails as Record<string, unknown>
+      : {};
+    if (bounced[normalized]) return null;
+    const suppressed = await prisma.emailSuppression.findUnique({
+      where: { userId_email: { userId: sourceMessage.contact.userId, email: normalized } }
+    });
+    if (suppressed) return null;
+  }
+
   const existing = await prisma.followUp.findUnique({ where: { messageId: input.messageId } });
   if (existing) return existing;
 

@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { invokeWithModelFallback } from "./resume.service.js";
 import { searchTavily, type SearchEvidence } from "./company-research.agent.js";
 import { findOrCreateCompanyLead } from "./company-leads.service.js";
+import { assertRecipientAllowed } from "./bounce.service.js";
 import { NO_COMPANY_NAME, normalizeCompanyName } from "./company-identity.service.js";
 import {
   chooseCompanyAnchorDomain,
@@ -584,6 +585,7 @@ export async function createQuickOutreachDraft(input: QuickDraftInput) {
   if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) {
     throw new Error("Add a valid recipient email address.");
   }
+  await assertRecipientAllowed({ userId: input.userId, email });
   const anchorDomain = chooseCompanyAnchorDomain({
     companyName: input.companyName,
     email,

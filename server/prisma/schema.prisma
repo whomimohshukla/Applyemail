@@ -3,8 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Prisma Migrate needs a direct (non-pooled) connection; the app runtime
+  // keeps using the pooled DATABASE_URL.
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -17,6 +20,7 @@ model User {
   companyLeads        CompanyLead[]
   researchPreferences ResearchPreferences?
   contacts            Contact[]
+  emailSuppressions   EmailSuppression[]
   campaigns           Campaign[]
   emailAccount        EmailAccount?
   apiCredits          ApiCredit[]
@@ -213,6 +217,27 @@ model Contact {
   @@unique([userId, email])
   @@index([userId, companyLeadId])
   @@index([email])
+}
+
+// Addresses that permanently bounced. A suppressed address can never be sent
+// to again — direct outreach, campaigns, quick sends and follow-ups all check
+// this table before sending.
+model EmailSuppression {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email                String
+  reason               String   @db.Text
+  code                 String?
+  sourceMessageId      String?
+  sourceGmailMessageId String?
+  bouncedAt            DateTime @default(now())
+  metadata             Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([userId, email])
+  @@index([userId, bouncedAt])
 }
 
 // Email Account Integration

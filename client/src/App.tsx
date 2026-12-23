@@ -8,7 +8,7 @@ import { PlanSelectionPage } from "./components/PlanSelectionPage.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { Chatbot } from "./components/Chatbot.js";
 import { LoadingScreen } from "./components/LoadingScreen.js";
-import { Wordmark } from "./components/Logo.js";
+import { LogoMark, Wordmark } from "./components/Logo.js";
 import type { User } from "./types/user.js";
 
 const named = <T,>(loader: Promise<Record<string, T>>, key: string) =>
@@ -370,6 +370,7 @@ export default function App() {
         <main className="app-aurora grid min-h-screen place-items-center px-4 py-12 text-neutral-800">
           <div className="card-dark border-dark w-full max-w-md p-7 text-center">
             <div className="flex items-center justify-center gap-2.5">
+              <LogoMark size={34} />
               <Wordmark className="text-[21px] text-neutral-900" />
             </div>
             <h1 className="mt-6 text-xl font-semibold tracking-[-0.02em] text-neutral-900">

@@ -10,10 +10,18 @@ import type { Prisma } from "@prisma/client";
 import {
   sendGmailMessage,
   hasRecipientReplied,
+  fetchThreadConversation,
   type GmailCredentials,
   type EmailMessage,
   GmailError
 } from "./gmail.service.js";
+import {
+  applyBounceToMessage,
+  assertRecipientAllowed,
+  BounceBlockedError,
+  bounceFollowUpCancelReason,
+  findEmailSuppression
+} from "./bounce.service.js";
 import {
   getFreshGmailCredentials,
   extractResumeContact,
@@ -433,6 +441,47 @@ export async function createCampaign(input: CreateCampaignInput) {
     }
   }
 
+  // Never start a campaign with addresses that permanently bounced. For a
+  // pasted bulk list the bad rows are removed automatically; for hand-picked
+  // contacts tell the user exactly which ones to remove.
+  if (contacts.length > 0) {
+    const contactEmails = contacts
+      .map((contact) => (contact.email ?? "").trim().toLowerCase())
+      .filter(Boolean);
+    const suppressionRows = contactEmails.length > 0
+      ? await prisma.emailSuppression.findMany({
+          where: { userId: input.userId, email: { in: contactEmails } },
+          select: { email: true }
+        })
+      : [];
+    const suppressedEmails = new Set(suppressionRows.map((row) => row.email.toLowerCase()));
+    for (const contact of contacts) {
+      const email = (contact.email ?? "").trim().toLowerCase();
+      if (!email) continue;
+      const source = contact.sourceData && typeof contact.sourceData === "object" && !Array.isArray(contact.sourceData)
+        ? contact.sourceData as Record<string, unknown>
+        : {};
+      const bounced = source.bouncedEmails && typeof source.bouncedEmails === "object" && !Array.isArray(source.bouncedEmails)
+        ? source.bouncedEmails as Record<string, unknown>
+        : {};
+      if (bounced[email]) suppressedEmails.add(email);
+    }
+    if (suppressedEmails.size > 0) {
+      const removed = contacts.filter((contact) => suppressedEmails.has((contact.email ?? "").trim().toLowerCase()));
+      contacts = contacts.filter((contact) => !suppressedEmails.has((contact.email ?? "").trim().toLowerCase()));
+      if (bulkRecipients.length === 0 || contacts.length === 0) {
+        const addresses = removed
+          .map((contact) => contact.email)
+          .filter(Boolean)
+          .slice(0, 5)
+          .join(", ");
+        throw new CampaignValidationError(
+          `These recipients previously bounced and can't receive email${addresses ? `: ${addresses}` : ""}. Remove them before creating the campaign.`
+        );
+      }
+    }
+  }
+
   const resume = input.includeResume ? await prisma.resume.findUnique({ where: { userId: input.userId } }) : null;
 
   // Materialize every recipient's email up front. That gives the campaign an
@@ -823,6 +872,7 @@ export async function getSentOutreach(userId: string) {
     sentAt: string;
     bodyIncludesSignature: boolean;
     recipientEmail: string | null;
+    bounceReason: string | null;
     campaign: { id: string; name: string; status: string } | null;
     resumeAttached: boolean;
     resumeFileName: string | null;
@@ -907,6 +957,15 @@ export async function getSentOutreach(userId: string) {
       sentAt,
       bodyIncludesSignature: typeof meta.renderedBody === "string" && Boolean(meta.renderedBody.trim()),
       recipientEmail: messageRecipientEmail(message.metadata, message.contact.email),
+      bounceReason: message.status === "BOUNCED"
+        ? (
+            (typeof (meta.bounce as Record<string, unknown> | undefined)?.reason === "string"
+              ? (meta.bounce as Record<string, unknown>).reason as string
+              : null)
+            ?? message.error
+            ?? "Recipient address bounced"
+          )
+        : null,
       campaign: message.campaign
         ? { id: message.campaign.id, name: message.campaign.name, status: message.campaign.status }
         : null,
@@ -1199,6 +1258,73 @@ export async function sendOutreachMessage(messageId: string) {
     throw new Error("No active email account");
   }
 
+  const userId = message.contact.userId;
+  let recipientEmail: string;
+  try {
+    recipientEmail = await assertRecipientAllowed({
+      userId,
+      email: message.contact.email,
+      contact: message.contact
+    });
+  } catch (error) {
+    if (error instanceof BounceBlockedError) {
+      // This address previously bounced (possibly on another message). Do
+      // not hand it to Gmail again — mark the campaign recipient bounced and
+      // cancel any pending follow-up.
+      const blockedAt = new Date();
+      const blockedMeta = {
+        ...(message.metadata && typeof message.metadata === "object" && !Array.isArray(message.metadata)
+          ? message.metadata as Record<string, unknown>
+          : {}),
+        recipientEmail: error.email,
+        bounceReason: error.reason,
+        bounce: {
+          recipientEmail: error.email,
+          reason: error.reason,
+          detectedAt: blockedAt.toISOString(),
+          source: "suppression"
+        }
+      };
+      await prisma.outreachMessage.updateMany({
+        where: { id: messageId, status: { in: ["SCHEDULED", "APPROVED", "PENDING_APPROVAL"] } },
+        data: {
+          status: "BOUNCED",
+          error: error.reason,
+          metadata: blockedMeta as unknown as Prisma.InputJsonValue
+        }
+      }).catch(() => undefined);
+      if (message.campaignId) {
+        const campaignContact = await prisma.campaignContact.updateMany({
+          where: {
+            campaignId: message.campaignId,
+            contactId: message.contactId,
+            status: { notIn: ["BOUNCED", "REPLIED"] }
+          },
+          data: { status: "BOUNCED", bouncedAt: blockedAt, error: error.reason }
+        });
+        if (campaignContact.count > 0) {
+          await prisma.campaign.update({
+            where: { id: message.campaignId },
+            data: { bounceCount: { increment: campaignContact.count } }
+          }).catch(() => undefined);
+          void bumpCacheVersion("campaigns", userId);
+        }
+      }
+      await prisma.followUp.updateMany({
+        where: { messageId, status: { in: ["PENDING", "SCHEDULED"] } },
+        data: {
+          status: "SKIPPED",
+          cancelReason: bounceFollowUpCancelReason(error.email),
+          cancelledAt: blockedAt
+        }
+      }).catch(() => undefined);
+      void bumpCacheVersion("inbox-activity", userId);
+      void bumpCacheVersion("leads", userId);
+      void bumpCacheVersion("contacts", userId);
+    }
+    throw error;
+  }
+
   // Atomically claim the message before doing any sending work, so two
   // concurrent runs (scheduler overlap or a BullMQ retry) can never send
   // the same email — and therefore never schedule two follow-ups — twice.
@@ -1234,7 +1360,7 @@ export async function sendOutreachMessage(messageId: string) {
 
   // Prepare email message
   const emailMessage: EmailMessage = {
-    to: message.contact.email,
+    to: recipientEmail,
     subject: message.subject,
     body: rendered.text,
   };
@@ -1271,6 +1397,7 @@ export async function sendOutreachMessage(messageId: string) {
           ...(message.metadata && typeof message.metadata === "object" && !Array.isArray(message.metadata)
             ? message.metadata as Record<string, unknown>
             : {}),
+          recipientEmail,
           renderedBody: rendered.text,
           resumeAttached,
           resumeFileName: resumeAttached ? message.contact.user.resume?.fileName ?? null : null
@@ -1474,6 +1601,39 @@ async function cancelRepliedPendingFollowUps(now: Date) {
       const recipientEmail = messageRecipientEmail(followUp.message.metadata, followUp.message.contact.email);
       if (!recipientEmail) continue;
 
+      // A bounced message or suppressed address never receives a follow-up —
+      // cancel it early even if the bounce was recorded against another
+      // message or its state was changed after this sweep loaded rows.
+      if (followUp.message.status === "BOUNCED") {
+        const cancelled = await prisma.followUp.updateMany({
+          where: { id: followUp.id, status: "PENDING" },
+          data: {
+            status: "SKIPPED",
+            cancelReason: bounceFollowUpCancelReason(recipientEmail),
+            cancelledAt: now
+          }
+        });
+        if (cancelled.count > 0) {
+          void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
+        }
+        continue;
+      }
+      const suppression = await findEmailSuppression(followUp.message.contact.userId, recipientEmail);
+      if (suppression) {
+        const cancelled = await prisma.followUp.updateMany({
+          where: { id: followUp.id, status: "PENDING" },
+          data: {
+            status: "SKIPPED",
+            cancelReason: bounceFollowUpCancelReason(recipientEmail),
+            cancelledAt: now
+          }
+        });
+        if (cancelled.count > 0) {
+          void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
+        }
+        continue;
+      }
+
       const cacheKey = account.email;
       let credentialsPromise = credentialsByAccount.get(cacheKey);
       if (!credentialsPromise) {
@@ -1496,7 +1656,7 @@ async function cancelRepliedPendingFollowUps(now: Date) {
       });
       if (cancelled.count > 0) {
         await prisma.outreachMessage.updateMany({
-          where: { id: followUp.messageId, status: { not: "REPLIED" } },
+          where: { id: followUp.messageId, status: { notIn: ["REPLIED", "BOUNCED"] } },
           data: { status: "REPLIED", repliedAt: now }
         });
         void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
@@ -1599,7 +1759,53 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
         continue;
       }
 
+      // Never send a follow-up to an address that bounced.
+      if (followUp.message.status === "BOUNCED") {
+        await skip(bounceFollowUpCancelReason(recipientEmail));
+        continue;
+      }
+      const suppression = await findEmailSuppression(followUp.message.contact.userId, recipientEmail);
+      if (suppression) {
+        await skip(bounceFollowUpCancelReason(recipientEmail));
+        continue;
+      }
+
       const credentials = await getFreshGmailCredentials(emailAccount);
+
+      // Inspect the thread for a bounce notification (not a human reply).
+      try {
+        const threadMessages = await fetchThreadConversation(credentials, {
+          accountEmail: emailAccount.email,
+          threadId: followUp.message.threadId,
+          originalMessageId: followUp.message.messageId,
+          recipientEmail,
+          since: followUp.message.sentAt ?? followUp.message.createdAt
+        });
+        const sentAtMs = (followUp.message.sentAt ?? followUp.message.createdAt).getTime();
+        const bounceMessage = threadMessages.find((item) =>
+          item.isBounce
+          && item.bounce
+          && item.bounce.permanent
+          && new Date(item.receivedAt).getTime() >= sentAtMs - 60_000
+        );
+        if (bounceMessage?.bounce) {
+          await applyBounceToMessage({
+            userId: followUp.message.contact.userId,
+            messageId: followUp.messageId,
+            bounce: bounceMessage.bounce,
+            recipientEmail,
+            bounceReceivedAt: new Date(bounceMessage.receivedAt),
+            sourceGmailMessageId: bounceMessage.id
+          });
+          await skip(bounceFollowUpCancelReason(recipientEmail));
+          continue;
+        }
+      } catch (error) {
+        console.warn(
+          `Follow-up bounce check failed for ${followUp.id}:`,
+          error instanceof Error ? error.message : error
+        );
+      }
 
       // Never follow up if the person already replied — in this thread or
       // in a brand-new one (vacation/automated mail doesn't count).
@@ -1685,6 +1891,20 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
         select: { status: true }
       });
       if (!currentStatus || currentStatus.status === "CANCELLED" || currentStatus.status === "SKIPPED") {
+        continue;
+      }
+      // A bounce discovered while we were preparing this send must also win.
+      const currentMessage = await prisma.outreachMessage.findUnique({
+        where: { id: followUp.messageId },
+        select: { status: true }
+      });
+      if (currentMessage?.status === "BOUNCED") {
+        await skip(bounceFollowUpCancelReason(recipientEmail));
+        continue;
+      }
+      const lateSuppression = await findEmailSuppression(followUp.message.contact.userId, recipientEmail);
+      if (lateSuppression) {
+        await skip(bounceFollowUpCancelReason(recipientEmail));
         continue;
       }
 

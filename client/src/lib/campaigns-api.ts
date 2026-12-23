@@ -236,6 +236,7 @@ export interface SentMessage {
   sentAt: string;
   bodyIncludesSignature: boolean;
   recipientEmail: string | null;
+  bounceReason?: string | null;
   campaign: { id: string; name: string; status: string } | null;
   resumeAttached: boolean;
   resumeFileName: string | null;

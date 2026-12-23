@@ -500,6 +500,18 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
               </div>
             </div>
 
+            {selected.message.status === 'BOUNCED' && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs leading-5 text-rose-900">
+                <p className="font-semibold">Delivery failed — recipient address bounced</p>
+                <p className="mt-1 break-words [overflow-wrap:anywhere]">
+                  {selected.message.bounceReason || "The recipient's mail server rejected the message."}
+                </p>
+                <p className="mt-1 text-[11px] text-rose-700/80">
+                  Follow-ups were cancelled and this address is blocked from future sends.
+                </p>
+              </div>
+            )}
+
             <div>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Message</p>
               <div className="whitespace-pre-wrap break-words rounded-xl border border-neutral-200 bg-white p-4 text-sm leading-7 text-neutral-800 [overflow-wrap:anywhere] sm:p-5">

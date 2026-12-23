@@ -3,6 +3,12 @@ import { OAuth2Client } from "google-auth-library";
 import { env } from "../config/env.js";
 import fs from "fs/promises";
 import path from "path";
+import {
+  looksLikeBounceHeaders,
+  parseBounceContent,
+  type EmailHeader,
+  type ParsedBounce
+} from "./bounce-parser.js";
 
 /**
  * Gmail API Integration Service
@@ -467,6 +473,24 @@ export async function getMessageStatus(
   }
 }
 
+const THREAD_METADATA_HEADERS = [
+  "From",
+  "To",
+  "Subject",
+  "Date",
+  "Message-ID",
+  "References",
+  "In-Reply-To",
+  "Auto-Submitted",
+  "X-Autoreply",
+  "X-Automated-Reply",
+  "Precedence",
+  "List-Id",
+  "X-Failed-Recipients",
+  "Content-Type",
+  "Return-Path"
+];
+
 /**
  * List messages in a thread
  */
@@ -482,6 +506,7 @@ export async function getThread(
       userId: "me",
       id: threadId,
       format: "metadata",
+      metadataHeaders: THREAD_METADATA_HEADERS
     });
 
     return response.data.messages || [];
@@ -539,6 +564,13 @@ function isAutomatedMail(headers: Array<{ name?: string | null; value?: string |
   return false;
 }
 
+function isBounceMetadataMessage(message: any): boolean {
+  const headers = (message?.payload?.headers ?? []) as Array<{ name?: string | null; value?: string | null }>;
+  if (looksLikeBounceHeaders(headers)) return true;
+  const snippet = String(message?.snippet ?? "");
+  return /delivery status notification|undelivered mail returned to sender|mail delivery failed|address not found|mailer-daemon/i.test(snippet);
+}
+
 /**
  * Did this recipient reply to us since the original email was sent?
  * Two independent signals, either is enough:
@@ -558,7 +590,13 @@ export async function hasRecipientReplied(
     if (input.threadId && input.originalMessageId) {
       try {
         const threadMessages = await getThread(credentials, input.threadId);
-        if (threadMessages.some((msg) => msg.id !== input.originalMessageId)) return true;
+        if (threadMessages.some((msg) => {
+          if (msg.id === input.originalMessageId) return false;
+          // Bounce notifications live in the same thread but are NOT replies.
+          if (isBounceMetadataMessage(msg)) return false;
+          const headers = (msg.payload?.headers ?? []) as Array<{ name?: string | null; value?: string | null }>;
+          return !isAutomatedMail(headers);
+        })) return true;
       } catch {
         // Thread gone/unreadable (deleted mail, stale id) — fall through
         // to the sender check instead of giving up entirely.
@@ -579,9 +617,21 @@ export async function hasRecipientReplied(
         userId: "me",
         id: stub.id,
         format: "metadata",
-        metadataHeaders: ["From", "Auto-Submitted", "X-Autoreply", "X-Automated-Reply", "Precedence", "List-Id"]
+        metadataHeaders: [
+          "From",
+          "Subject",
+          "Date",
+          "Auto-Submitted",
+          "X-Autoreply",
+          "X-Automated-Reply",
+          "Precedence",
+          "List-Id",
+          "Content-Type",
+          "X-Failed-Recipients"
+        ]
       });
       const headers = detail.data.payload?.headers ?? [];
+      if (isBounceMetadataMessage(detail.data)) continue;
       if (emailAddressOf(messageHeaderValue(headers, "From")) !== recipient) continue;
       if (!(detail.data.labelIds ?? []).includes("INBOX")) continue;
       const receivedAt = Number(detail.data.internalDate ?? 0);
@@ -656,6 +706,7 @@ export async function findInboxRepliesBySender(
           });
           const labels = detail.data.labelIds ?? [];
           if (labels.includes("SPAM") || labels.includes("TRASH")) continue;
+          if (isBounceMetadataMessage(detail.data)) continue;
           const headers = detail.data.payload?.headers ?? [];
           if (emailAddressOf(messageHeaderValue(headers, "From")) !== email) continue;
           if (isAutomatedMail(headers)) continue;
@@ -708,6 +759,8 @@ export interface GmailThreadMessage {
   receivedAt: string;
   isFromMe: boolean;
   isAutomated: boolean;
+  isBounce: boolean;
+  bounce: ParsedBounce | null;
 }
 
 function decodeGmailBody(data: string): string {
@@ -759,6 +812,35 @@ function gmailPayloadText(payload: any): string {
   return "";
 }
 
+/** Delivery-status / embedded-original parts used only for bounce parsing. */
+function gmailPayloadBounceText(payload: any): string {
+  const parts: string[] = [];
+  const walk = (part: any) => {
+    if (!part || typeof part !== "object") return;
+    const mime = String(part.mimeType ?? "").toLowerCase();
+    const data = part.body?.data;
+    if (typeof data === "string" && data) {
+      const decoded = decodeGmailBody(data);
+      if (
+        decoded.trim()
+        && (
+          mime === "message/delivery-status"
+          || mime === "message/rfc822"
+          || mime === "text/rfc822-headers"
+          || mime === "text/plain"
+        )
+      ) {
+        parts.push(decoded);
+      }
+    }
+    if (Array.isArray(part.parts)) {
+      for (const child of part.parts) walk(child);
+    }
+  };
+  walk(payload);
+  return [...new Set(parts)].join("\n").replace(/\r\n/g, "\n").trim();
+}
+
 /**
  * Strip the quoted copy of our original email from a reply so the thread
  * reads like Gmail's collapsed quotes. Falls back to the full text when
@@ -800,6 +882,9 @@ function parseGmailThreadMessage(message: any, accountEmail: string): GmailThrea
   const dateHeader = messageHeaderValue(headers, "Date");
   const parsedDate = internal > 0 ? new Date(internal) : new Date(dateHeader || Date.now());
   const receivedAt = Number.isFinite(parsedDate.getTime()) ? parsedDate : new Date();
+  const body = gmailPayloadText(message.payload) || (typeof message.snippet === "string" ? message.snippet : "");
+  const bounceText = [body, gmailPayloadBounceText(message.payload)].filter(Boolean).join("\n");
+  const bounce = parseBounceContent({ headers, text: bounceText });
   return {
     id: message.id,
     threadId: message.threadId ?? "",
@@ -810,11 +895,143 @@ function parseGmailThreadMessage(message: any, accountEmail: string): GmailThrea
     to: messageHeaderValue(headers, "To"),
     subject: messageHeaderValue(headers, "Subject"),
     snippet: typeof message.snippet === "string" ? message.snippet : "",
-    body: gmailPayloadText(message.payload) || (typeof message.snippet === "string" ? message.snippet : ""),
+    body,
     receivedAt: receivedAt.toISOString(),
     isFromMe: fromEmail === accountEmail.trim().toLowerCase(),
-    isAutomated: isAutomatedMail(headers)
+    isAutomated: isAutomatedMail(headers) || Boolean(bounce),
+    isBounce: Boolean(bounce),
+    bounce
   };
+}
+
+/**
+ * Extract a parsed bounce from a Gmail full-format message. The message must
+ * have any delivery-status attachment bodies already decoded.
+ */
+export function extractBounceFromGmailMessage(message: any): ParsedBounce | null {
+  if (!message?.id) return null;
+  const headers = (message.payload?.headers ?? []) as EmailHeader[];
+  const text = [
+    gmailPayloadText(message.payload),
+    gmailPayloadBounceText(message.payload),
+    typeof message.snippet === "string" ? message.snippet : ""
+  ].filter(Boolean).join("\n");
+  return parseBounceContent({ headers, text });
+}
+
+async function hydrateBounceParts(gmail: ReturnType<typeof google.gmail>, message: any): Promise<void> {
+  const relevant = new Set([
+    "message/delivery-status",
+    "message/rfc822",
+    "text/rfc822-headers",
+    "text/plain",
+    "text/html"
+  ]);
+  const walk = async (part: any) => {
+    if (!part || typeof part !== "object") return;
+    const mime = String(part.mimeType ?? "").toLowerCase();
+    if (
+      relevant.has(mime)
+      && !part.body?.data
+      && part.body?.attachmentId
+      && message.id
+    ) {
+      try {
+        const attachment = await gmail.users.messages.attachments.get({
+          userId: "me",
+          messageId: message.id,
+          id: part.body.attachmentId
+        });
+        if (attachment.data?.data) {
+          part.body = { ...part.body, data: attachment.data.data };
+        }
+      } catch {
+        // A missing attachment must not hide the rest of the bounce.
+      }
+    }
+    if (Array.isArray(part.parts)) {
+      for (const child of part.parts) await walk(child);
+    }
+  };
+  await walk(message.payload);
+}
+
+export interface GmailBounceMatch {
+  messageId: string;
+  threadId: string;
+  receivedAt: Date;
+  from: string;
+  subject: string;
+  snippet: string;
+  bounce: ParsedBounce;
+}
+
+/**
+ * Search the mailbox for Delivery Status Notification / bounce messages
+ * received since `since`. Covers Gmail/Google Workspace plus common
+ * mailer-daemon / postmaster formats from other providers.
+ */
+export async function findBounceMessages(
+  credentials: GmailCredentials,
+  input: { since: Date; maxResults?: number }
+): Promise<GmailBounceMatch[]> {
+  const oauth2Client = createOAuth2Client(credentials);
+  const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+  const afterEpoch = Math.max(0, Math.floor((input.since.getTime() - 60_000) / 1000));
+  const query = `in:anywhere after:${afterEpoch} {from:mailer-daemon from:postmaster from:mail-delivery-subsystem from:"Mail Delivery Subsystem" subject:"Delivery Status Notification" subject:"Undelivered Mail" subject:"Mail delivery failed" subject:"Returned mail" subject:"Failure Notice" subject:"Delivery has failed"}`;
+  const listed = await gmail.users.messages.list({
+    userId: "me",
+    q: query,
+    maxResults: Math.max(1, Math.min(input.maxResults ?? 100, 200))
+  });
+  const stubs = (listed.data.messages ?? []).filter((stub) => Boolean(stub?.id));
+  const results: GmailBounceMatch[] = [];
+  const concurrency = Math.max(1, Math.min(4, stubs.length || 1));
+  let cursor = 0;
+
+  async function readStub(stub: { id?: string | null }) {
+    if (!stub.id) return;
+    try {
+      const detail = await gmail.users.messages.get({
+        userId: "me",
+        id: stub.id,
+        format: "full"
+      });
+      const labels = detail.data.labelIds ?? [];
+      if (labels.includes("TRASH")) return;
+      await hydrateBounceParts(gmail, detail.data);
+      const bounce = extractBounceFromGmailMessage(detail.data);
+      if (!bounce || !bounce.permanent) return;
+      const headers = (detail.data.payload?.headers ?? []) as EmailHeader[];
+      const internal = Number(detail.data.internalDate ?? 0);
+      const receivedAt = internal > 0
+        ? new Date(internal)
+        : new Date(messageHeaderValue(headers, "Date") || Date.now());
+      if (!Number.isFinite(receivedAt.getTime())) return;
+      if (receivedAt.getTime() < input.since.getTime() - 60_000) return;
+      results.push({
+        messageId: detail.data.id ?? stub.id,
+        threadId: detail.data.threadId ?? "",
+        receivedAt,
+        from: messageHeaderValue(headers, "From"),
+        subject: messageHeaderValue(headers, "Subject"),
+        snippet: typeof detail.data.snippet === "string" ? detail.data.snippet : "",
+        bounce
+      });
+    } catch {
+      // One unreadable bounce must not abort the scan.
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (cursor < stubs.length) {
+        const stub = stubs[cursor++];
+        if (stub) await readStub(stub);
+      }
+    })
+  );
+  return results.sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
 }
 
 /**
@@ -851,6 +1068,7 @@ export async function fetchThreadConversation(
         format: "full"
       });
       for (const message of response.data.messages ?? []) {
+        await hydrateBounceParts(gmail, message);
         const parsed = parseGmailThreadMessage(message, input.accountEmail);
         if (parsed) found.set(parsed.id, parsed);
       }
@@ -876,6 +1094,7 @@ export async function fetchThreadConversation(
             id: stub.id,
             format: "full"
           });
+          await hydrateBounceParts(gmail, detail.data);
           const labels = detail.data.labelIds ?? [];
           if (!labels.includes("INBOX")) continue;
           const parsed = parseGmailThreadMessage(detail.data, input.accountEmail);
@@ -900,6 +1119,7 @@ export async function fetchThreadConversation(
             format: "full"
           });
           for (const message of response.data.messages ?? []) {
+            await hydrateBounceParts(gmail, message);
             const parsed = parseGmailThreadMessage(message, input.accountEmail);
             if (parsed) found.set(parsed.id, parsed);
           }
