@@ -1,2 +1,18 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /signup
+Disallow: /workspace
+Disallow: /settings
+Disallow: /billing
+Disallow: /companies
+Disallow: /lead-finder
+Disallow: /quick-send
+Disallow: /campaigns
+Disallow: /contacts
+Disallow: /follow-ups
+Disallow: /sent
+Disallow: /records
+
+Sitemap: https://applyemail.vercel.app/sitemap.xml

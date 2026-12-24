@@ -8,6 +8,7 @@ import { PlanSelectionPage } from "./components/PlanSelectionPage.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { Chatbot } from "./components/Chatbot.js";
 import { LoadingScreen } from "./components/LoadingScreen.js";
+import { usePageSeo } from "./lib/seo.js";
 import { LogoMark, Wordmark } from "./components/Logo.js";
 import type { User } from "./types/user.js";
 
@@ -53,6 +54,7 @@ export default function App() {
   const [locationState, setLocationState] = useState<any>(window.history.state || {});
   const [billing, setBilling] = useState<BillingSummary | null>(null);
   const [billingUnavailable, setBillingUnavailable] = useState(false);
+  usePageSeo(pathname);
   // Kicked off once on mount, in parallel with the /auth/me lookup below.
   // Previously billing only started after the user resolved, so workspace
   // boot paid auth latency + billing latency back to back.

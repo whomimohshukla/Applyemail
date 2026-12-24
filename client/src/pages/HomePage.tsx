@@ -1039,7 +1039,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
       </section>
 
       {/* ----------------------------------------------------------------- FAQ */}
-      <section data-reveal className="lp-section lp-faq-section">
+      <section id="faq" data-reveal className="lp-section lp-faq-section" aria-label="Frequently asked questions">
         <div className="lp-shell lp-faq-shell">
           <div className="lp-faq-intro">
             <p className="lp-eyebrow">Questions</p>
@@ -1133,6 +1133,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
               <a href="#how-it-works">How it works</a>
               <a href="#for-you">Who it's for</a>
               <a href="#pricing">Pricing</a>
+              <a href="#faq">FAQ</a>
               <button type="button" onClick={watchTour}>Product tour</button>
             </nav>
 

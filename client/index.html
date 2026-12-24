@@ -4,7 +4,47 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F7F3EB" />
-    <meta name="description" content="Turn your resume into a sourced shortlist of companies, reach the people who decide, and follow up automatically from your own Gmail." />
+    <title>ApplyEmail — Resume-Based Job Search &amp; Personal Outreach</title>
+    <meta
+      name="description"
+      content="Turn your resume into a sourced shortlist of companies, find the people who decide, and send personal emails from your Gmail with automatic follow-ups."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="application-name" content="ApplyEmail" />
+    <meta name="apple-mobile-web-app-title" content="ApplyEmail" />
+    <link rel="canonical" href="https://applyemail.vercel.app/" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ApplyEmail" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="ApplyEmail — Resume-Based Job Search &amp; Personal Outreach" />
+    <meta
+      property="og:description"
+      content="Turn your resume into a sourced shortlist of companies, reach the people who decide, and follow up automatically from your own Gmail."
+    />
+    <meta property="og:url" content="https://applyemail.vercel.app/" />
+    <meta property="og:image" content="https://applyemail.vercel.app/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="ApplyEmail landing page showing resume-based company research and personalized Gmail outreach."
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ApplyEmail — Resume-Based Job Search &amp; Personal Outreach" />
+    <meta
+      name="twitter:description"
+      content="Turn your resume into a sourced shortlist of companies, reach the people who decide, and follow up automatically from your own Gmail."
+    />
+    <meta name="twitter:image" content="https://applyemail.vercel.app/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="ApplyEmail landing page showing resume-based company research and personalized Gmail outreach."
+    />
+
     <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/caveat-600.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin />
@@ -14,12 +54,138 @@
     <link rel="icon" type="image/svg+xml" href="/logo-mark.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="ApplyEmail" />
-    <title>ApplyEmail</title>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://applyemail.vercel.app/#website",
+            "url": "https://applyemail.vercel.app/",
+            "name": "ApplyEmail",
+            "description": "Resume-based company research, decision-maker discovery, and personal Gmail outreach with automatic follow-ups.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://applyemail.vercel.app/#organization",
+            "name": "ApplyEmail",
+            "url": "https://applyemail.vercel.app/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://applyemail.vercel.app/apple-touch-icon.png",
+              "width": 180,
+              "height": 180
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://applyemail.vercel.app/#app",
+            "name": "ApplyEmail",
+            "applicationCategory": "BusinessApplication",
+            "applicationSubCategory": "Job search and outreach",
+            "operatingSystem": "Web",
+            "url": "https://applyemail.vercel.app/",
+            "description": "Turn your resume into a sourced shortlist of companies, find the people who decide, and send personal emails from your own Gmail with automatic follow-ups.",
+            "image": "https://applyemail.vercel.app/og-image.jpg",
+            "publisher": {
+              "@id": "https://applyemail.vercel.app/#organization"
+            },
+            "featureList": [
+              "Resume-based company matching with sourced fit explanations",
+              "Decision-maker discovery from public sources",
+              "Personal email drafts reviewed before sending",
+              "Send from your own Gmail with your resume attached",
+              "Automatic follow-ups that cancel when someone replies"
+            ],
+            "offers": {
+              "@type": "AggregateOffer",
+              "priceCurrency": "INR",
+              "lowPrice": "0",
+              "highPrice": "499",
+              "offerCount": "3"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://applyemail.vercel.app/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is ApplyEmail a bulk cold-email tool?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. It is a research-first workspace. Companies have to be grounded in public evidence, and every email is written for one person at one company. You review the recipient, subject, body and resume before anything sends."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Where do the companies and people come from?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Public web sources and professional profiles. Every match includes links to the evidence behind it, and hiring signals should always be checked at the source before you act on them. When the evidence is thin, ApplyEmail returns fewer matches rather than inventing companies."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does it send from my email?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes — from your own connected Gmail, with your resume attached, and only after you press send. ApplyEmail never sends in the background without your approval."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens when someone replies?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The reply lands in your Follow-ups inbox and the scheduled follow-up is cancelled automatically. AI can draft a response, but you still edit and approve it before it goes out."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I need a paid plan?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Free includes 3 company searches a month, sourced matches and people discovery. Starter and Pro unlock verified work emails and phone numbers, sending, campaigns, automatic follow-ups and full sent history."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I use it without a resume?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Lead Finder can research a specific company without one. Adding a resume improves fit ranking and lets ApplyEmail write a personal draft grounded in your actual experience."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is it useful for a career switch or a return after a break?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. You describe the work you want next, and the research maps your existing experience onto companies where it transfers. The draft explains the switch or the gap in your own words, and you approve it before it sends."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <script src="/reveal-init.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main>
+        <h1>ApplyEmail — find companies worth knowing and reach the people who decide</h1>
+        <p>
+          Turn your resume into a sourced shortlist of companies, find decision-makers, and send
+          personal emails from your own Gmail with automatic follow-ups.
+        </p>
+        <p><a href="/signup">Create a free ApplyEmail account</a> or <a href="/login">sign in</a>.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
