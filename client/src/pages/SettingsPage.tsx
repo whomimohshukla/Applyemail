@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Camera,
   Check,
+  ChevronDown,
   CreditCard,
   Fingerprint,
   FlaskConical,
@@ -36,6 +37,21 @@ function providerName(provider: string) {
   if (provider === "google") return "Google";
   if (provider === "linkedin") return "LinkedIn";
   return "Email";
+}
+
+function WrapEmail({ email }: { email: string }) {
+  const [local, domain] = email.split("@");
+  return (
+    <>
+      <span className="break-all">{local}</span>
+      {domain ? (
+        <>
+          <wbr />
+          <span className="inline-block whitespace-nowrap">@{domain}</span>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 function ProviderIcon({ provider }: { provider: string }) {
@@ -124,6 +140,7 @@ export function SettingsPage({
   const [loadingGmail, setLoadingGmail] = useState(true);
   const [gmailNotice, setGmailNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [gmailOauth, setGmailOauth] = useState<{ clientId: string | null; redirectUri: string } | null>(null);
+  const [oauthOpen, setOAuthOpen] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 640px)").matches);
 
   const [contactOutKey, setContactOutKey] = useState("");
   const [savingContactOut, setSavingContactOut] = useState(false);
@@ -502,7 +519,7 @@ export function SettingsPage({
             )
           ))}
           <div className="settings-divider" />
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="settings-action-row flex flex-wrap items-center justify-between gap-3">
             <p className="text-[11px] leading-5 text-[#857d6e]">Sign out of ApplyEmail on this device. Campaigns and drafts stay saved.</p>
             <button
               type="button"
@@ -523,7 +540,7 @@ export function SettingsPage({
       title: "Plan & billing",
       description: "Review your current plan, research usage, and payment history.",
       render: (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="settings-action-row flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[12.5px] font-semibold text-[#2b2820]">Manage your subscription</p>
             <p className="mt-0.5 text-[11px] leading-5 text-[#857d6e]">
@@ -569,14 +586,14 @@ export function SettingsPage({
           ) : gmailConnected ? (
             <div className="space-y-3">
               <div className="settings-provider-row">
-                <span className="grid size-8 place-items-center rounded-full bg-[#4f6e44] text-white shadow-sm">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#4f6e44] text-white shadow-sm">
                   <Glyph icon={Check} size={15} strokeWidth={2.8} />
                 </span>
-                <span className="min-w-0 truncate text-[#2b2820]">{gmailEmail}</span>
+                <span className="settings-email-value min-w-0 text-[#2b2820]"><WrapEmail email={gmailEmail} /></span>
                 <span className="ml-auto shrink-0 text-[11px] font-semibold text-[#435e3a]">Connected</span>
               </div>
               <p className="text-[11px] text-[#857d6e]">Your Gmail account is connected and ready to send emails.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="settings-button-grid mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => void handleReconnectGmail()}
@@ -602,35 +619,52 @@ export function SettingsPage({
           )}
 
           {isAdmin && gmailOauth && (
-            <div className="mt-4 rounded-xl border border-[#e4ddcf] bg-[#fcf9f4] p-3.5 text-[11px] leading-relaxed text-[#6b6457]">
-              <p className="font-semibold uppercase tracking-wide text-[#857d6e]">OAuth diagnostic</p>
-              <dl className="mt-2 space-y-2">
-                <div>
-                  <dt className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#857d6e]">Client ID</dt>
-                  <dd className="mt-0.5 break-all font-mono text-[11px] leading-relaxed text-[#2b2820]">
-                    {gmailOauth.clientId ?? "not configured"}
-                  </dd>
+            <div className="settings-diagnostic mt-4 rounded-xl border border-[#e4ddcf] bg-[#fcf9f4] p-3.5 text-[11px] leading-relaxed text-[#6b6457]">
+              <button
+                type="button"
+                onClick={() => setOAuthOpen((open) => !open)}
+                aria-expanded={oauthOpen}
+                aria-controls="gmail-oauth-diagnostic"
+                className="flex min-h-11 w-full items-center justify-between gap-3 text-left sm:min-h-0"
+              >
+                <span className="font-semibold uppercase tracking-wide text-[#857d6e]">OAuth diagnostic</span>
+                <Glyph
+                  icon={ChevronDown}
+                  size={15}
+                  className={`shrink-0 text-[#857d6e] transition-transform ${oauthOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {oauthOpen && (
+                <div id="gmail-oauth-diagnostic" className="mt-1">
+                  <dl className="mt-2 space-y-2">
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#857d6e]">Client ID</dt>
+                      <dd className="mt-0.5 break-all font-mono text-[11px] leading-relaxed text-[#2b2820]">
+                        {gmailOauth.clientId ?? "not configured"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#857d6e]">Redirect URI</dt>
+                      <dd className="mt-0.5 break-all font-mono text-[11px] leading-relaxed text-[#2b2820]">
+                        {gmailOauth.redirectUri}
+                      </dd>
+                    </div>
+                  </dl>
+                  {window.location.hostname === "127.0.0.1" && (
+                    <p className="mt-2 font-medium text-amber-800">
+                      You are on 127.0.0.1. Open http://localhost:5173 while connecting Gmail so the OAuth session cookie is preserved.
+                    </p>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2">
+                    <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
+                      Audience / test users <Glyph icon={ArrowUpRight} size={10} />
+                    </a>
+                    <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
+                      OAuth clients <Glyph icon={ArrowUpRight} size={10} />
+                    </a>
+                  </div>
                 </div>
-                <div>
-                  <dt className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#857d6e]">Redirect URI</dt>
-                  <dd className="mt-0.5 break-all font-mono text-[11px] leading-relaxed text-[#2b2820]">
-                    {gmailOauth.redirectUri}
-                  </dd>
-                </div>
-              </dl>
-              {window.location.hostname === "127.0.0.1" && (
-                <p className="mt-2 font-medium text-amber-800">
-                  You are on 127.0.0.1. Open http://localhost:5173 while connecting Gmail so the OAuth session cookie is preserved.
-                </p>
               )}
-              <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2">
-                <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
-                  Audience / test users <Glyph icon={ArrowUpRight} size={10} />
-                </a>
-                <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
-                  OAuth clients <Glyph icon={ArrowUpRight} size={10} />
-                </a>
-              </div>
             </div>
           )}
         </>
@@ -656,7 +690,7 @@ export function SettingsPage({
             />
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="settings-contactout-actions flex flex-wrap items-end justify-between gap-3">
             <a
               href="https://contactout.com/meeting?utm_source=api-access"
               target="_blank"
@@ -733,7 +767,7 @@ export function SettingsPage({
               className="field-input !border-rose-200 focus:!border-rose-400 focus:!ring-rose-200/40"
             />
           </label>
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <div className="settings-confirm-actions mt-4 flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={() => { setDeleteOpen(false); setDeleteConfirmText(""); }}
@@ -753,7 +787,7 @@ export function SettingsPage({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="settings-action-row flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] leading-5 text-[#857d6e]">This action removes your workspace data and can’t be undone.</p>
           <button
             type="button"
@@ -836,7 +870,7 @@ export function SettingsPage({
           ))}
         </nav>
 
-        <div className="mt-6 grid items-start gap-5 sm:grid-cols-[228px_minmax(0,1fr)]">
+        <div className="settings-layout mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-5 sm:grid-cols-[228px_minmax(0,1fr)]">
           <aside className="settings-nav sticky hidden sm:block" aria-label="Settings sections">
             <div className="settings-nav-card">
               <p className="settings-nav-label">On this page</p>
@@ -863,12 +897,12 @@ export function SettingsPage({
             </div>
           </aside>
 
-          <div className="grid min-w-0 gap-5">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
             {sections.map((section, index) => (
               <section
                 key={section.id}
                 id={`settings-${section.id}`}
-                className={`settings-card ${section.id === "danger" ? "is-danger" : ""}`}
+                className={`settings-card min-w-0 ${section.id === "danger" ? "is-danger" : ""}`}
                 style={{ "--settings-delay": `${Math.min(index, 5) * 60}ms` } as React.CSSProperties}
               >
                 <div className="flex items-start gap-3.5">

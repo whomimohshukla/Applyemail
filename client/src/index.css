@@ -7773,6 +7773,7 @@ select.rp-input {
 }
 
 .settings-card {
+  min-width: 0;
   scroll-margin-top: 92px;
   padding: 20px;
   border: 1px solid #e4ddcf;
@@ -8011,7 +8012,8 @@ select.rp-input {
 
   .settings-mobile-pill {
     width: 100%;
-    min-width: 0;
+    min-width: 44px;
+    min-height: 44px;
     padding-inline: 10px;
     white-space: normal;
     line-height: 1.25;
@@ -8023,8 +8025,113 @@ select.rp-input {
   }
 
   .settings-card {
-    padding: 18px;
+    padding: 16px;
     border-radius: 20px;
+  }
+
+  .settings-card .btn-sm {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .settings-mini-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+
+  .settings-block-note {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .settings-info-box,
+  .settings-card .settings-lab-note {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  .settings-provider-row {
+    min-height: 48px;
+    gap: 10px;
+    padding: 9px 12px;
+  }
+
+  .settings-email-value {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  /* Mobile section actions become full-width, easy-to-tap rows. */
+  .settings-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .settings-action-row > .settings-mini-btn,
+  .settings-action-row > button {
+    width: 100%;
+  }
+
+  .settings-button-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .settings-button-grid > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .settings-contactout-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .settings-contactout-actions > * {
+    width: 100%;
+  }
+
+  .settings-confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-confirm-actions > * {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .co-lab-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .co-lab-action {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .co-lab-action:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 359px) {
+  .settings-profile-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .settings-button-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -11471,7 +11578,7 @@ option {
 
 /* On very narrow phones, let the Settings profile header give the account
    details the full width instead of squeezing the email and status badges. */
-@media (max-width: 379px) {
+@media (max-width: 439px) {
   .settings-hero {
     padding: 16px;
   }

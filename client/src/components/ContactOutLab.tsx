@@ -194,7 +194,7 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-[#f6f2e9] p-3 text-[11px] leading-5 text-neutral-600 shadow-sm">
+      <div className="settings-lab-note rounded-xl border border-slate-200 bg-[#f6f2e9] p-3 text-[11px] leading-5 text-neutral-600 shadow-sm">
         <p>
           Run any ContactOut endpoint against your saved key and inspect the complete response. Tests use the saved key,
           so save a new key above before testing. Lookups can consume ContactOut credits.
@@ -202,7 +202,7 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
         {!hasSavedKey && <p className="mt-1 font-semibold text-amber-700">No key saved yet — add one above first.</p>}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="co-lab-actions flex flex-wrap gap-1.5">
         {ACTIONS.map((item) => (
           <button
             key={item.id}
@@ -212,7 +212,7 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
               setResult(null);
               setError("");
             }}
-            className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+            className={`co-lab-action inline-flex min-h-11 items-center justify-center rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition sm:min-h-0 sm:text-[11px] ${
               action === item.id
                 ? "border-neutral-900 bg-neutral-900 text-white"
                 : "border-slate-200 bg-white text-neutral-600 hover:border-slate-300 hover:bg-neutral-50"
@@ -225,7 +225,7 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
 
       <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <p className="text-xs font-semibold text-neutral-900">{active.label}</p>
-        <p className="mt-0.5 font-mono text-[10px] text-neutral-500">{active.endpoint}</p>
+        <p className="mt-0.5 break-all font-mono text-[10px] text-neutral-500">{active.endpoint}</p>
         <p className="mt-1 text-[11px] leading-5 text-neutral-600">{active.description}</p>
       </div>
 
@@ -402,7 +402,7 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
           type="button"
           onClick={() => void runTest()}
           disabled={running || !hasSavedKey || loadingLead}
-          className="btn-primary btn-sm"
+          className="co-lab-run btn-primary btn-sm max-sm:w-full max-sm:justify-center"
         >
           {`Run ${active.label.toLowerCase()}`}
         </button>
@@ -453,8 +453,8 @@ export function ContactOutLab({ hasSavedKey }: { hasSavedKey: boolean }) {
         </div>
       )}
 
-      <p className="flex items-center gap-1.5 text-[11px] text-neutral-500">
-        <FlaskConical size={13} /> Test output is shown here only and is never saved to a lead or contact.
+      <p className="flex items-start gap-1.5 text-[11px] leading-5 text-neutral-500">
+        <FlaskConical size={13} className="mt-1 shrink-0" /> Test output is shown here only and is never saved to a lead or contact.
       </p>
     </div>
   );
