@@ -5,6 +5,7 @@ import { Glyph } from "../components/Glyph.js";
 import { CompanyLogo } from "../components/CompanyLogo.js";
 import { BrandSelect } from "../components/BrandSelect.js";
 import { PersonModal, type ContactOutDetails } from "../components/PersonModal.js";
+import { SendEmailDialog } from "../components/SendEmailDialog.js";
 import { SendingOverlay } from "../components/SendingOverlay.js";
 import { emailsOf, otherEmailsOf } from "../lib/contact-emails.js";
 import {
@@ -409,6 +410,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   // make-primary): drives the full-screen finding loader.
   const [findingAutoLookup, setFindingAutoLookup] = useState(false);
   const [sendNotice, setSendNotice] = useState("");
+  const [sendConfirmOpen, setSendConfirmOpen] = useState(false);
   // Explicit ticked-address selection for this person (null = default: all
   // saved addresses ticked). Keyed by contact so switching person resets.
   const [sendEmailSelection, setSendEmailSelection] = useState<{ contactId: string; emails: string[] } | null>(null);
@@ -573,6 +575,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     flushDraftSave();
     allowDraftSaveAfterSend.current = false;
     activeLeadRef.current = null;
+    setSendConfirmOpen(false);
     setSelectedLeadId(null);
     setDetail(null);
     setDetailError("");
@@ -945,7 +948,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   function selectContact(contact: OutreachContact, options: { scroll?: boolean } = {}) {
     // Switching person must never lose unsaved writing: flush first.
     if (selectedContact && selectedContact.id !== contact.id) flushDraftSave();
-    if (!selectedContact || selectedContact.id !== contact.id) allowDraftSaveAfterSend.current = false;
+    if (!selectedContact || selectedContact.id !== contact.id) {
+      allowDraftSaveAfterSend.current = false;
+      setSendConfirmOpen(false);
+    }
     draftRequest.current += 1;
     setSelectedContactId(contact.id);
     setDrafting(false);
@@ -1203,6 +1209,16 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     } finally {
       setSavingContactOutKey(false);
     }
+  }
+
+  function requestSendEmail() {
+    if (!selectedLeadId || !selectedContact || !draft || sendingRef.current) return;
+    if (selectedSendEmails.length === 0) {
+      setComposerError("Tick at least one email address on the left to send.");
+      return;
+    }
+    setComposerError("");
+    setSendConfirmOpen(true);
   }
 
   async function sendEmail() {
@@ -3139,7 +3155,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                             {composerStep === 3 && (
                               <button
                                 type="button"
-                                onClick={() => void sendEmail()}
+                                onClick={requestSendEmail}
                                 disabled={sending || !composerHasEmail || selectedSendEmails.length === 0 || !detail.emailAccount || !draft?.subject.trim() || !draft?.body.trim()}
                                 title={
                                   !detail.emailAccount
@@ -3315,6 +3331,40 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         ]}
         stepIntervalMs={1700}
       />
+
+      {draft && selectedContact && detail && (
+        <SendEmailDialog
+          open={sendConfirmOpen}
+          title={
+            selectedSendEmails.length > 1
+              ? `Send this email to ${selectedSendEmails.length} addresses?`
+              : `Send this email to ${selectedContact.fullName}?`
+          }
+          description="Review the recipient, subject and message one last time before it leaves."
+          recipients={selectedSendEmails.map((email) =>
+            selectedSendEmails.length > 1 ? email : `${selectedContact.fullName} <${email}>`
+          )}
+          subject={draft.subject}
+          body={draft.body}
+          senderEmail={detail.emailAccount?.email}
+          resumeFileName={detail.resumeFileName}
+          resumeAttached
+          followUpNote="Automatic follow-up in 4 days if there's no reply"
+          note={
+            selectedSendEmails.length > 1
+              ? "Each ticked address gets its own copy and its own follow-up."
+              : undefined
+          }
+          busy={sending}
+          onCancel={() => {
+            if (!sending) setSendConfirmOpen(false);
+          }}
+          onConfirm={() => {
+            setSendConfirmOpen(false);
+            void sendEmail();
+          }}
+        />
+      )}
 
       <SendingOverlay
         open={sending}

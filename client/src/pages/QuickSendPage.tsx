@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Glyph } from "../components/Glyph.js";
 import { BrandSelect } from "../components/BrandSelect.js";
-import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { SendEmailDialog } from "../components/SendEmailDialog.js";
 import { SendingOverlay } from "../components/SendingOverlay.js";
 import { toast } from "../lib/feedback.js";
 import { request, uploadFile } from "../lib/api.js";
@@ -103,6 +103,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
   const [resume, setResume] = useState<ResumeRecord | null>(null);
   const [uploading, setUploading] = useState(false);
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
+  const [gmailEmail, setGmailEmail] = useState<string | null>(null);
 
   const [postText, setPostText] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
@@ -168,6 +169,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         setModelId(modelResult.models[0]?.id ?? "");
         setResume(resumeResult.resume);
         setGmailConnected(account ? account.connected : null);
+        setGmailEmail(account?.account?.email ?? null);
       } catch (loadError) {
         if (!cancelled) {
           setError(loadError instanceof Error ? loadError.message : "Could not load your workspace.");
@@ -1174,13 +1176,27 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         footnote="Sending from your Gmail with your resume attached. Keep this tab open."
       />
 
-      <ConfirmDialog
+      <SendEmailDialog
         open={confirmOpen}
         title={`Send this email to ${form?.personName || form?.email || "this person"}?`}
-        description="It will be sent from your connected Gmail with your resume attached. The automatic follow-up is scheduled in 4 days."
-        confirmLabel="Send email"
+        description="Review the recipient, subject and message one last time before it leaves."
+        recipients={[
+          (() => {
+            const name = form?.personName || result?.contact.fullName || "";
+            const email = form?.email || result?.contact.email || "";
+            return name && email ? `${name} <${email}>` : name || email || "Recipient";
+          })()
+        ]}
+        subject={draft?.subject ?? ""}
+        body={draft?.body ?? ""}
+        senderEmail={gmailEmail}
+        resumeFileName={resume?.fileName ?? null}
+        resumeAttached={Boolean(resume)}
+        followUpNote="Automatic follow-up in 4 days if there's no reply"
         busy={sending}
-        onCancel={() => setConfirmOpen(false)}
+        onCancel={() => {
+          if (!sending) setConfirmOpen(false);
+        }}
         onConfirm={() => {
           setConfirmOpen(false);
           void handleSend();

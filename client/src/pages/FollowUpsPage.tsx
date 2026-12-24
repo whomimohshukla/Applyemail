@@ -40,6 +40,7 @@ import {
 } from "../lib/inbox-api";
 import { CompanyLogo } from "../components/CompanyLogo";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { SendEmailDialog } from "../components/SendEmailDialog";
 import { FullscreenModal } from "../components/FullscreenModal";
 import { Glyph } from "../components/Glyph.js";
 import { LogoMark } from "../components/Logo.js";
@@ -49,8 +50,8 @@ type FilterKey = "all" | "needs_follow_up" | "scheduled" | "sent" | "replied" | 
 
 type ConfirmAction =
   | { type: "cancel"; followUpId: string; contactName: string; companyName: string | null }
-  | { type: "send_now"; source: "banner" | "composer"; contactName: string; subject: string }
-  | { type: "reply"; contactName: string; recipientEmail: string; subject: string };
+  | { type: "send_now"; source: "banner" | "composer"; contactName: string; recipientEmail: string; subject: string; body: string }
+  | { type: "reply"; contactName: string; recipientEmail: string; subject: string; body: string };
 
 type ComposerState = {
   conversation: InboxConversation;
@@ -1021,7 +1022,11 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       type: "send_now",
       source: "composer",
       contactName: composer.conversation.contact.fullName,
-      subject: composer.subject.trim()
+      recipientEmail: composer.conversation.recipientEmail
+        || composer.conversation.contact.email
+        || "",
+      subject: composer.subject.trim(),
+      body: composer.body.trim()
     });
   }
 
@@ -1102,7 +1107,8 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
         || replyComposer.conversation.recipientEmail
         || replyComposer.conversation.contact.email
         || "the recipient",
-      subject: replyComposer.subject.trim()
+      subject: replyComposer.subject.trim(),
+      body: replyComposer.body.trim()
     });
   }
 
@@ -1629,7 +1635,11 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                               type: "send_now",
                               source: "banner",
                               contactName: activeConversation.contact.fullName,
-                              subject: activeConversation.followUp.subject || `Re: ${activeConversation.subject}`
+                              recipientEmail: activeConversation.recipientEmail
+                                || activeConversation.contact.email
+                                || "",
+                              subject: activeConversation.followUp.subject || `Re: ${activeConversation.subject}`,
+                              body: activeConversation.followUp.body ?? ""
                             });
                           }}
                           onConnectGmail={() => navigate("/settings")}
@@ -2126,52 +2136,75 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
         )}
       </FullscreenModal>
 
-      <ConfirmDialog
-        open={Boolean(confirmAction)}
+      <SendEmailDialog
+        open={confirmAction?.type === "send_now" || confirmAction?.type === "reply"}
         title={
-          confirmAction?.type === "cancel"
-            ? "Cancel this follow-up?"
-            : confirmAction?.type === "send_now"
-              ? "Send follow-up now?"
-              : confirmAction?.type === "reply"
-                ? "Send this reply?"
-                : ""
+          confirmAction?.type === "send_now"
+            ? "Send this follow-up now?"
+            : "Send this reply?"
         }
         description={
-          confirmAction?.type === "cancel"
-            ? `It won't be sent to ${confirmAction.contactName}${confirmAction.companyName ? ` at ${confirmAction.companyName}` : ""}. You can schedule a new follow-up later.`
-            : confirmAction?.type === "send_now"
-              ? `This sends "${confirmAction.subject}" to ${confirmAction.contactName} right away. If they already replied, the send is skipped.`
-              : confirmAction?.type === "reply"
-                ? `This sends "${confirmAction.subject}" to ${confirmAction.recipientEmail} in the same Gmail thread. Signed as you, with your signature added automatically.`
-                : undefined
+          confirmAction?.type === "send_now"
+            ? "Review the subject and message one last time before it leaves."
+            : "Review the recipient, subject and reply before it leaves."
         }
-        confirmLabel={
-          confirmAction?.type === "cancel"
-            ? "Cancel follow-up"
-            : confirmAction?.type === "send_now"
-              ? "Send now"
-              : confirmAction?.type === "reply"
-                ? "Send reply"
-                : "Confirm"
+        recipients={
+          confirmAction?.type === "send_now" || confirmAction?.type === "reply"
+            ? [
+                confirmAction.recipientEmail
+                  ? `${confirmAction.contactName} <${confirmAction.recipientEmail}>`
+                  : confirmAction.contactName
+              ]
+            : []
         }
-        cancelLabel={
-          confirmAction?.type === "cancel"
-            ? "Keep it"
-            : confirmAction?.type === "reply"
-              ? "Keep editing"
-              : "Not yet"
+        subject={
+          confirmAction?.type === "send_now" || confirmAction?.type === "reply"
+            ? confirmAction.subject
+            : ""
         }
-        tone={confirmAction?.type === "cancel" ? "danger" : "default"}
+        body={
+          confirmAction?.type === "send_now" || confirmAction?.type === "reply"
+            ? confirmAction.body
+            : ""
+        }
+        senderEmail={inbox?.emailAccount.email ?? null}
+        resumeAttached={false}
+        followUpNote={
+          confirmAction?.type === "send_now"
+            ? "Sent immediately. Skipped if they already replied."
+            : "Sent in the same Gmail thread with your signature added automatically."
+        }
+        confirmLabel={confirmAction?.type === "reply" ? "Send reply" : "Send now"}
+        cancelLabel={confirmAction?.type === "reply" ? "Keep editing" : "Not yet"}
+        busyLabel="Sending…"
         busy={confirmBusy}
         onConfirm={() => {
-          if (confirmAction?.type === "cancel") void performBannerCancel();
-          else if (confirmAction?.type === "reply") void performReplySend();
+          if (confirmAction?.type === "reply") void performReplySend();
           else if (confirmAction?.type === "send_now") {
             if (confirmAction.source === "composer") void performComposerAction("send_now");
             else void performBannerSendNow();
           }
         }}
+        onCancel={() => {
+          if (confirmBusy) return;
+          setConfirmAction(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmAction?.type === "cancel"}
+        tone="danger"
+        title="Cancel this follow-up?"
+        description={
+          confirmAction?.type === "cancel"
+            ? `It won't be sent to ${confirmAction.contactName}${confirmAction.companyName ? ` at ${confirmAction.companyName}` : ""}. You can schedule a new follow-up later.`
+            : undefined
+        }
+        confirmLabel="Cancel follow-up"
+        cancelLabel="Keep it"
+        busyLabel="Cancelling…"
+        busy={confirmBusy}
+        onConfirm={() => void performBannerCancel()}
         onCancel={() => {
           if (confirmBusy) return;
           setConfirmAction(null);

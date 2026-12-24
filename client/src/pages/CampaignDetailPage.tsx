@@ -17,6 +17,7 @@ import { Glyph } from '../components/Glyph.js';
 import { CompanyLogo } from '../components/CompanyLogo.js';
 import { FullscreenModal } from '../components/FullscreenModal.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
+import { SendEmailDialog } from '../components/SendEmailDialog.js';
 import { SendingOverlay } from '../components/SendingOverlay.js';
 import {
   ArrowLeft,
@@ -800,28 +801,49 @@ export default function CampaignDetailPage({
         )}
       </FullscreenModal>
 
-      <ConfirmDialog
-        open={confirmAction !== null}
-        tone={confirmAction === 'delete' ? 'danger' : 'default'}
+      <SendEmailDialog
+        open={confirmAction === 'start' && Boolean(campaign)}
         title={
-          confirmAction === 'delete'
-            ? 'Delete this campaign?'
-            : campaign.status === 'PAUSED'
-              ? 'Resume this campaign?'
-              : 'Start sending this campaign?'
+          campaign?.status === 'PAUSED'
+            ? 'Resume sending this campaign?'
+            : 'Start sending this campaign?'
         }
-        description={
-          confirmAction === 'delete'
-            ? 'The campaign and its prepared emails will be removed. Messages already sent stay in your Sent history. This cannot be undone.'
-            : `ApplyEmail will send the prepared emails to ${recipients.length} ${recipients.length === 1 ? 'person' : 'people'} from your connected Gmail, with a ${campaign.delayBetweenEmails}-second gap between sends. Make sure you have reviewed each email first.`
+        description={`ApplyEmail will send the prepared emails to ${recipients.length} ${recipients.length === 1 ? 'person' : 'people'} from your connected Gmail, with a ${campaign?.delayBetweenEmails ?? 0}-second gap between sends.`}
+        recipients={recipients.map((item) => (
+          item.contact.email
+            ? `${item.contact.fullName} <${item.contact.email}>`
+            : item.contact.fullName
+        ))}
+        subject={campaign?.subject ?? ''}
+        body={campaign?.templateBody ?? ''}
+        resumeAttached={Boolean(campaign?.includeResume)}
+        followUpNote={
+          campaign?.followUpEnabled
+            ? `Automatic follow-up after ${campaign.followUpDays} days if there's no reply`
+            : 'No automatic follow-up'
         }
-        confirmLabel={confirmAction === 'delete' ? 'Delete campaign' : campaign.status === 'PAUSED' ? 'Resume sending' : 'Start sending'}
+        note="Template variables are filled per recipient. Make sure you have reviewed each email first."
+        confirmLabel={campaign?.status === 'PAUSED' ? 'Resume sending' : 'Start sending'}
+        busyLabel="Starting…"
         busy={actionLoading}
-        onConfirm={() => {
-          if (confirmAction === 'delete') void handleDelete();
-          else void handleStart();
+        onConfirm={() => void handleStart()}
+        onCancel={() => {
+          if (!actionLoading) setConfirmAction(null);
         }}
-        onCancel={() => setConfirmAction(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmAction === 'delete'}
+        tone="danger"
+        title="Delete this campaign?"
+        description="The campaign and its prepared emails will be removed. Messages already sent stay in your Sent history. This cannot be undone."
+        confirmLabel="Delete campaign"
+        busyLabel="Deleting…"
+        busy={actionLoading}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => {
+          if (!actionLoading) setConfirmAction(null);
+        }}
       />
 
       <SendingOverlay

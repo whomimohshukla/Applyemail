@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, X, type LucideIcon } from "lucide-react";
 import { Glyph } from "./Glyph.js";
 
 type ConfirmTone = "default" | "danger";
@@ -15,9 +16,13 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirm",
+  busyLabel = "Working…",
   cancelLabel = "Cancel",
   tone = "default",
+  icon: Icon = AlertTriangle,
+  panelClassName = "max-w-[440px]",
   busy = false,
+  children,
   onConfirm,
   onCancel
 }: {
@@ -25,9 +30,13 @@ export function ConfirmDialog({
   title: string;
   description?: string;
   confirmLabel?: string;
+  busyLabel?: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
+  icon?: LucideIcon;
+  panelClassName?: string;
   busy?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -97,7 +106,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="modal-panel w-full max-w-[440px] p-0"
+        className={`modal-panel w-full ${panelClassName} p-0`}
       >
         <div className="relative px-6 pb-5 pt-6 sm:px-7">
           <button
@@ -116,7 +125,7 @@ export function ConfirmDialog({
               }`}
               aria-hidden="true"
             >
-              <Glyph icon={AlertTriangle} size={19} />
+              <Glyph icon={Icon} size={19} />
             </span>
             <div className="min-w-0">
               <h2 id={titleId} className="text-lg font-semibold tracking-[-0.02em] text-neutral-900">
@@ -129,6 +138,7 @@ export function ConfirmDialog({
               )}
             </div>
           </div>
+          {children && <div className="mt-4">{children}</div>}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 bg-[#fcf9f4] px-6 py-4 sm:px-7">
           <button
@@ -147,7 +157,10 @@ export function ConfirmDialog({
             aria-busy={busy}
             className={`${tone === "danger" ? "btn-danger" : "btn-primary"} btn-sm max-sm:flex-1 max-sm:justify-center`}
           >
-            {busy ? "Working…" : confirmLabel}
+            {busy && (
+              <span className="size-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden="true" />
+            )}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

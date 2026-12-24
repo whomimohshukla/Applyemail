@@ -47,15 +47,21 @@ function ToastCard({
   onExpire: (id: number) => void;
 }) {
   const [hovering, setHovering] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
   const [progress, setProgress] = useState(1);
   const deadlineRef = useRef<number>(Date.now() + item.duration);
   const remainingRef = useRef<number>(item.duration);
   const expireRef = useRef(onExpire);
   expireRef.current = onExpire;
+  const paused = hovering || focusWithin;
 
   useEffect(() => {
-    if (hovering) return;
-    const timer = window.setInterval(() => {
+    if (paused) {
+      remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
+      return;
+    }
+    deadlineRef.current = Date.now() + remainingRef.current;
+    const tick = () => {
       const left = deadlineRef.current - Date.now();
       remainingRef.current = Math.max(0, left);
       setProgress(Math.max(0, left / item.duration));
@@ -63,9 +69,10 @@ function ToastCard({
         window.clearInterval(timer);
         expireRef.current(item.id);
       }
-    }, 50);
+    };
+    const timer = window.setInterval(tick, 50);
     return () => window.clearInterval(timer);
-  }, [hovering, item.duration, item.id]);
+  }, [paused, item.duration, item.id]);
 
   const meta = KIND_META[item.kind];
   const Icon = meta.icon;
@@ -74,15 +81,15 @@ function ToastCard({
     <div
       role={item.kind === "error" ? "alert" : "status"}
       data-kind={item.kind}
-      onMouseEnter={() => {
-        remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
-        setHovering(true);
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      onFocusCapture={() => setFocusWithin(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setFocusWithin(false);
+        }
       }}
-      onMouseLeave={() => {
-        deadlineRef.current = Date.now() + remainingRef.current;
-        setHovering(false);
-      }}
-      className={`toast-card pointer-events-auto ${item.leaving ? "toast-leaving" : ""}`}
+      className={`toast-card ${item.leaving ? "toast-leaving" : ""}`}
     >
       <div className="flex items-start gap-3 px-4 py-3.5 pl-[18px]">
         <span className="toast-icon" aria-hidden="true">
@@ -108,7 +115,7 @@ function ToastCard({
         <span
           style={{
             transform: `scaleX(${Math.max(0, Math.min(1, progress))})`,
-            transition: hovering ? "none" : undefined
+            transition: paused ? "none" : undefined
           }}
         />
       </div>
@@ -141,7 +148,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
     window.setTimeout(() => {
       setToasts((current) => current.filter((item) => item.id !== id));
-    }, 220);
+    }, 230);
   }, []);
 
   useEffect(() => {
@@ -245,7 +252,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       )}
       {children}
       {createPortal(
-        <div className="toast-stack pointer-events-none fixed inset-x-4 top-[74px] z-[96] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-[368px] sm:items-stretch">
+        <div className="toast-stack" aria-label="Notifications">
           {toasts.map((item) => (
             <ToastCard key={item.id} item={item} onExpire={dismissToast} />
           ))}
