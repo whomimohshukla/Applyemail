@@ -32,8 +32,8 @@ import {
 import { renderPlainTextEmail, resumeSignatureLinks } from "./email-template.service.js";
 import { scheduleFollowUpOnce, sanitizeFollowUpBody, normalizeForComparison, messageRecipientEmail } from "./followup.service.js";
 import { maybeCompleteCampaign } from "./campaign-status.service.js";
+import { readResumeAttachment } from "./resume-storage.service.js";
 import type { ResumeProfile } from "./research.schemas.js";
-import fs from "fs/promises";
 
 /**
  * Campaign Management Service
@@ -1353,6 +1353,7 @@ export async function sendOutreachMessage(messageId: string) {
   let rendered: ReturnType<typeof renderPlainTextEmail>;
   let emailMessage: EmailMessage;
   let resumeAttached = false;
+  let attachedResumeFileName: string | null = null;
   try {
     // Prepare Gmail credentials, refreshing the access token when needed
     credentials = await getFreshGmailCredentials(emailAccount);
@@ -1380,19 +1381,18 @@ export async function sendOutreachMessage(messageId: string) {
       body: rendered.text,
     };
 
-    // Add resume attachment if requested
-    if (message.metadata && (message.metadata as any).includeResume && message.contact.user.resume?.filePath) {
-      try {
-        const resumeContent = await fs.readFile(message.contact.user.resume.filePath);
-        emailMessage.attachments = [{
-          filename: message.contact.user.resume.fileName,
-          content: resumeContent,
-          mimeType: "application/pdf",
-        }];
-        resumeAttached = true;
-      } catch (error) {
-        console.error("Failed to attach resume:", error);
+    // Add the original resume attachment if requested. Never silently
+    // downgrade to converted text or send without a requested attachment.
+    if (message.metadata && (message.metadata as any).includeResume) {
+      const attachment = message.contact.user.resume
+        ? await readResumeAttachment(message.contact.user.resume)
+        : null;
+      if (!attachment) {
+        throw new Error("Upload your resume in Settings before sending emails with a resume attached.");
       }
+      emailMessage.attachments = [attachment];
+      resumeAttached = true;
+      attachedResumeFileName = attachment.filename;
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
@@ -1433,7 +1433,7 @@ export async function sendOutreachMessage(messageId: string) {
           recipientEmail,
           renderedBody: rendered.text,
           resumeAttached,
-          resumeFileName: resumeAttached ? message.contact.user.resume?.fileName ?? null : null
+          resumeFileName: resumeAttached ? attachedResumeFileName : null
         } as unknown as Prisma.InputJsonValue
       },
     });

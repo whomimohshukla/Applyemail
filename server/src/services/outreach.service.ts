@@ -31,7 +31,7 @@ import {
   sendGmailMessage,
   type GmailCredentials
 } from "./gmail.service.js";
-import { readResumeAttachment } from "./resume-storage.service.js";
+import { hasReadableResumeFile, readResumeAttachment } from "./resume-storage.service.js";
 import { renderPlainTextEmail, resumeSignatureLinks } from "./email-template.service.js";
 import {
   FOLLOW_UP_STYLE_RULES,
@@ -3492,6 +3492,6 @@ export async function getCompanyOutreachDetail(userId: string, leadId: string) {
     contactOutConfigured: Boolean(apiKey),
     contactOutSandbox: contactOutMetadata?.sandbox === true,
     resumeFileName: resume?.fileName ?? null,
-    resumeHasOriginalFile: Boolean(resume?.filePath)
+    resumeHasOriginalFile: resume ? await hasReadableResumeFile(resume) : false
   };
 }

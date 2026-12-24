@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { prisma } from "../config/database.js";
-import { readResumeAttachment } from "../services/resume-storage.service.js";
+import { readResumeAttachment, ResumeFileUnavailableError } from "../services/resume-storage.service.js";
 import {
   buildRecordsCsv,
   buildRecordsDoc,
@@ -101,6 +101,10 @@ export const downloadResumeFile: RequestHandler = async (req, res, next) => {
     );
     res.send(Buffer.isBuffer(attachment.content) ? attachment.content : Buffer.from(attachment.content));
   } catch (error) {
+    if (error instanceof ResumeFileUnavailableError) {
+      res.status(404).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 };
