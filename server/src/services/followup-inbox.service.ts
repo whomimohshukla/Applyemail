@@ -348,7 +348,7 @@ function activityForConversation(item: FollowUpConversation) {
 
 const replySyncInFlight = new Map<string, Promise<number>>();
 const replySyncCheckedAt = new Map<string, number>();
-const REPLY_SYNC_INTERVAL_MS = 30_000;
+const REPLY_SYNC_INTERVAL_MS = 60_000;
 
 /**
  * Cheap background check that every conversation in the Follow-ups inbox has

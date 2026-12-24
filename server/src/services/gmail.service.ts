@@ -1,5 +1,6 @@
 import { google } from "googleapis";
 import { OAuth2Client } from "google-auth-library";
+import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import fs from "fs/promises";
 import path from "path";
@@ -57,6 +58,8 @@ export interface EmailAttachment {
 }
 
 export class GmailError extends Error {
+  public readonly retryAfterMs?: number;
+
   constructor(
     public readonly code:
       | "INVALID_CREDENTIALS"
@@ -65,10 +68,110 @@ export class GmailError extends Error {
       | "QUOTA_EXCEEDED"
       | "NETWORK_ERROR"
       | "ATTACHMENT_ERROR",
-    message: string
+    message: string,
+    options?: { retryAfterMs?: number }
   ) {
     super(message);
     this.name = "GmailError";
+    this.retryAfterMs = options?.retryAfterMs;
+  }
+}
+
+const GMAIL_QUOTA_COOLDOWN_MS = 60_000;
+const gmailQuotaCooldownUntil = new Map<string, number>();
+
+function gmailAccountKey(credentials: GmailCredentials): string {
+  const stable = credentials.refreshToken || credentials.accessToken;
+  return createHash("sha256").update(stable).digest("hex").slice(0, 24);
+}
+
+/**
+ * Gmail reports its per-user per-minute query quota as HTTP 403 with
+ * errors[].reason = "rateLimitExceeded" (and sometimes HTTP 429). Detect it
+ * before treating 403 as a credential problem.
+ */
+export function isGmailQuotaError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as {
+    code?: unknown;
+    status?: unknown;
+    message?: unknown;
+    response?: {
+      status?: unknown;
+      data?: {
+        error?: {
+          status?: unknown;
+          message?: unknown;
+          errors?: Array<{ reason?: unknown }>;
+        };
+      };
+    };
+  };
+  const status = Number(candidate.code ?? candidate.status ?? candidate.response?.status ?? 0);
+  const apiError = candidate.response?.data?.error;
+  const details = [
+    candidate.message,
+    apiError?.message,
+    apiError?.status,
+    ...(Array.isArray(apiError?.errors) ? apiError.errors.map((item) => item?.reason) : [])
+  ]
+    .filter((value): value is string => typeof value === "string")
+    .join(" ");
+  if (/quota exceeded|rate limit exceeded|userratelimitexceeded|ratelimitexceeded|resource_exhausted|too many requests/i.test(details)) {
+    return true;
+  }
+  return status === 429;
+}
+
+function gmailQuotaRetryAfterMs(error: unknown): number {
+  const headers = (error as { response?: { headers?: Record<string, unknown> } })?.response?.headers;
+  const raw = headers?.["retry-after"] ?? headers?.["Retry-After"];
+  if (typeof raw === "string" || typeof raw === "number") {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(120_000, Math.max(1_000, seconds * 1_000));
+    }
+    const date = Date.parse(String(raw));
+    if (Number.isFinite(date)) {
+      return Math.min(120_000, Math.max(1_000, date - Date.now()));
+    }
+  }
+  return GMAIL_QUOTA_COOLDOWN_MS;
+}
+
+export function gmailQuotaMessage(action: "send" | "read" = "read"): string {
+  return action === "send"
+    ? "Gmail is rate-limiting this account right now. Your email was not sent — wait about a minute and try again."
+    : "Gmail is rate-limiting this account right now. Wait about a minute, then refresh.";
+}
+
+/**
+ * Every Gmail request goes through this guard. On a quota rejection we set a
+ * short per-account cooldown so background sweeps and concurrent requests
+ * stop hammering Gmail (and don't turn one rejection into dozens more).
+ */
+async function callGmail<T>(
+  credentials: GmailCredentials,
+  action: "send" | "read",
+  request: () => Promise<T>
+): Promise<T> {
+  const key = gmailAccountKey(credentials);
+  const until = gmailQuotaCooldownUntil.get(key) ?? 0;
+  if (until > Date.now()) {
+    throw new GmailError("QUOTA_EXCEEDED", gmailQuotaMessage(action), {
+      retryAfterMs: until - Date.now()
+    });
+  }
+  if (until) gmailQuotaCooldownUntil.delete(key);
+  try {
+    return await request();
+  } catch (error) {
+    if (isGmailQuotaError(error)) {
+      const retryAfterMs = gmailQuotaRetryAfterMs(error);
+      gmailQuotaCooldownUntil.set(key, Date.now() + retryAfterMs);
+      throw new GmailError("QUOTA_EXCEEDED", gmailQuotaMessage(action), { retryAfterMs });
+    }
+    throw error;
   }
 }
 
@@ -367,7 +470,7 @@ export async function sendGmailMessage(
       request.requestBody.threadId = message.threadId;
     }
 
-    const response = await gmail.users.messages.send(request);
+    const response = await callGmail(credentials, "send", () => gmail.users.messages.send(request));
 
     if (!response.data.id || !response.data.threadId) {
       throw new GmailError(
@@ -415,10 +518,10 @@ export async function sendGmailMessage(
       );
     }
 
-    if (error.code === 429 || error.message?.includes("quota")) {
+    if (error.code === 429 || isGmailQuotaError(error)) {
       throw new GmailError(
         "QUOTA_EXCEEDED",
-        "Gmail API quota exceeded. Try again later"
+        gmailQuotaMessage("send")
       );
     }
 
@@ -445,12 +548,12 @@ export async function getMessageStatus(
   const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
   try {
-    const response = await gmail.users.messages.get({
+    const response = await callGmail(credentials, "read", () => gmail.users.messages.get({
       userId: "me",
       id: messageId,
       format: "metadata",
       metadataHeaders: ["Subject", "To", "From"],
-    });
+    }));
 
     return {
       id: response.data.id!,
@@ -459,6 +562,7 @@ export async function getMessageStatus(
       snippet: response.data.snippet || "",
     };
   } catch (error: any) {
+    if (error instanceof GmailError) throw error;
     if (error.code === 401 || error.code === 403) {
       throw new GmailError(
         "INVALID_CREDENTIALS",
@@ -502,15 +606,16 @@ export async function getThread(
   const gmail = google.gmail({ version: "v1", auth: oauth2Client });
 
   try {
-    const response = await gmail.users.threads.get({
+    const response = await callGmail(credentials, "read", () => gmail.users.threads.get({
       userId: "me",
       id: threadId,
       format: "metadata",
       metadataHeaders: THREAD_METADATA_HEADERS
-    });
+    }));
 
     return response.data.messages || [];
   } catch (error: any) {
+    if (error instanceof GmailError) throw error;
     if (error.code === 401 || error.code === 403) {
       throw new GmailError(
         "INVALID_CREDENTIALS",
@@ -597,7 +702,8 @@ export async function hasRecipientReplied(
           const headers = (msg.payload?.headers ?? []) as Array<{ name?: string | null; value?: string | null }>;
           return !isAutomatedMail(headers);
         })) return true;
-      } catch {
+      } catch (error) {
+        if (error instanceof GmailError && error.code === "QUOTA_EXCEEDED") return false;
         // Thread gone/unreadable (deleted mail, stale id) — fall through
         // to the sender check instead of giving up entirely.
       }
@@ -606,16 +712,16 @@ export async function hasRecipientReplied(
     const oauth2Client = createOAuth2Client(credentials);
     const gmail = google.gmail({ version: "v1", auth: oauth2Client });
     const afterEpoch = Math.floor(input.since.getTime() / 1000);
-    const list = await gmail.users.messages.list({
+    const list = await callGmail(credentials, "read", () => gmail.users.messages.list({
       userId: "me",
       q: `from:${recipient} after:${afterEpoch}`,
       maxResults: 5
-    });
+    }));
     for (const stub of list.data.messages ?? []) {
       if (!stub?.id || stub.id === input.originalMessageId) continue;
-      const detail = await gmail.users.messages.get({
+      const detail = await callGmail(credentials, "read", () => gmail.users.messages.get({
         userId: "me",
-        id: stub.id,
+        id: stub.id!,
         format: "metadata",
         metadataHeaders: [
           "From",
@@ -629,7 +735,7 @@ export async function hasRecipientReplied(
           "Content-Type",
           "X-Failed-Recipients"
         ]
-      });
+      }));
       const headers = detail.data.payload?.headers ?? [];
       if (isBounceMetadataMessage(detail.data)) continue;
       if (emailAddressOf(messageHeaderValue(headers, "From")) !== recipient) continue;
@@ -641,7 +747,7 @@ export async function hasRecipientReplied(
     }
     return false;
   } catch (error) {
-    console.error("Failed to check recipient replies:", error);
+    console.warn("Failed to check recipient replies:", error instanceof Error ? error.message : error);
     return false;
   }
 }
@@ -654,91 +760,120 @@ export interface InboxReplyMatch {
   receivedAt: Date;
 }
 
+const INBOX_REPLY_SEARCH_BATCH_SIZE = 12;
+const INBOX_REPLY_SEARCH_MAX_RESULTS = 50;
+
+/**
+ * Build one Gmail search covering several candidate senders. Gmail's braces
+ * syntax ORs the `from:` terms, replacing N separate list requests with one.
+ */
+export function buildInboxReplySearchQuery(emails: string[], afterEpoch: number): string {
+  return `after:${afterEpoch} {${emails.map((email) => `from:${email}`).join(" ")}}`;
+}
+
 /**
  * Find real (non-automated) replies from many recipient addresses in one pass.
- * One targeted `from:` Gmail search per address and at most a few metadata
- * reads, so the whole Follow-ups inbox can be refreshed without opening every
- * thread one at a time. Replies that started a brand-new thread are covered
- * because the search looks at the sender rather than the original thread id.
+ * Senders are grouped into a handful of OR'd `from:` Gmail searches instead
+ * of one search per address; metadata is read only for returned messages.
+ * Replies that started a brand-new thread are covered because the search
+ * looks at the sender rather than the original thread id.
  */
 export async function findInboxRepliesBySender(
   credentials: GmailCredentials,
   senders: Array<{ email: string; since: Date }>,
-  options?: { concurrency?: number }
+  options?: { concurrency?: number; gmailClient?: ReturnType<typeof google.gmail> }
 ): Promise<InboxReplyMatch[]> {
-  const oauth2Client = createOAuth2Client(credentials);
-  const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+  const gmail = options?.gmailClient ?? google.gmail({ version: "v1", auth: createOAuth2Client(credentials) });
   const results: InboxReplyMatch[] = [];
   const unique = new Map<string, Date>();
   for (const sender of senders) {
     const email = sender.email.trim().toLowerCase();
-    if (!email || !email.includes("@")) continue;
+    if (!/^[^\s@{}()]+@[^\s@{}()]+\.[^\s@{}()]+$/.test(email)) continue;
     const previous = unique.get(email);
     if (!previous || sender.since.getTime() < previous.getTime()) unique.set(email, sender.since);
   }
-  const list = [...unique.entries()];
-  const concurrency = Math.max(1, Math.min(options?.concurrency ?? 6, list.length || 1));
-  let cursor = 0;
+  const entries = [...unique.entries()];
+  if (entries.length === 0) return results;
 
-  async function checkSender(email: string, since: Date) {
-    const afterEpoch = Math.max(0, Math.floor((since.getTime() - 60_000) / 1000));
+  const batches: Array<{ emails: string[]; query: string }> = [];
+  for (let index = 0; index < entries.length; index += INBOX_REPLY_SEARCH_BATCH_SIZE) {
+    const chunk = entries.slice(index, index + INBOX_REPLY_SEARCH_BATCH_SIZE);
+    const earliest = Math.min(...chunk.map(([, since]) => since.getTime()));
+    const afterEpoch = Math.max(0, Math.floor((earliest - 60_000) / 1000));
+    batches.push({
+      emails: chunk.map(([email]) => email),
+      query: buildInboxReplySearchQuery(chunk.map(([email]) => email), afterEpoch)
+    });
+  }
+
+  let cursor = 0;
+  const concurrency = Math.max(1, Math.min(options?.concurrency ?? 3, batches.length));
+
+  async function checkBatch(batch: { emails: string[]; query: string }) {
+    let response;
     try {
-      const response = await gmail.users.messages.list({
+      response = await callGmail(credentials, "read", () => gmail.users.messages.list({
         userId: "me",
-        q: `from:${email} after:${afterEpoch}`,
-        maxResults: 5
-      });
-      for (const stub of response.data.messages ?? []) {
-        if (!stub?.id) continue;
-        try {
-          const detail = await gmail.users.messages.get({
-            userId: "me",
-            id: stub.id,
-            format: "metadata",
-            metadataHeaders: [
-              "From",
-              "Auto-Submitted",
-              "X-Autoreply",
-              "X-Automated-Reply",
-              "Precedence",
-              "List-Id"
-            ]
-          });
-          const labels = detail.data.labelIds ?? [];
-          if (labels.includes("SPAM") || labels.includes("TRASH")) continue;
-          if (isBounceMetadataMessage(detail.data)) continue;
-          const headers = detail.data.payload?.headers ?? [];
-          if (emailAddressOf(messageHeaderValue(headers, "From")) !== email) continue;
-          if (isAutomatedMail(headers)) continue;
-          const internal = Number(detail.data.internalDate ?? 0);
-          const receivedAt = internal > 0
-            ? new Date(internal)
-            : new Date(messageHeaderValue(headers, "Date") || Date.now());
-          if (!Number.isFinite(receivedAt.getTime())) continue;
-          if (receivedAt.getTime() <= since.getTime() - 60_000) continue;
-          results.push({
-            senderEmail: email,
-            messageId: stub.id,
-            threadId: detail.data.threadId ?? stub.threadId ?? "",
-            from: messageHeaderValue(headers, "From"),
-            receivedAt
-          });
-          // The newest genuine reply is enough to know this person replied.
-          break;
-        } catch {
-          // One unreadable message must not hide the other search results.
-        }
+        q: batch.query,
+        maxResults: INBOX_REPLY_SEARCH_MAX_RESULTS
+      }));
+    } catch (error) {
+      if (error instanceof GmailError && error.code === "QUOTA_EXCEEDED") throw error;
+      // One malformed/failed batch must not abort the whole inbox sync.
+      return;
+    }
+    const resolved = new Set<string>();
+    for (const stub of response.data.messages ?? []) {
+      if (resolved.size >= batch.emails.length) break;
+      if (!stub?.id) continue;
+      try {
+        const detail = await callGmail(credentials, "read", () => gmail.users.messages.get({
+          userId: "me",
+          id: stub.id!,
+          format: "metadata",
+          metadataHeaders: [
+            "From",
+            "Auto-Submitted",
+            "X-Autoreply",
+            "X-Automated-Reply",
+            "Precedence",
+            "List-Id"
+          ]
+        }));
+        const labels = detail.data.labelIds ?? [];
+        if (labels.includes("SPAM") || labels.includes("TRASH")) continue;
+        if (isBounceMetadataMessage(detail.data)) continue;
+        const headers = detail.data.payload?.headers ?? [];
+        const fromEmail = emailAddressOf(messageHeaderValue(headers, "From"));
+        const since = unique.get(fromEmail);
+        if (!since) continue;
+        if (isAutomatedMail(headers)) continue;
+        const internal = Number(detail.data.internalDate ?? 0);
+        const receivedAt = internal > 0
+          ? new Date(internal)
+          : new Date(messageHeaderValue(headers, "Date") || Date.now());
+        if (!Number.isFinite(receivedAt.getTime())) continue;
+        if (receivedAt.getTime() <= since.getTime() - 60_000) continue;
+        results.push({
+          senderEmail: fromEmail,
+          messageId: stub.id,
+          threadId: detail.data.threadId ?? stub.threadId ?? "",
+          from: messageHeaderValue(headers, "From"),
+          receivedAt
+        });
+        resolved.add(fromEmail);
+      } catch (error) {
+        if (error instanceof GmailError && error.code === "QUOTA_EXCEEDED") throw error;
+        // One unreadable message must not hide the other search results.
       }
-    } catch {
-      // One failed sender lookup must not abort the whole inbox sync.
     }
   }
 
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
-      while (cursor < list.length) {
-        const entry = list[cursor++];
-        if (entry) await checkSender(entry[0], entry[1]);
+      while (cursor < batches.length) {
+        const batch = batches[cursor++];
+        if (batch) await checkBatch(batch);
       }
     })
   );
@@ -919,7 +1054,11 @@ export function extractBounceFromGmailMessage(message: any): ParsedBounce | null
   return parseBounceContent({ headers, text });
 }
 
-async function hydrateBounceParts(gmail: ReturnType<typeof google.gmail>, message: any): Promise<void> {
+async function hydrateBounceParts(
+  gmail: ReturnType<typeof google.gmail>,
+  credentials: GmailCredentials,
+  message: any
+): Promise<void> {
   const relevant = new Set([
     "message/delivery-status",
     "message/rfc822",
@@ -937,15 +1076,16 @@ async function hydrateBounceParts(gmail: ReturnType<typeof google.gmail>, messag
       && message.id
     ) {
       try {
-        const attachment = await gmail.users.messages.attachments.get({
+        const attachment = await callGmail(credentials, "read", () => gmail.users.messages.attachments.get({
           userId: "me",
           messageId: message.id,
           id: part.body.attachmentId
-        });
+        }));
         if (attachment.data?.data) {
           part.body = { ...part.body, data: attachment.data.data };
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof GmailError && error.code === "QUOTA_EXCEEDED") throw error;
         // A missing attachment must not hide the rest of the bounce.
       }
     }
@@ -973,18 +1113,32 @@ export interface GmailBounceMatch {
  */
 export async function findBounceMessages(
   credentials: GmailCredentials,
-  input: { since: Date; maxResults?: number }
+  input: {
+    since: Date;
+    maxResults?: number;
+    /** Cap full message reads per scan so one scan can't exhaust the quota. */
+    maxReads?: number;
+    /** Previously examined bounce-search message IDs to skip. */
+    skipMessageIds?: Set<string>;
+    /** Called after a message is successfully fetched and inspected. */
+    onMessageExamined?: (messageId: string) => void;
+    /** Injectable for mocked/read-only tests. */
+    gmailClient?: ReturnType<typeof google.gmail>;
+  }
 ): Promise<GmailBounceMatch[]> {
-  const oauth2Client = createOAuth2Client(credentials);
-  const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+  const gmail = input.gmailClient ?? google.gmail({ version: "v1", auth: createOAuth2Client(credentials) });
   const afterEpoch = Math.max(0, Math.floor((input.since.getTime() - 60_000) / 1000));
   const query = `in:anywhere after:${afterEpoch} {from:mailer-daemon from:postmaster from:mail-delivery-subsystem from:"Mail Delivery Subsystem" subject:"Delivery Status Notification" subject:"Undelivered Mail" subject:"Mail delivery failed" subject:"Returned mail" subject:"Failure Notice" subject:"Delivery has failed"}`;
-  const listed = await gmail.users.messages.list({
+  const listed = await callGmail(credentials, "read", () => gmail.users.messages.list({
     userId: "me",
     q: query,
     maxResults: Math.max(1, Math.min(input.maxResults ?? 100, 200))
-  });
-  const stubs = (listed.data.messages ?? []).filter((stub) => Boolean(stub?.id));
+  }));
+  const skip = input.skipMessageIds ?? new Set<string>();
+  const maxReads = Math.max(1, input.maxReads ?? 25);
+  const stubs = (listed.data.messages ?? [])
+    .filter((stub) => Boolean(stub?.id) && !skip.has(stub.id!))
+    .slice(0, maxReads);
   const results: GmailBounceMatch[] = [];
   const concurrency = Math.max(1, Math.min(4, stubs.length || 1));
   let cursor = 0;
@@ -992,14 +1146,15 @@ export async function findBounceMessages(
   async function readStub(stub: { id?: string | null }) {
     if (!stub.id) return;
     try {
-      const detail = await gmail.users.messages.get({
+      const detail = await callGmail(credentials, "read", () => gmail.users.messages.get({
         userId: "me",
-        id: stub.id,
+        id: stub.id!,
         format: "full"
-      });
+      }));
       const labels = detail.data.labelIds ?? [];
       if (labels.includes("TRASH")) return;
-      await hydrateBounceParts(gmail, detail.data);
+      await hydrateBounceParts(gmail, credentials, detail.data);
+      input.onMessageExamined?.(stub.id);
       const bounce = extractBounceFromGmailMessage(detail.data);
       if (!bounce || !bounce.permanent) return;
       const headers = (detail.data.payload?.headers ?? []) as EmailHeader[];
@@ -1018,7 +1173,8 @@ export async function findBounceMessages(
         snippet: typeof detail.data.snippet === "string" ? detail.data.snippet : "",
         bounce
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof GmailError && error.code === "QUOTA_EXCEEDED") throw error;
       // One unreadable bounce must not abort the scan.
     }
   }
@@ -1059,42 +1215,60 @@ export async function fetchThreadConversation(
   let inboxError: unknown = null;
   const sinceMs = input.since.getTime();
   const recipient = input.recipientEmail?.trim().toLowerCase() ?? "";
+  let threadHasReply = false;
+  const isQuotaError = (error: unknown) =>
+    error instanceof GmailError && error.code === "QUOTA_EXCEEDED";
 
   if (input.threadId) {
     try {
-      const response = await gmail.users.threads.get({
+      const response = await callGmail(credentials, "read", () => gmail.users.threads.get({
         userId: "me",
-        id: input.threadId,
+        id: input.threadId!,
         format: "full"
-      });
+      }));
       for (const message of response.data.messages ?? []) {
-        await hydrateBounceParts(gmail, message);
+        await hydrateBounceParts(gmail, credentials, message);
         const parsed = parseGmailThreadMessage(message, input.accountEmail);
-        if (parsed) found.set(parsed.id, parsed);
+        if (!parsed) continue;
+        found.set(parsed.id, parsed);
+        if (
+          recipient
+          && !parsed.isFromMe
+          && !parsed.isBounce
+          && !parsed.isAutomated
+          && emailAddressOf(parsed.from) === recipient
+          && new Date(parsed.receivedAt).getTime() >= sinceMs - 60_000
+        ) {
+          threadHasReply = true;
+        }
       }
     } catch (error) {
+      if (isQuotaError(error)) throw error;
       threadError = error;
     }
   }
 
-  if (recipient) {
+  // Only search the whole inbox when the thread didn't already show their
+  // reply. This saves a search (and often another metadata/full read) every
+  // time a replied conversation is opened.
+  if (recipient && !threadHasReply) {
     try {
       const afterEpoch = Math.floor(sinceMs / 1000);
-      const list = await gmail.users.messages.list({
+      const list = await callGmail(credentials, "read", () => gmail.users.messages.list({
         userId: "me",
         q: `from:${recipient} after:${afterEpoch}`,
         maxResults: 10
-      });
+      }));
       const extraThreadIds = new Set<string>();
       for (const stub of list.data.messages ?? []) {
         if (!stub?.id || found.has(stub.id)) continue;
         try {
-          const detail = await gmail.users.messages.get({
+          const detail = await callGmail(credentials, "read", () => gmail.users.messages.get({
             userId: "me",
-            id: stub.id,
+            id: stub.id!,
             format: "full"
-          });
-          await hydrateBounceParts(gmail, detail.data);
+          }));
+          await hydrateBounceParts(gmail, credentials, detail.data);
           const labels = detail.data.labelIds ?? [];
           if (!labels.includes("INBOX")) continue;
           const parsed = parseGmailThreadMessage(detail.data, input.accountEmail);
@@ -1107,27 +1281,30 @@ export async function fetchThreadConversation(
           if (parsed.threadId && (threadError || parsed.threadId !== input.threadId)) {
             extraThreadIds.add(parsed.threadId);
           }
-        } catch {
+        } catch (error) {
+          if (isQuotaError(error)) throw error;
           // One unreadable inbox message should not hide the rest.
         }
       }
       for (const extraThreadId of extraThreadIds) {
         try {
-          const response = await gmail.users.threads.get({
+          const response = await callGmail(credentials, "read", () => gmail.users.threads.get({
             userId: "me",
             id: extraThreadId,
             format: "full"
-          });
+          }));
           for (const message of response.data.messages ?? []) {
-            await hydrateBounceParts(gmail, message);
+            await hydrateBounceParts(gmail, credentials, message);
             const parsed = parseGmailThreadMessage(message, input.accountEmail);
             if (parsed) found.set(parsed.id, parsed);
           }
-        } catch {
+        } catch (error) {
+          if (isQuotaError(error)) throw error;
           // The inbound reply itself still renders even if its thread fails.
         }
       }
     } catch (error) {
+      if (isQuotaError(error)) throw error;
       inboxError = error;
     }
   }

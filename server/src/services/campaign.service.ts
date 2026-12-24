@@ -9,10 +9,11 @@ import { bumpCacheVersion } from "./cache.service.js";
 import type { Prisma } from "@prisma/client";
 import {
   sendGmailMessage,
-  hasRecipientReplied,
   fetchThreadConversation,
+  findInboxRepliesBySender,
   type GmailCredentials,
   type EmailMessage,
+  type InboxReplyMatch,
   GmailError
 } from "./gmail.service.js";
 import {
@@ -1626,8 +1627,9 @@ export async function cancelCampaign(campaignId: string, userId: string) {
  * status in Sent/activity is truthful and it can never fire afterwards.
  * Bounded to the 200 soonest-due pending rows per run (the worker ticks
  * every 10 minutes); atomic status flips avoid racing the due processor
- * or a manual cancel. The old cap of 10 re-checked the same 10 soonest rows
- * every cycle, so replies to later-scheduled follow-ups went unnoticed.
+ * or a manual cancel. All recipients for an account are checked in a few
+ * OR'd Gmail searches instead of one thread + search per follow-up, which
+ * previously exhausted Gmail's per-user per-minute quota.
  */
 async function cancelRepliedPendingFollowUps(now: Date) {
   const pending = await prisma.followUp.findMany({
@@ -1647,7 +1649,18 @@ async function cancelRepliedPendingFollowUps(now: Date) {
     take: 200
   });
 
-  const credentialsByAccount = new Map<string, Promise<GmailCredentials>>();
+  type PendingCheck = {
+    followUpId: string;
+    messageId: string;
+    userId: string;
+    recipientEmail: string;
+    since: Date;
+  };
+  const checksByAccount = new Map<string, {
+    credentialsPromise: Promise<GmailCredentials>;
+    items: PendingCheck[];
+  }>();
+
   for (const followUp of pending) {
     try {
       const account = followUp.message.contact.user.emailAccount;
@@ -1689,34 +1702,72 @@ async function cancelRepliedPendingFollowUps(now: Date) {
       }
 
       const cacheKey = account.email;
-      let credentialsPromise = credentialsByAccount.get(cacheKey);
-      if (!credentialsPromise) {
-        credentialsPromise = getFreshGmailCredentials(account);
-        credentialsByAccount.set(cacheKey, credentialsPromise);
+      let group = checksByAccount.get(cacheKey);
+      if (!group) {
+        group = {
+          credentialsPromise: getFreshGmailCredentials(account),
+          items: []
+        };
+        checksByAccount.set(cacheKey, group);
       }
-      const credentials = await credentialsPromise;
-
-      const replied = await hasRecipientReplied(credentials, {
-        threadId: followUp.message.threadId,
-        originalMessageId: followUp.message.messageId,
+      group.items.push({
+        followUpId: followUp.id,
+        messageId: followUp.messageId,
+        userId: followUp.message.contact.userId,
         recipientEmail,
         since: followUp.message.sentAt ?? followUp.message.createdAt
       });
-      if (!replied) continue;
-
-      const cancelled = await prisma.followUp.updateMany({
-        where: { id: followUp.id, status: "PENDING" },
-        data: { status: "SKIPPED", cancelReason: "Reply detected — follow-up cancelled before it was due", cancelledAt: now }
-      });
-      if (cancelled.count > 0) {
-        await prisma.outreachMessage.updateMany({
-          where: { id: followUp.messageId, status: { notIn: ["REPLIED", "BOUNCED"] } },
-          data: { status: "REPLIED", repliedAt: now }
-        });
-        void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);
-      }
     } catch (error) {
       console.error(`Early reply sweep failed for follow-up ${followUp.id}:`, error);
+    }
+  }
+
+  for (const group of checksByAccount.values()) {
+    if (group.items.length === 0) continue;
+    try {
+      const credentials = await group.credentialsPromise;
+      const matches = await findInboxRepliesBySender(
+        credentials,
+        group.items.map((item) => ({ email: item.recipientEmail, since: item.since }))
+      );
+      if (matches.length === 0) continue;
+      const matchesBySender = new Map<string, InboxReplyMatch[]>();
+      for (const match of matches) {
+        const existing = matchesBySender.get(match.senderEmail) ?? [];
+        existing.push(match);
+        matchesBySender.set(match.senderEmail, existing);
+      }
+      for (const item of group.items) {
+        try {
+          const match = (matchesBySender.get(item.recipientEmail.trim().toLowerCase()) ?? [])
+            .find((entry) => entry.receivedAt.getTime() >= item.since.getTime() - 60_000);
+          if (!match) continue;
+          const cancelled = await prisma.followUp.updateMany({
+            where: { id: item.followUpId, status: "PENDING" },
+            data: {
+              status: "SKIPPED",
+              cancelReason: "Reply detected — follow-up cancelled before it was due",
+              cancelledAt: now
+            }
+          });
+          if (cancelled.count > 0) {
+            await prisma.outreachMessage.updateMany({
+              where: { id: item.messageId, status: { notIn: ["REPLIED", "BOUNCED"] } },
+              data: { status: "REPLIED", repliedAt: match.receivedAt }
+            });
+            void bumpCacheVersion("inbox-activity", item.userId);
+          }
+        } catch (error) {
+          console.error(`Early reply sweep failed for follow-up ${item.followUpId}:`, error);
+        }
+      }
+    } catch (error) {
+      // Fail open: if Gmail is rate-limiting or unreachable, the due-time
+      // check still guards delivery before any follow-up is sent.
+      console.warn(
+        `Early reply sweep failed for ${group.items.length} follow-up(s):`,
+        error instanceof Error ? error.message : error
+      );
     }
   }
 }
@@ -1825,17 +1876,20 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
       }
 
       const credentials = await getFreshGmailCredentials(emailAccount);
+      const sentAtMs = (followUp.message.sentAt ?? followUp.message.createdAt).getTime();
 
-      // Inspect the thread for a bounce notification (not a human reply).
+      // One full conversation read covers both bounce notifications and
+      // replies in this thread or a brand-new inbox thread. Reuse it instead
+      // of running a second thread + search pass for hasRecipientReplied.
+      let threadMessages: Awaited<ReturnType<typeof fetchThreadConversation>> | null = null;
       try {
-        const threadMessages = await fetchThreadConversation(credentials, {
+        threadMessages = await fetchThreadConversation(credentials, {
           accountEmail: emailAccount.email,
           threadId: followUp.message.threadId,
           originalMessageId: followUp.message.messageId,
           recipientEmail,
           since: followUp.message.sentAt ?? followUp.message.createdAt
         });
-        const sentAtMs = (followUp.message.sentAt ?? followUp.message.createdAt).getTime();
         const bounceMessage = threadMessages.find((item) =>
           item.isBounce
           && item.bounce
@@ -1863,13 +1917,13 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
 
       // Never follow up if the person already replied — in this thread or
       // in a brand-new one (vacation/automated mail doesn't count).
-      const replied = await hasRecipientReplied(credentials, {
-        threadId: followUp.message.threadId,
-        originalMessageId: followUp.message.messageId,
-        recipientEmail,
-        since: followUp.message.sentAt ?? followUp.message.createdAt
-      });
-      if (replied) {
+      const reply = threadMessages?.find((item) =>
+        !item.isFromMe
+        && !item.isBounce
+        && !item.isAutomated
+        && new Date(item.receivedAt).getTime() >= sentAtMs - 60_000
+      );
+      if (reply) {
         await prisma.$transaction([
           prisma.followUp.update({
             where: { id: followUp.id },
@@ -1877,7 +1931,7 @@ export async function processFollowUps(options?: { onlyFollowUpId?: string }) {
           }),
           prisma.outreachMessage.update({
             where: { id: followUp.messageId },
-            data: { status: "REPLIED", repliedAt: new Date() }
+            data: { status: "REPLIED", repliedAt: new Date(reply.receivedAt) }
           })
         ]);
         void bumpCacheVersion("inbox-activity", followUp.message.contact.userId);

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../config/database.js";
-import { bumpCacheVersion } from "./cache.service.js";
+import { bumpCacheVersion, cacheGetJson, cacheSetJson } from "./cache.service.js";
 import {
   findBounceMessages,
   isGmailReconnectRequired,
@@ -552,11 +552,49 @@ export async function applyGmailBounce(input: {
   return applied;
 }
 
+const BOUNCE_SYNC_INTERVAL_MS = 120_000;
+const BOUNCE_SCAN_READ_LIMIT = 25;
+const BOUNCE_SEEN_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
+const bounceSyncInFlight = new Map<string, Promise<number>>();
+const bounceSyncCheckedAt = new Map<string, number>();
+
+function bounceSeenCacheKey(userId: string) {
+  return `gmail-bounce-seen:${userId}`;
+}
+
 /**
  * Scan one user's Gmail mailbox for new bounces and apply them. Used by the
  * inbox sync (refresh buttons / page loads) and the background worker.
+ * Throttled per user and skips already-examined messages so repeated scans
+ * cost one cheap search instead of re-downloading every old bounce.
  */
 export async function syncBouncesForUser(
+  userId: string,
+  options?: {
+    credentials?: GmailCredentials;
+    accountEmail?: string | null;
+    account?: AccountRecord;
+    force?: boolean;
+  }
+): Promise<number> {
+  const now = Date.now();
+  const last = bounceSyncCheckedAt.get(userId) ?? 0;
+  if (!options?.force && now - last < BOUNCE_SYNC_INTERVAL_MS) return 0;
+  const inFlight = bounceSyncInFlight.get(userId);
+  if (inFlight) return inFlight;
+  const run = (async () => {
+    try {
+      return await syncBouncesForUserNow(userId, options);
+    } finally {
+      bounceSyncCheckedAt.set(userId, Date.now());
+      bounceSyncInFlight.delete(userId);
+    }
+  })();
+  bounceSyncInFlight.set(userId, run);
+  return run;
+}
+
+async function syncBouncesForUserNow(
   userId: string,
   options?: {
     credentials?: GmailCredentials;
@@ -609,12 +647,36 @@ export async function syncBouncesForUser(
     (min, item) => (item.sentAt && item.sentAt.getTime() < min.getTime() ? item.sentAt : min),
     candidates[0]!.sentAt ?? new Date()
   );
-  const bounces = await findBounceMessages(credentials, { since: earliest, maxResults: 100 });
+  const cachedSeen = await cacheGetJson<string[]>(bounceSeenCacheKey(userId));
+  const seen = new Set<string>(
+    Array.isArray(cachedSeen)
+      ? cachedSeen.filter((id): id is string => typeof id === "string")
+      : []
+  );
+  const examinedNow: string[] = [];
+  let bounces: Awaited<ReturnType<typeof findBounceMessages>> = [];
+  try {
+    bounces = await findBounceMessages(credentials, {
+      since: earliest,
+      maxResults: 100,
+      maxReads: BOUNCE_SCAN_READ_LIMIT,
+      skipMessageIds: seen,
+      onMessageExamined: (messageId) => {
+        examinedNow.push(messageId);
+      }
+    });
+  } finally {
+    if (examinedNow.length > 0) {
+      for (const messageId of examinedNow) seen.add(messageId);
+      const ids = [...seen].slice(-1000);
+      await cacheSetJson(bounceSeenCacheKey(userId), ids, BOUNCE_SEEN_CACHE_TTL_SECONDS);
+    }
+  }
   let applied = 0;
-  const seen = new Set<string>();
+  const seenThisRun = new Set<string>();
   for (const bounce of bounces) {
-    if (seen.has(bounce.messageId)) continue;
-    seen.add(bounce.messageId);
+    if (seenThisRun.has(bounce.messageId)) continue;
+    seenThisRun.add(bounce.messageId);
     try {
       applied += await applyGmailBounce({
         userId,
