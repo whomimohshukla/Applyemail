@@ -28,7 +28,7 @@ import {
   XIcon
 } from "./Icons.js";
 import type { OutreachContact } from "../types/research.js";
-import { apolloPeopleSearchUrl, contactOutPersonSearchUrl } from "../lib/external-search.js";
+import { apolloPeopleSearchUrl, contactOutCompanySearchUrl, contactOutPersonSearchUrl } from "../lib/external-search.js";
 
 export type ContactOutCompanyDetails = {
   name?: string | null;
@@ -372,10 +372,13 @@ export function PersonModal({
                 <div className="mt-1">
                   <p className="text-sm text-neutral-500">Not found automatically yet — search manually with your remaining credits, then paste it here:</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <a href={contactOutPersonSearchUrl(contact.fullName, companyLabel, location)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm" title="Filtered by name, company and location">
+                    <a href={contactOutPersonSearchUrl(contact.fullName, companyLabel, location)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm" title="Search by name on ContactOut (no company/location filter)">
                       ContactOut <Glyph icon={ExternalLink} size={11} />
                     </a>
-                    <a href={apolloPeopleSearchUrl(contact.fullName, companyLabel, location)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm" title="Filtered by name, company and location">
+                    <a href={contactOutCompanySearchUrl(companyLabel, location)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm" title="Search the company on ContactOut (no location filter)">
+                      Company on ContactOut <Glyph icon={ExternalLink} size={11} />
+                    </a>
+                    <a href={apolloPeopleSearchUrl(contact.fullName, companyLabel, location)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm" title="Search by name and company on Apollo">
                       Apollo <Glyph icon={ExternalLink} size={11} />
                     </a>
                   </div>

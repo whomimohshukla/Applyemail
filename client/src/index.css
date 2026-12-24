@@ -11482,14 +11482,13 @@ option {
     font-size: 12.5px;
   }
 
-  /* Company status overview: two even cards per row and a compact summary
-     fifth card keeps labels on one line across all phone widths. */
+}
 
+/* Company status overview: keep two balanced columns on phones and a compact
+   summary row for the fifth card until the tablet layout takes over. */
+@media (max-width: 639px) {
   .company-status-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-  .company-status-grid > button {
-    grid-column: auto !important;
   }
   .company-status-grid > button:nth-child(5) {
     grid-column: 1 / -1 !important;
@@ -11523,6 +11522,20 @@ option {
   }
   .company-status-grid > button:nth-child(5) > span:nth-child(5) {
     display: none;
+  }
+}
+
+/* Tablet & compact-laptop status overview: three roomy cards on the first
+   row and two wider cards on the second, so the row is never left ragged. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .company-status-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  .company-status-grid > button {
+    grid-column: span 2 !important;
+  }
+  .company-status-grid > button:nth-child(n + 4) {
+    grid-column: span 3 !important;
   }
 }
 
@@ -11573,6 +11586,44 @@ option {
     width: 100%;
     min-width: 0;
     padding-inline: 8px;
+  }
+
+  /* Companies: keep the hero eyebrow on one line, the filter selects side by
+     side, and the card footer CTA from wrapping onto two lines at 320px. */
+  .company-hero .eyebrow {
+    gap: 5px;
+    font-size: 8.5px;
+    letter-spacing: 0.04em;
+  }
+  .company-hero .eyebrow::before {
+    width: 10px;
+  }
+  .company-card .company-meta-chip {
+    gap: 3px;
+    padding-inline: 6px;
+    font-size: 9.5px;
+  }
+  .company-filter-bar .brand-select-trigger.field-input {
+    gap: 1px;
+    padding-right: 6px !important;
+    padding-left: 32px !important;
+    font-size: 11px;
+  }
+  .company-filter-bar .brand-select-chevron svg {
+    width: 12px;
+    height: 12px;
+  }
+  .company-card-footer {
+    padding-inline: 14px;
+  }
+  .company-card-cta {
+    gap: 5px;
+    padding-inline: 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .company-card-cta .company-card-arrow {
+    display: none;
   }
 }
 

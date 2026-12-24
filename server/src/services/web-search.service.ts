@@ -88,8 +88,8 @@ const SEARCH_CACHE_TTL_MS = 30 * 60 * 1_000;
 const SEARCH_CACHE_MAX = 200;
 const searchCache = new Map<string, { expiresAt: number; results: WebSearchResult[]; provider: WebSearchProvider }>();
 
-function cacheKeyFor(query: string, limit: number) {
-  return `${limit}|${query.trim().toLowerCase()}`;
+function cacheKeyFor(query: string, limit: number, page = 0) {
+  return `${limit}|${Math.max(0, Math.trunc(page))}|${query.trim().toLowerCase()}`;
 }
 
 function rememberSearch(key: string, results: WebSearchResult[], provider: WebSearchProvider) {
@@ -521,7 +521,7 @@ export async function searchWeb(
 
   const attempts: ProviderAttempt[] = [];
   const failed = new Set<WebSearchProvider>();
-  const key = cacheKeyFor(query, limit);
+  const key = cacheKeyFor(query, limit, options.page ?? 0);
   const cached = searchCache.get(key);
   const freshCache = cached && cached.expiresAt > Date.now() ? cached : null;
 

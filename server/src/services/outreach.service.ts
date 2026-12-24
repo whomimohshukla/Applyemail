@@ -11,12 +11,19 @@ import {
   isModelConfigured
 } from "./resume.service.js";
 import {
+  isWebSearchConfigured,
   searchTavily,
   TavilySearchError,
   type SearchEvidence
 } from "./company-research.agent.js";
 import type { ResumeLinks, ResumeProfile } from "./research.schemas.js";
-import { findContact, ContactOutError } from "./contactout.service.js";
+import {
+  findContact,
+  findDecisionMakers,
+  searchPeople,
+  ContactOutError,
+  type ContactOutPerson
+} from "./contactout.service.js";
 import { selectBestApiKey } from "./contact-management.service.js";
 import {
   isGmailReconnectRequired,
@@ -39,8 +46,26 @@ import {
 import { hasPremiumAccess } from "./subscription.service.js";
 import { bumpCacheVersion } from "./cache.service.js";
 import { assertRecipientAllowed } from "./bounce.service.js";
-import { companyDomainFromEmail, domainNameMatchesCompany, replaceSiblingDomains } from "./website-verify.service.js";
+import {
+  companyDomainFromEmail,
+  domainNameMatchesCompany,
+  fetchPublicPageSnapshot,
+  registrableDomain,
+  replaceSiblingDomains,
+  type PublicPageSnapshot
+} from "./website-verify.service.js";
 import { NO_COMPANY_NAME } from "./company-identity.service.js";
+import {
+  belongsToTargetCompany,
+  buildDiscoveryQueries,
+  contactOutPeopleToCandidates,
+  isFormerRoleText,
+  linkedinUrlSupported,
+  rankDiscoveryCandidates,
+  targetCompanyDomain,
+  type DiscoveryCandidate,
+  type DiscoveryTarget
+} from "./people-discovery.js";
 
 const discoveredPeopleSchema = z.object({
   people: z.array(z.object({
@@ -51,8 +76,9 @@ const discoveredPeopleSchema = z.object({
     company: z.string().trim().max(120).default(""),
     linkedinUrl: z.string().url().nullable().default(null),
     evidenceUrl: z.string().url(),
-    reason: z.string().trim().max(500).default("")
-  })).max(12)
+    reason: z.string().trim().max(500).default(""),
+    location: z.string().trim().max(160).default("")
+  })).max(20)
 });
 
 const emailDraftSchema = z.object({
@@ -126,89 +152,19 @@ const DIRECTORY_HOSTS = new Set([
   "x.com", "twitter.com", "glassdoor.com", "indeed.com", "zoominfo.com", "rocketreach.co", "theorg.com"
 ]);
 
-const COMPANY_LEGAL_SUFFIXES = new Set([
-  "ltd", "limited", "inc", "llc", "corp", "corporation", "gmbh", "pty", "bv", "nv",
-  "sa", "sas", "srl", "oy", "ab", "plc", "llp", "lp", "co", "company"
-]);
-
-function normalizeCompanyTokens(name: string): string[] {
-  const tokens = name
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-    .filter((token) => token !== "the");
-  while (tokens.length > 1 && COMPANY_LEGAL_SUFFIXES.has(tokens[tokens.length - 1]!)) {
-    tokens.pop();
-  }
-  return tokens;
-}
-
-function registrableDomain(hostOrUrl: string | null | undefined): string | null {
-  if (!hostOrUrl?.trim()) return null;
-  try {
-    const url = /^https?:\/\//i.test(hostOrUrl) ? new URL(hostOrUrl) : new URL(`https://${hostOrUrl}`);
-    const host = url.hostname.replace(/^www\./, "").replace(/\.$/, "").toLowerCase();
-    const parts = host.split(".").filter(Boolean);
-    if (parts.length === 0) return null;
-    if (parts.length < 2) return host;
-    const secondLevelGeneric = ["co", "com", "org", "net", "ac", "gov", "edu"];
-    if (parts.length >= 3 && secondLevelGeneric.includes(parts[parts.length - 2]!) && parts[parts.length - 1]!.length === 2) {
-      return parts.slice(-3).join(".");
-    }
-    return parts.slice(-2).join(".");
-  } catch {
-    return null;
-  }
-}
-
-/** true = same company, false = a different company, null = candidate gave no company signal. */
-function companyNameMatch(targetName: string, candidateName: string | null | undefined): boolean | null {
-  if (!candidateName?.trim()) return null;
-  const target = normalizeCompanyTokens(targetName);
-  const candidate = normalizeCompanyTokens(candidateName);
-  if (target.length === 0 || candidate.length === 0) return false;
-  const tJoined = target.join(" ");
-  const cJoined = candidate.join(" ");
-  if (tJoined === cJoined) return true;
-  // Containment counts only for close multi-token variants (e.g.
-  // "Luxury Presence" vs "Luxury Presence Group"). A single-token name
-  // contained in a longer different name ("Taurgo" vs "Taurgo Media") is
-  // a different company unless the domain matches (checked by caller).
-  const minTokens = Math.min(target.length, candidate.length);
-  if (
-    tJoined.length >= 4 && cJoined.length >= 4 &&
-    (tJoined.includes(cJoined) || cJoined.includes(tJoined)) &&
-    minTokens >= 2
-  ) {
-    return true;
-  }
-  const targetSet = new Set(target);
-  const candidateSet = new Set(candidate);
-  const intersection = [...candidateSet].filter((token) => targetSet.has(token)).length;
-  const union = new Set([...target, ...candidate]).size;
-  return union > 0 && intersection / union >= 0.6;
-}
-
 /**
  * Strict entity check: does this candidate belong to THIS company (the
- * lead), not a different company that happens to share its name? Accepts
- * on a matching registrable domain or a matching normalized company
- * name; rejects when the candidate names a different company.
+ * lead), not a different company that happens to share its name?
  */
 export function personBelongsToCompany(
   target: { name: string; website: string | null },
   candidate: { companyName?: string | null; companyDomainOrUrl?: string | null; evidenceUrl?: string | null }
 ): boolean {
-  const targetDomain = registrableDomain(target.website);
-  const candidateDomain = registrableDomain(candidate.companyDomainOrUrl ?? candidate.evidenceUrl);
-  const targetIsDirectory = targetDomain ? DIRECTORY_HOSTS.has(targetDomain) : false;
-  const candidateIsDirectory = candidateDomain ? DIRECTORY_HOSTS.has(candidateDomain) : false;
-  if (!targetIsDirectory && !candidateIsDirectory && targetDomain && candidateDomain && targetDomain === candidateDomain) return true;
-  const nameMatch = companyNameMatch(target.name, candidate.companyName);
-  if (nameMatch !== null) return nameMatch;
-  return false;
+  return belongsToTargetCompany(target, {
+    companyName: candidate.companyName,
+    companyDomainOrUrl: candidate.companyDomainOrUrl,
+    evidenceUrl: candidate.evidenceUrl
+  });
 }
 
 /**
@@ -223,7 +179,10 @@ export function contactOutResultBelongsToCompany(
 ): boolean {
   const hasCompanySignal = Boolean(candidate.companyName?.trim() || candidate.companyDomainOrUrl?.trim());
   if (!hasCompanySignal) return anchoredByLinkedinUrl;
-  return personBelongsToCompany(target, candidate);
+  return belongsToTargetCompany(target, {
+    companyName: candidate.companyName,
+    companyDomainOrUrl: candidate.companyDomainOrUrl
+  });
 }
 
 function samePersonName(a: string, b: string): boolean {
@@ -356,9 +315,340 @@ async function getResearchContext(userId: string, leadId: string) {
   };
 }
 
+const MAX_DISCOVERY_PEOPLE = 16;
+const MAX_DISCOVERY_SEARCH_RESULTS = 10;
+
+async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<Array<PromiseSettledResult<R>>> {
+  const results: Array<PromiseSettledResult<R>> = new Array(items.length);
+  let cursor = 0;
+  const workerCount = Math.min(Math.max(1, limit), items.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= items.length) return;
+      try {
+        results[index] = { status: "fulfilled", value: await worker(items[index]!, index) };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  }));
+  return results;
+}
+
+function normalizeWebsiteUrl(website: string | null): URL | null {
+  if (!website?.trim()) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(website) ? website.trim() : `https://${website.trim()}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function companyPagePriority(url: string): number {
+  let pathname = "";
+  try {
+    pathname = new URL(url).pathname.toLowerCase();
+  } catch {
+    return -1;
+  }
+  if (!pathname || pathname === "/") return 0;
+  if (/(?:^|\/)(?:privacy|terms|legal|cookie|login|signin|sign-in|signup|sign-up|register|account|cart|checkout|pricing|demo|support|help|faq|press|news|blog|events?|webinars?|podcast|resources?|download|integrations?|features?|solutions?|customers?|partners?|contact)(?:\/|$)/.test(pathname)) {
+    return -1;
+  }
+  if (/(?:team|leadership|leaders|people|founders?|management|staff|crew|our-team|meet-the-team|employees|who-we-are|our-story|about)/.test(pathname)) {
+    return 3;
+  }
+  if (/(?:company|mission|culture|careers?|jobs?|work-with-us|life-at)/.test(pathname)) {
+    return 2;
+  }
+  return 0;
+}
+
+function snapshotEvidenceContent(snapshot: PublicPageSnapshot): string {
+  return [snapshot.description, snapshot.text].map((part) => part.trim()).filter(Boolean).join("\n").slice(0, 12_000);
+}
+
+function mergeEvidence(store: Map<string, SearchEvidence>, entry: SearchEvidence): void {
+  const url = entry.url.trim();
+  if (!url) return;
+  const key = evidenceKey(url);
+  const existing = store.get(key);
+  const content = (entry.content ?? "").trim();
+  if (!existing) {
+    store.set(key, {
+      title: (entry.title || url).slice(0, 300),
+      url,
+      content: content.slice(0, 12_000)
+    });
+    return;
+  }
+  if (content.length > existing.content.length) {
+    store.set(key, {
+      title: (entry.title || existing.title || url).slice(0, 300),
+      url: existing.url,
+      content: content.slice(0, 12_000)
+    });
+  } else if (!existing.title && entry.title) {
+    store.set(key, { ...existing, title: entry.title.slice(0, 300) });
+  }
+}
+
+function addSnapshotEvidence(
+  store: Map<string, SearchEvidence>,
+  snapshot: PublicPageSnapshot,
+  companyName: string
+): void {
+  const content = snapshotEvidenceContent(snapshot);
+  if (!content && !snapshot.title) return;
+  mergeEvidence(store, {
+    title: snapshot.title || `${companyName} — company page`,
+    url: snapshot.url,
+    content
+  });
+}
+
+async function collectWebsiteSnapshots(
+  website: string | null,
+  companyName: string
+): Promise<{ snapshots: PublicPageSnapshot[]; attempted: Set<string> }> {
+  const snapshots: PublicPageSnapshot[] = [];
+  const attempted = new Set<string>();
+  const startUrl = normalizeWebsiteUrl(website);
+  if (!startUrl) return { snapshots, attempted };
+
+  const fetchSnapshot = async (url: string): Promise<PublicPageSnapshot | null> => {
+    const key = evidenceKey(url);
+    if (attempted.has(key)) return null;
+    attempted.add(key);
+    const snapshot = await fetchPublicPageSnapshot(url, { maxChars: 12_000, exactUrl: true }).catch(() => null);
+    if (snapshot) snapshots.push(snapshot);
+    return snapshot;
+  };
+
+  const homepage = await fetchSnapshot(startUrl.href);
+  const linkedPages = (homepage?.links ?? [])
+    .map((url) => ({ url, priority: companyPagePriority(url) }))
+    .filter((item) => item.priority > 0)
+    .sort((a, b) => b.priority - a.priority)
+    .map((item) => item.url)
+    .filter((url) => !attempted.has(evidenceKey(url)))
+    .slice(0, 5);
+  await runWithConcurrency(linkedPages, 4, (url) => fetchSnapshot(url));
+
+  const teamLikeSnapshots = snapshots.filter((snapshot) => companyPagePriority(snapshot.url) >= 2).length;
+  if (teamLikeSnapshots < 2) {
+    const origin = (() => {
+      try {
+        return new URL(homepage?.url ?? startUrl.href).origin;
+      } catch {
+        return startUrl.origin;
+      }
+    })();
+    const commonPages = ["/team", "/about", "/leadership", "/about-us", "/people"]
+      .map((path) => `${origin}${path}`)
+      .filter((url) => !attempted.has(evidenceKey(url)))
+      .slice(0, 5);
+    await runWithConcurrency(commonPages, 4, (url) => fetchSnapshot(url));
+  }
+
+  return { snapshots, attempted };
+}
+
+async function fetchTargetDomainSearchPages(
+  store: Map<string, SearchEvidence>,
+  targetDomain: string | null,
+  attempted: Set<string>
+): Promise<PublicPageSnapshot[]> {
+  if (!targetDomain) return [];
+  const urls = [...store.values()]
+    .filter((entry) => registrableDomain(entry.url) === targetDomain)
+    .map((entry) => ({ url: entry.url, priority: companyPagePriority(entry.url) }))
+    .filter((item) => item.priority > 0 && !attempted.has(evidenceKey(item.url)))
+    .sort((a, b) => b.priority - a.priority)
+    .map((item) => item.url)
+    .slice(0, 4);
+  const snapshots: PublicPageSnapshot[] = [];
+  await runWithConcurrency(urls, 4, async (url) => {
+    const key = evidenceKey(url);
+    if (attempted.has(key)) return;
+    attempted.add(key);
+    const snapshot = await fetchPublicPageSnapshot(url, { maxChars: 12_000, exactUrl: true }).catch(() => null);
+    if (snapshot) snapshots.push(snapshot);
+  });
+  return snapshots;
+}
+
+function selectDiscoveryEvidence(
+  store: Map<string, SearchEvidence>,
+  target: DiscoveryTarget,
+  targetDomain: string | null
+): SearchEvidence[] {
+  const companyKey = target.name.trim().toLowerCase();
+  const ranked = [...store.values()]
+    .map((entry, index) => {
+      const domain = registrableDomain(entry.url);
+      let score = 0;
+      if (targetDomain && domain === targetDomain) score += 120;
+      if (/linkedin\.com\/in\//i.test(entry.url)) score += 70;
+      if (companyPagePriority(entry.url) >= 2) score += 15;
+      if (domain && targetDomain && domain !== targetDomain) score += 15;
+      if (companyKey && `${entry.title} ${entry.content}`.toLowerCase().includes(companyKey)) score += 10;
+      if (entry.content.length > 200) score += 5;
+      return { entry, index, score, domain };
+    })
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, 26);
+  return ranked.map((item, index) => ({
+    title: item.entry.title.slice(0, 300),
+    url: item.entry.url,
+    content: item.entry.content.slice(
+      0,
+      targetDomain && item.domain === targetDomain && index < 8 ? 6_000 : 2_000
+    )
+  }));
+}
+
+function contactOutPersonKey(person: ContactOutPerson): string {
+  const linkedin = linkedinProfileUrl(person.linkedinUrl);
+  if (linkedin) return `li:${linkedin.toLowerCase()}`;
+  const name = (person.fullName ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return `name:${name}|${(person.company ?? "").trim().toLowerCase()}`;
+}
+
+async function collectContactOutDiscoveryCandidates(input: {
+  apiKey: string;
+  companyName: string;
+  target: DiscoveryTarget;
+  targetDomain: string | null;
+  existingCount: number;
+}): Promise<{ candidates: DiscoveryCandidate[]; warning: string | null }> {
+  type LoaderOutcome =
+    | { ok: true; people: ContactOutPerson[] }
+    | { ok: false; error: unknown };
+  type LoadBatchResult = {
+    people: ContactOutPerson[];
+    fatalError: ContactOutError | null;
+    failed: boolean;
+  };
+  const collectBatch = (outcomes: LoaderOutcome[]): LoadBatchResult => {
+    const byKey = new Map<string, ContactOutPerson>();
+    let fatal: ContactOutError | null = null;
+    let failed = false;
+    for (const outcome of outcomes) {
+      if (outcome.ok) {
+        for (const person of outcome.people) {
+          const key = contactOutPersonKey(person);
+          if (!byKey.has(key)) byKey.set(key, person);
+        }
+        continue;
+      }
+      failed = true;
+      if (outcome.error instanceof ContactOutError) {
+        if (outcome.error.code === "INVALID_API_KEY" || outcome.error.code === "SANDBOX_KEY") {
+          fatal = outcome.error;
+        }
+      }
+    }
+    return { people: [...byKey.values()], fatalError: fatal, failed };
+  };
+  const runLoaders = async (loaders: Array<() => Promise<ContactOutPerson[]>>): Promise<LoadBatchResult> => {
+    const outcomes = await Promise.all(loaders.map(async (loader): Promise<LoaderOutcome> => {
+      try {
+        return { ok: true, people: await loader() };
+      } catch (error) {
+        return { ok: false, error };
+      }
+    }));
+    return collectBatch(outcomes);
+  };
+
+  const fetchPage = async (page: number): Promise<LoadBatchResult> => {
+    if (input.targetDomain) {
+      return runLoaders([
+        () => searchPeople(input.apiKey, {
+          companyDomain: input.targetDomain,
+          pageSize: 25,
+          page,
+          revealInfo: false
+        }),
+        () => findDecisionMakers(input.apiKey, {
+          domain: input.targetDomain,
+          page,
+          revealInfo: false
+        })
+      ]);
+    }
+    if (input.companyName.trim()) {
+      return runLoaders([
+        () => searchPeople(input.apiKey, {
+          companyName: input.companyName,
+          pageSize: 25,
+          page,
+          revealInfo: false
+        }),
+        () => findDecisionMakers(input.apiKey, {
+          name: input.companyName,
+          page,
+          revealInfo: false
+        })
+      ]);
+    }
+    return { people: [], fatalError: null, failed: false };
+  };
+
+  const people = new Map<string, ContactOutPerson>();
+  const mergeBatch = (batch: LoadBatchResult) => {
+    for (const person of batch.people) {
+      const key = contactOutPersonKey(person);
+      if (!people.has(key)) people.set(key, person);
+    }
+  };
+
+  const first = await fetchPage(1);
+  mergeBatch(first);
+  let fatalError = first.fatalError;
+  let sourceFailed = first.failed;
+  if (!fatalError && (input.existingCount > 0 || people.size >= 18)) {
+    const second = await fetchPage(2);
+    mergeBatch(second);
+    if (second.fatalError) fatalError = second.fatalError;
+    if (second.failed) sourceFailed = true;
+  }
+
+  const candidates = contactOutPeopleToCandidates([...people.values()], input.target, {
+    anchorDomain: input.targetDomain,
+    anchoredByCompanySearch: Boolean(input.targetDomain),
+    sourceLabel: "company search"
+  });
+
+  let warning: string | null = null;
+  if (candidates.length === 0 && (fatalError || sourceFailed)) {
+    const fatalCode = fatalError?.code ?? null;
+    if (fatalCode === "INVALID_API_KEY") {
+      warning = "ContactOut people search was unavailable (check the saved API key), so people came from public web sources only.";
+    } else if (fatalCode === "SANDBOX_KEY") {
+      warning = "ContactOut returned sample data only for this key, so it was skipped for people search.";
+    } else {
+      warning = "ContactOut people search was unavailable, so people came from public web sources only.";
+    }
+  }
+  return { candidates, warning };
+}
+
 /**
- * Find senior people at a company from public sources, then use ContactOut
- * (when configured) to resolve work emails.
+ * Find as many real, currently-employed people as possible at a company from
+ * public web results, the company's own team/about pages, and ContactOut
+ * (when a premium key is configured). People are strictly identity-checked,
+ * ranked for relevance, deduped, and previously-saved contacts are excluded so
+ * rerunning "Find more people" keeps surfacing genuinely new people.
  */
 export async function discoverCompanyPeople(input: {
   companyName: string;
@@ -368,105 +658,173 @@ export async function discoverCompanyPeople(input: {
   prompt: string;
   profile: ResumeProfile;
   modelId: string;
-}) {
-  if (!env.TAVILY_API_KEY) {
-    throw new Error("People search is not configured. Add TAVILY_API_KEY to server/.env.");
+  existing?: Array<{ fullName: string; linkedinUrl?: string | null }>;
+  contactOutKey?: string | null;
+}): Promise<{ people: DiscoveredPerson[]; warnings: string[] }> {
+  const warnings: string[] = [];
+  const existing = input.existing ?? [];
+  const target: DiscoveryTarget = {
+    name: input.companyName,
+    website: input.website,
+    location: input.location
+  };
+  const targetDomain = targetCompanyDomain(input.website);
+  const searchConfigured = isWebSearchConfigured();
+  if (!searchConfigured && !normalizeWebsiteUrl(input.website) && !input.contactOutKey) {
+    throw new Error("People search is not configured. Add TINYFISH_API_KEY, STEEL_API_KEY, or TAVILY_API_KEY to server/.env.");
   }
 
-  const locationFocus = input.location ? ` ${input.location}` : "";
-  const roleFocus = "founder co-founder CEO CTO COO VP head of product head of engineering head of people HR human resources talent recruiter hiring manager";
-  const domain = companyDomain(input.website);
-  const queries = [
-    // Domain-anchored queries first: evidence from THIS company's own
-    // website cannot be a same-name different company.
-    ...(domain ? [`site:${domain} team leadership founder`, `"${input.companyName}" ${domain} team`] : []),
-    `"${input.companyName}" founder CEO LinkedIn`,
-    `"${input.companyName}" leadership team${locationFocus}`,
-    `site:linkedin.com/in "${input.companyName}" (${roleFocus})`,
-    `"${input.companyName}" ${input.industry ?? ""} people team about`.trim()
-  ].map((query) => query.slice(0, 300));
+  const queries = buildDiscoveryQueries({
+    companyName: input.companyName,
+    website: input.website,
+    industry: input.industry,
+    location: input.location,
+    profile: input.profile
+  });
+  const searchTasks: Array<{ query: string; page: number }> = queries.map((query) => ({ query, page: 0 }));
+  // Repeat the strongest queries on the next result page so reruns surface
+  // genuinely new people, and take a second page of top queries on first run.
+  const pageTwoQueries = queries.slice(0, existing.length > 0 ? 5 : 2);
+  for (const query of pageTwoQueries) {
+    searchTasks.push({ query, page: 1 });
+  }
 
-  const searchSets = await Promise.allSettled(queries.map((query) => searchTavily(query)));
+  const searchPromise = searchConfigured
+    ? runWithConcurrency(searchTasks, 4, (task) => searchTavily(task.query, {
+        limit: MAX_DISCOVERY_SEARCH_RESULTS,
+        page: task.page,
+        purpose: "Find current founders, executives, senior team members, hiring managers and recruiters at this exact company for a personal outreach email."
+      }))
+    : Promise.resolve([] as Array<PromiseSettledResult<SearchEvidence[]>>);
+  const websitePromise = collectWebsiteSnapshots(input.website, input.companyName)
+    .catch(() => ({ snapshots: [] as PublicPageSnapshot[], attempted: new Set<string>() }));
+  const contactOutPromise = input.contactOutKey
+    ? collectContactOutDiscoveryCandidates({
+        apiKey: input.contactOutKey,
+        companyName: input.companyName,
+        target,
+        targetDomain,
+        existingCount: existing.length
+      }).catch(() => ({ candidates: [] as DiscoveryCandidate[], warning: null as string | null }))
+    : Promise.resolve({ candidates: [] as DiscoveryCandidate[], warning: null as string | null });
+
+  const [searchOutcomes, websiteResult, contactOutResult] = await Promise.all([
+    searchPromise,
+    websitePromise,
+    contactOutPromise
+  ]);
+
   const evidenceByUrl = new Map<string, SearchEvidence>();
-  let failures = 0;
-  for (const set of searchSets) {
-    if (set.status === "rejected") {
-      failures += 1;
+  let searchFailures = 0;
+  let searchFailureReason: unknown = null;
+  for (const outcome of searchOutcomes) {
+    if (outcome.status === "rejected") {
+      searchFailures += 1;
+      searchFailureReason = outcome.reason;
       continue;
     }
-    for (const result of set.value) {
-      evidenceByUrl.set(evidenceKey(result.url), result);
-    }
+    for (const result of outcome.value) mergeEvidence(evidenceByUrl, result);
   }
-  if (evidenceByUrl.size === 0) {
-    if (failures === searchSets.length) {
-      const reason = searchSets.find((set) => set.status === "rejected");
-      if (reason?.status === "rejected" && reason.reason instanceof TavilySearchError) {
-        throw reason.reason;
-      }
+  for (const snapshot of websiteResult.snapshots) {
+    addSnapshotEvidence(evidenceByUrl, snapshot, input.companyName);
+  }
+  const searchPageSnapshots = await fetchTargetDomainSearchPages(
+    evidenceByUrl,
+    targetDomain,
+    websiteResult.attempted
+  ).catch(() => []);
+  for (const snapshot of searchPageSnapshots) {
+    addSnapshotEvidence(evidenceByUrl, snapshot, input.companyName);
+  }
+
+  const contactOutCandidates = contactOutResult.candidates;
+  if (contactOutResult.warning) warnings.push(contactOutResult.warning);
+
+  if (evidenceByUrl.size === 0 && contactOutCandidates.length === 0) {
+    if (searchOutcomes.length > 0 && searchFailures === searchOutcomes.length) {
+      if (searchFailureReason instanceof TavilySearchError) throw searchFailureReason;
       throw new Error("People search could not reach a public web source. Try again.");
     }
     throw new Error("No public people or team pages were found for this company.");
   }
 
-  const evidence = [...evidenceByUrl.values()].map(({ title, url, content }) => ({
-    title: title.slice(0, 300),
-    url,
-    content: content.slice(0, 2_000)
-  }));
+  const evidenceList = [...evidenceByUrl.values()];
+  const selectedEvidence = selectDiscoveryEvidence(evidenceByUrl, target, targetDomain);
+  let modelCandidates: DiscoveryCandidate[] = [];
+  if (selectedEvidence.length > 0) {
+    const existingLines = existing
+      .slice(0, 80)
+      .map((person) => `${person.fullName}${person.linkedinUrl ? ` (${person.linkedinUrl})` : ""}`);
+    try {
+      const response = await invokeWithModelFallback(input.modelId, (model) =>
+        model.withStructuredOutput(discoveredPeopleSchema).invoke([
+          "You find REAL, CURRENTLY-EMPLOYED people at one specific company from the supplied public evidence.",
+          "Maximize useful coverage: return every real person the evidence supports (up to 16), not just one or two. Include founders, co-founders, C-suite, VPs, heads, directors, managers, recruiters/talent/HR, and relevant engineers/product/design/marketing/sales/operations staff when named in the evidence.",
+          "Prefer decision-makers and people relevant to the user's background, but include additional verified current employees when they are clearly named.",
+          "Do not invent names, roles, companies, locations, or LinkedIn URLs. Only return a person when the supplied evidence names them and connects them to this company.",
+          "STRICT COMPANY IDENTITY (critical): Many unrelated companies share the same or similar names (different domains, countries, or industries — for example different companies called AskVinny vs Vinny). The target is defined by its name AND website domain AND industry/location context below. Include a person ONLY when the evidence clearly shows they work at THIS company now: evidence on the company's own domain, or evidence naming this company (matching domain/industry/location) as their current employer. If evidence could belong to a same-name different company, EXCLUDE them — a missing person is far better than a wrong-company person.",
+          "CURRENT EMPLOYMENT ONLY: exclude former employees, departed/alumni, board members, investors, and advisors. Never describe a past role as current.",
+          "For every person, set `company` to their employer exactly as the evidence states it (or leave it empty only when evidence is on the target company's own domain). Copy `evidenceUrl` EXACTLY from a supplied evidence URL. Copy `linkedinUrl` ONLY if a full linkedin.com/in/<slug> profile URL appears in the supplied evidence; otherwise use null. Set `location` only when the evidence states it.",
+          `Company: ${input.companyName}`,
+          `Company website: ${input.website ?? "unknown"}`,
+          `Industry: ${input.industry ?? "unknown"}`,
+          `Location: ${input.location ?? "unknown"}`,
+          `User's outreach intent: ${input.prompt || "Find the strongest real people to contact for a thoughtful cold email."}`,
+          `User's background: ${JSON.stringify({
+            headline: input.profile.headline,
+            roles: input.profile.roles,
+            skills: input.profile.skills.slice(0, 10),
+            industries: input.profile.industries.slice(0, 5)
+          })}`,
+          existingLines.length > 0
+            ? `Already saved for this company (do NOT return these again; find additional real people): ${existingLines.join("; ")}`
+            : "",
+          `Evidence:\n${JSON.stringify(selectedEvidence)}`,
+          "Return up to 16 people, strongest outreach targets first. If none are clearly supported, return an empty list."
+        ].filter(Boolean).join("\n\n")));
 
-  const response = await invokeWithModelFallback(input.modelId, (model) =>
-    model.withStructuredOutput(discoveredPeopleSchema).invoke([
-    "You identify real senior people at a specific company using only the supplied public web search results.",
-    "Prefer founders, CEOs, CTOs, VPs, heads of engineering/product, HR/people leads, hiring managers, and talent/recruiting leads.",
-    "Do not invent names, roles, or LinkedIn URLs. Only return a person when the supplied evidence names them and connects them to the company.",
-    "STRICT COMPANY IDENTITY (critical): Many different companies share the same or similar names (different domains, countries, or industries — for example several unrelated companies can all be called by the same brand name). The target company is defined by its name AND its website domain AND its industry/location context below. Include a person ONLY if the evidence clearly shows they work at THIS company: the evidence is on the company's own domain, or it names this company (matching domain/industry/location) as their employer. If the evidence could belong to a different company with a similar name, or the employer is ambiguous, EXCLUDE the person — a missing person is better than a wrong-company person.",
-    "For every person, set `company` to their employer exactly as the evidence states it (or leave empty only when the evidence is on the target company's own domain).",
-    "Return the exact evidence URL copied from the supplied results for every person.",
-    "LinkedIn URLs must be real linkedin.com/in profile URLs from the supplied evidence; otherwise use null.",
-    "Do not include personal contact information such as email addresses or phone numbers.",
-    `Company: ${input.companyName}`,
-    `Company website: ${input.website ?? "unknown"}`,
-    `Industry: ${input.industry ?? "unknown"}`,
-    `Location: ${input.location ?? "unknown"}`,
-    `User's outreach intent: ${input.prompt || "Find the best senior people to contact for a thoughtful cold email."}`,
-    `User's background: ${JSON.stringify({
-      headline: input.profile.headline,
-      roles: input.profile.roles,
-      skills: input.profile.skills.slice(0, 8)
-    })}`,
-    `Search results: ${JSON.stringify(evidence)}`,
-    "Return up to 8 people, strongest outreach targets first."
-  ].join("\n\n")));
-
-  const seen = new Set<string>();
-  const people: DiscoveredPerson[] = [];
-  for (const person of response.people) {
-    const verifiedEvidence = evidenceByUrl.get(evidenceKey(person.evidenceUrl));
-    if (!verifiedEvidence) continue;
-    // Strict entity filter: the person's employer (or the evidence
-    // domain) must match THIS company — same-name different companies
-    // are dropped even if the model returned them.
-    if (!personBelongsToCompany(
-      { name: input.companyName, website: input.website },
-      { companyName: person.company, evidenceUrl: verifiedEvidence.url }
-    )) {
-      continue;
+      for (const person of response.people) {
+        const verifiedEvidence = evidenceByUrl.get(evidenceKey(person.evidenceUrl)) ??
+          evidenceList.find((entry) => entry.url === person.evidenceUrl);
+        if (!verifiedEvidence) continue;
+        const suggestedLinkedin = linkedinProfileUrl(person.linkedinUrl);
+        const linkedinUrl = suggestedLinkedin && linkedinUrlSupported(suggestedLinkedin, evidenceList)
+          ? suggestedLinkedin
+          : null;
+        modelCandidates.push({
+          fullName: person.fullName.trim(),
+          position: (person.position ?? "").trim(),
+          company: (person.company ?? "").trim() || undefined,
+          linkedinUrl,
+          evidenceUrl: verifiedEvidence.url,
+          reason: (person.reason ?? "").trim(),
+          location: (person.location ?? "").trim() || undefined,
+          source: "web-search",
+          evidenceContent: `${verifiedEvidence.title} ${verifiedEvidence.content}`.slice(0, 12_000)
+        });
+      }
+    } catch (modelError) {
+      if (contactOutCandidates.length === 0) throw modelError;
+      warnings.push("AI extraction was unavailable, so only ContactOut results are shown.");
     }
-    const linkedinUrl = linkedinProfileUrl(person.linkedinUrl);
-    const key = `${person.fullName.toLowerCase()}|${linkedinUrl ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    people.push({
-      fullName: person.fullName.trim(),
-      position: (person.position ?? "").trim(),
-      company: (person.company ?? "").trim(),
-      linkedinUrl,
-      evidenceUrl: verifiedEvidence.url,
-      reason: (person.reason ?? "").trim()
-    });
   }
-  return people.slice(0, 8);
+
+  const ranked = rankDiscoveryCandidates([...modelCandidates, ...contactOutCandidates], {
+    target,
+    profile: input.profile,
+    existing,
+    excludeExisting: existing.length > 0
+  });
+  const people: DiscoveredPerson[] = ranked.slice(0, MAX_DISCOVERY_PEOPLE).map((candidate) => ({
+    fullName: candidate.fullName,
+    position: candidate.position,
+    company: candidate.company,
+    linkedinUrl: candidate.linkedinUrl,
+    evidenceUrl: candidate.evidenceUrl,
+    reason: candidate.reason,
+    location: candidate.location
+  }));
+  return { people, warnings: [...new Set(warnings)] };
 }
 
 export async function saveDiscoveredContacts(input: {

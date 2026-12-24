@@ -321,7 +321,7 @@ function getContactSourceData(contact: OutreachContact | null): ContactSourceDat
 }
 
 /**
- * Best location to pre-filter a manual ContactOut person search with:
+ * Best location to pre-filter a manual Apollo person search with:
  * the person's own known location (ContactOut snapshot, then the
  * "Role • Location" position suffix), falling back to the company's
  * location. Junk values are filtered out inside the search URL builder.
@@ -666,7 +666,18 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
   function goToPage(next: number) {
     setPage(Math.max(1, Math.min(pageCount, next)));
-    document.getElementById("companies-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    requestAnimationFrame(() => {
+      const list = document.getElementById("companies-list");
+      if (!list) return;
+      const bar = document.querySelector<HTMLElement>(".company-filter-bar");
+      // The list lands below the toolbar once it sticks, so measure from the
+      // toolbar's sticky offset rather than wherever it happens to sit now.
+      const stickyTop = bar ? Number.parseFloat(getComputedStyle(bar).top) || 0 : 0;
+      const offset = bar ? stickyTop + bar.getBoundingClientRect().height + 12 : 84;
+      const top = list.getBoundingClientRect().top + window.scrollY - offset;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
+    });
   }
 
   const selectedContact = detail?.contacts.find((contact) => contact.id === selectedContactId) ?? null;
@@ -756,14 +767,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     try {
       const result = await request<CompanyDetail>(`/research/leads/${encodeURIComponent(leadId)}/discover`, {
         method: "POST",
-        body: JSON.stringify({ modelId: modelId ?? undefined, maxContacts: 6 })
+        body: JSON.stringify({ modelId: modelId ?? undefined, maxContacts: 12 })
       });
       if (activeLeadRef.current !== leadId) return;
       setDetail(result);
       setSelectedContactId(null);
       setDraft(null);
       const warning = result.warnings?.length ? ` ${result.warnings.join(" ")}` : "";
-      setDiscoverNotice(`Found ${result.discovered ?? result.contacts.length} people and ${result.emailsFound ?? 0} emails.${warning}`);
+      setDiscoverNotice(`Found ${result.discovered ?? result.contacts.length} new people and ${result.emailsFound ?? 0} emails.${warning}`);
     } catch (discoverError) {
       if (activeLeadRef.current === leadId) {
         setDetailError(discoverError instanceof Error ? discoverError.message : "Could not find people for this company.");
@@ -1323,7 +1334,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(67,94,58,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(67,94,58,.06)_1px,transparent_1px)] [background-size:28px_28px]" />
           <div className="relative flex flex-wrap items-end justify-between gap-6">
             <div className="min-w-0 max-w-2xl">
-              <p className="eyebrow inline-flex items-center gap-2"><span className="h-px w-6 bg-[#ef8556]" aria-hidden="true" />Company · people · email · follow-up</p>
+              <p className="eyebrow">Company · people · email · follow-up</p>
               <h1 className="page-title mt-1">Companies &amp; outreach</h1>
               <p className="page-subtitle">Open a company to find its senior people from public sources. On Starter and Pro, get verified work emails, write a personalized email from your resume, send it, and schedule the follow-up — all in one place.</p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -1372,12 +1383,12 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 <span className="block break-words text-[13px] font-semibold leading-tight text-neutral-800">{item.title}</span>
                 <span className="block break-words text-[11px] leading-tight text-neutral-500 max-sm:mt-0.5 max-sm:text-[10px]">{item.caption}</span>
               </span>
-              {index < 3 && <Glyph icon={ArrowRight} size={14} className="hidden shrink-0 text-neutral-300 transition-transform duration-200 group-hover:translate-x-0.5 lg:block" />}
+              {index < 3 && <Glyph icon={ArrowRight} size={14} className="hidden shrink-0 text-neutral-300 transition-transform duration-200 group-hover:translate-x-0.5 xl:block" />}
             </div>
           ))}
         </nav>
 
-        <div className="company-status-grid mt-5 grid grid-cols-6 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="company-status-grid mt-5 grid grid-cols-2 gap-3 xl:grid-cols-5">
           {statusFilterCards.map((card, index) => {
             const StatusIcon = card.icon;
             const isActiveFilter = statusFilter === card.key;
@@ -1389,7 +1400,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 style={{ "--reveal-delay": `${index * 55}ms` } as React.CSSProperties}
                 aria-pressed={isActiveFilter}
                 aria-label={`${card.label}: ${card.count} companies${isActiveFilter ? ", filter on — activate to clear" : ""}`}
-                className={`group relative overflow-hidden rounded-2xl border p-4 text-left shadow-sm ring-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg max-sm:p-3.5 ${statusFilterCards.length === 5 ? (index < 3 ? "max-sm:col-span-2" : "max-sm:col-span-3") : ""} ${card.accent} ${isActiveFilter ? "ring-2 ring-[#2a3a24]/75" : ""}`}
+                className={`group relative overflow-hidden rounded-2xl border p-4 text-left shadow-sm ring-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg max-sm:p-3.5 ${card.accent} ${isActiveFilter ? "ring-2 ring-[#2a3a24]/75" : ""}`}
                 onClick={() => {
                   if (card.key === "ALL") setStatusFilter("ALL");
                   else setStatusFilter((current) => current === card.key ? "ALL" : card.key);
@@ -1427,8 +1438,8 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         )}
         {notice && <div className="alert alert-success mt-5" role="status"><p>{notice}</p><button type="button" className="alert-dismiss" onClick={() => setNotice("")}>Dismiss</button></div>}
 
-        <div className="sticky top-[68px] z-30 mt-6 rounded-[22px] border border-[#ddd6c8]/90 bg-[linear-gradient(180deg,rgba(251,248,242,.96),rgba(245,240,230,.92))] p-3.5 shadow-[0_20px_44px_-32px_rgba(31,51,28,.6)] backdrop-blur-xl lg:top-4">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="company-filter-bar sticky top-[68px] z-30 mt-6 rounded-[22px] border border-[#ddd6c8]/90 bg-[linear-gradient(180deg,rgba(251,248,242,.96),rgba(245,240,230,.92))] p-3.5 shadow-[0_20px_44px_-32px_rgba(31,51,28,.6)] backdrop-blur-xl max-sm:p-3 lg:top-4">
+          <div className="flex flex-wrap items-center gap-2.5 max-sm:gap-2">
             <span className="relative min-w-[220px] flex-1 max-sm:min-w-full">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true">
                 <Glyph icon={Search} size={17} />
@@ -1436,7 +1447,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               <label className="sr-only" htmlFor="company-search">Search companies</label>
               <input
                 id="company-search"
-                className="h-12 w-full rounded-2xl border border-[#e4ded2] bg-white pl-10 pr-10 text-sm shadow-[0_8px_18px_-16px_rgba(31,51,28,.5)] outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
+                className="h-12 w-full rounded-2xl border border-[#e4ded2] bg-white pl-10 pr-10 text-sm shadow-[0_8px_18px_-16px_rgba(31,51,28,.5)] outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15 max-sm:!h-11"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search name, industry"
@@ -1452,14 +1463,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 </button>
               )}
             </span>
-            <span className="relative max-sm:flex-1">
+            <span className="relative min-w-0 max-sm:flex-1">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4f6e44]" aria-hidden="true">
                 <Glyph icon={SlidersHorizontal} size={15} />
               </span>
               <label className="sr-only" htmlFor="company-status-filter">Filter by status</label>
               <BrandSelect
                 id="company-status-filter"
-                className="field-input !h-12 w-full !pl-10 sm:w-auto"
+                className="field-input !h-12 w-full !pl-10 sm:w-auto max-sm:!h-11"
                 value={statusFilter}
                 onChange={(next) => {
                   if (isStatusFilter(next)) setStatusFilter(next);
@@ -1470,14 +1481,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 ]}
               />
             </span>
-            <span className="relative max-sm:flex-1">
+            <span className="relative min-w-0 max-sm:flex-1">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b4522f]" aria-hidden="true">
                 <Glyph icon={ArrowUpDown} size={14} />
               </span>
               <label className="sr-only" htmlFor="company-sort">Sort companies</label>
               <BrandSelect
                 id="company-sort"
-                className="field-input !h-12 w-full !pl-10 sm:w-auto"
+                className="field-input !h-12 w-full !pl-10 sm:w-auto max-sm:!h-11"
                 value={sortBy}
                 onChange={(next) => {
                   if (next === "match" || next === "recent" || next === "name") setSortBy(next);
@@ -1489,7 +1500,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 ]}
               />
             </span>
-            <span className="ml-auto text-[13px] font-semibold tabular-nums text-[#4f5a47] max-sm:w-full max-sm:text-right" aria-live="polite">
+            <span className="company-filter-count ml-auto text-[13px] font-semibold tabular-nums text-[#4f5a47] max-sm:w-full max-sm:text-right max-sm:text-[11px]" aria-live="polite">
               {loading
                 ? "Loading your companies…"
                 : `Showing ${filteredLeads.length === 0 ? 0 : (currentPage - 1) * COMPANIES_PER_PAGE + 1}–${Math.min(currentPage * COMPANIES_PER_PAGE, filteredLeads.length)} of ${filteredLeads.length} ${filteredLeads.length === 1 ? "company" : "companies"}`}
@@ -1572,7 +1583,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             )}
           </div>
         ) : (
-          <ul id="companies-list" className="mt-4 grid scroll-mt-20 md:scroll-mt-6 max-sm:scroll-mt-[248px] grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <ul id="companies-list" className="mt-4 grid scroll-mt-20 md:scroll-mt-6 max-sm:scroll-mt-[220px] grid-cols-1 gap-3.5 lg:grid-cols-2">
             {pagedLeads.map((lead, index) => {
               const intel = lead.enrichment ?? null;
               const metaItems = [
@@ -1600,7 +1611,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {metaItems.map((item) => (
-                          <span key={item.label} className="inline-flex items-center gap-1 rounded-lg border border-[#ebe5d9] bg-[#faf7f1] px-2 py-1 text-[10px] font-medium leading-none text-[#5c584c]">
+                          <span key={item.label} className="company-meta-chip inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#ebe5d9] bg-[#faf7f1] px-2 py-1 text-[10px] font-medium leading-none text-[#5c584c]">
                             <Glyph icon={item.icon} size={11} className="text-[#7a7465]" /> {item.label}
                           </span>
                         ))}
@@ -1682,7 +1693,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                   </div>
                   <CompanyEvidence evidence={lead.evidence} />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ece6da] bg-[linear-gradient(180deg,#fdfbf7,#f8f3ea)] px-5 py-3">
+                <div className="company-card-footer flex flex-wrap items-center justify-between gap-2 border-t border-[#ece6da] bg-[linear-gradient(180deg,#fdfbf7,#f8f3ea)] px-5 py-3">
                   <span className="relative inline-flex items-center gap-1.5 shrink-0">
                     <BrandSelect
                       aria-label={`Status for ${lead.name}`}
@@ -1702,7 +1713,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     disabled={openingLeadId === lead.id}
                     aria-busy={openingLeadId === lead.id}
                     aria-label={openingLeadId === lead.id ? `Opening ${lead.name}…` : `Find people and email at ${lead.name}`}
-                    className="btn-primary btn-sm shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition hover:shadow-[0_16px_32px_-14px_rgba(26,24,19,.75)] active:scale-[.97] max-sm:min-h-11 max-sm:flex-1 max-sm:justify-center"
+                    className="company-card-cta btn-primary btn-sm shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition hover:shadow-[0_16px_32px_-14px_rgba(26,24,19,.75)] active:scale-[.97] max-sm:min-h-11 max-sm:flex-1 max-sm:justify-center"
                   >
                     {openingLeadId === lead.id ? (
                       <>
@@ -2010,7 +2021,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                       <div className="min-w-0 sm:flex-1">
                         <p className="font-mono text-[9px] font-medium tracking-[.14em] text-neutral-500">STEP 3</p>
                         <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em]">People &amp; work emails</h3>
-                        <p className="mt-1 text-xs leading-5 text-neutral-500">A research agent finds founders, executives, and senior team members from public sources. Starter and Pro then use ContactOut to resolve verified work emails.</p>
+                        <p className="mt-1 text-xs leading-5 text-neutral-500">A research agent finds founders, executives, senior team members, relevant role matches, recruiters and hiring managers from company team pages, public web results and LinkedIn. Starter and Pro then use ContactOut to resolve verified work emails.</p>
                       </div>
                       <button
                         type="button"
@@ -2122,7 +2133,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         </p>
                         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
                           <span className="text-[11px] text-neutral-500">Or search manually:</span>
-                          <a href={contactOutCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
+                          <a href={contactOutCompanySearchUrl(detail.lead.name)} target="_blank" rel="noreferrer" title={`Search ${detail.lead.name} on ContactOut without a location filter`} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
                             ContactOut · {detail.lead.name} <Glyph icon={ExternalLink} size={10} />
                           </a>
                           <a href={apolloCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
@@ -2196,7 +2207,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       href={contactOutPersonSearchUrl(contact.fullName, detail.lead.name, contactSearchLocation(contact, detail.lead.location))}
                                       target="_blank"
                                       rel="noreferrer"
-                                      title={`Search ${contact.fullName} on ContactOut — filtered by name, company and location`}
+                                      title={`Search ${contact.fullName} on ContactOut — name-only, no company/location filter`}
                                       className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 transition hover:border-[#8fae78] hover:bg-[#eaf2e2] max-sm:ml-0 max-sm:flex-1 max-sm:justify-center"
                                     >
                                       ContactOut <Glyph icon={ExternalLink} size={10} />
@@ -2268,7 +2279,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                           Open the company search on ContactOut or Apollo, then paste the address you find onto the person’s card (or into the composer) and we’ll save it and draft straight away.
                         </p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          <a href={contactOutCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
+                          <a href={contactOutCompanySearchUrl(detail.lead.name)} target="_blank" rel="noreferrer" title={`Search ${detail.lead.name} on ContactOut without a location filter`} className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
                             ContactOut · {detail.lead.name} <Glyph icon={ExternalLink} size={10} />
                           </a>
                           <a href={apolloCompanySearchUrl(detail.lead.name, detail.lead.location)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-semibold text-neutral-700 ring-1 ring-inset ring-neutral-200 transition hover:ring-[#8fae78]">
@@ -2651,12 +2662,15 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                     <p className="mt-2 text-[11px] leading-4 text-amber-800">Demo/sandbox key connected — lookups return sample data.</p>
                                   )}
                                   <div className="mt-3 border-t border-neutral-100 pt-3">
-                                    <p className="text-[11px] font-medium text-neutral-700">Or search manually with your ContactOut / Apollo credits — both open pre-filtered by name, company and location:</p>
+                                    <p className="text-[11px] font-medium text-neutral-700">Or search manually with your ContactOut / Apollo credits — ContactOut opens a name-only search; Apollo opens filtered by name, company and location:</p>
                                     <div className="mt-2 flex flex-wrap gap-1.5">
-                                      <a href={contactOutPersonSearchUrl(selectedContact.fullName, detail.lead.name, contactSearchLocation(selectedContact, detail.lead.location))} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">
+                                      <a href={contactOutPersonSearchUrl(selectedContact.fullName, detail.lead.name, contactSearchLocation(selectedContact, detail.lead.location))} target="_blank" rel="noreferrer" title={`Search ${selectedContact.fullName} on ContactOut — name only`} className="btn-secondary btn-sm">
                                         ContactOut <Glyph icon={ExternalLink} size={11} />
                                       </a>
-                                      <a href={apolloPeopleSearchUrl(selectedContact.fullName, detail.lead.name, contactSearchLocation(selectedContact, detail.lead.location))} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">
+                                      <a href={contactOutCompanySearchUrl(detail.lead.name)} target="_blank" rel="noreferrer" title={`Search ${detail.lead.name} on ContactOut without a location filter`} className="btn-secondary btn-sm">
+                                        ContactOut · company <Glyph icon={ExternalLink} size={11} />
+                                      </a>
+                                      <a href={apolloPeopleSearchUrl(selectedContact.fullName, detail.lead.name, contactSearchLocation(selectedContact, detail.lead.location))} target="_blank" rel="noreferrer" title={`Search ${selectedContact.fullName} on Apollo`} className="btn-secondary btn-sm">
                                         Apollo <Glyph icon={ExternalLink} size={11} />
                                       </a>
                                     </div>

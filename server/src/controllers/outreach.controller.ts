@@ -31,7 +31,7 @@ const detailNamespace = (leadId: string) => `lead-detail:${leadId}`;
 
 const discoverSchema = z.object({
   modelId: z.string().trim().min(1).max(120).optional(),
-  maxContacts: z.number().int().min(1).max(8).default(6)
+  maxContacts: z.number().int().min(1).max(16).default(12)
 }).strict();
 
 const draftSchema = z.object({
@@ -157,16 +157,22 @@ export const discoverContacts: RequestHandler = async (req, res, next) => {
     }
 
     const modelId = await resolveOutreachModelId(userId, leadId.data, input.data.modelId ?? detail.modelId);
-    let people;
+    const apiKey = (await hasPremiumAccess(userId)) ? await getContactOutKey(userId) : null;
+    let discovery;
     try {
-      people = await discoverCompanyPeople({
+      discovery = await discoverCompanyPeople({
         companyName: lead.name,
         website: lead.website,
         industry: lead.industry,
         location: lead.location,
         prompt: detail.prompt,
         profile,
-        modelId
+        modelId,
+        existing: detail.contacts.map((contact) => ({
+          fullName: contact.fullName,
+          linkedinUrl: contact.linkedinUrl
+        })),
+        contactOutKey: apiKey
       });
     } catch (error) {
       if (error instanceof TavilySearchError) {
@@ -179,18 +185,31 @@ export const discoverContacts: RequestHandler = async (req, res, next) => {
       return;
     }
 
+    const people = discovery.people;
     if (people.length === 0) {
+      if (detail.contacts.length > 0) {
+        res.json({
+          ...detail,
+          discovered: 0,
+          emailsFound: 0,
+          warnings: [...new Set([
+            ...discovery.warnings,
+            "No new people were found beyond the contacts already saved for this company."
+          ])]
+        });
+        return;
+      }
       res.status(404).json({ error: "No named people were verified from public sources for this company. Try another company or search again later." });
       return;
     }
 
-    const apiKey = (await hasPremiumAccess(userId)) ? await getContactOutKey(userId) : null;
+    const selectedPeople = people.slice(0, input.data.maxContacts);
     const saved = await saveDiscoveredContacts({
       userId,
       leadId: leadId.data,
       companyName: lead.name,
       website: lead.website,
-      people: people.slice(0, input.data.maxContacts),
+      people: selectedPeople,
       apiKey
     });
     const updated = await getCompanyOutreachDetail(userId, leadId.data);
@@ -198,9 +217,9 @@ export const discoverContacts: RequestHandler = async (req, res, next) => {
     await bumpCacheVersion("contacts", userId);
     res.json({
       ...updated,
-      discovered: people.slice(0, input.data.maxContacts).length,
+      discovered: selectedPeople.length,
       emailsFound: saved.emailsFound,
-      warnings: saved.warnings
+      warnings: [...new Set([...discovery.warnings, ...saved.warnings])]
     });
   } catch (error) {
     next(error);

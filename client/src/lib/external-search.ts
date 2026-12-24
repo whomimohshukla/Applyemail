@@ -8,11 +8,11 @@
  * ContactOut dashboard search parameters (the shape ContactOut's own
  * preset links use, e.g. /dashboard/search?company=Google&location=India):
  *   nm=<full name>, company=<company name>, location=<place>, page=1
- * We apply ONLY those three exact-person filters — name, company and
- * location — never seniority/function/skills/title/etc., so the search
- * lands on the right person without over-narrowing. Apollo gets the same
- * treatment in its hash routes: keywords (name + company) plus the
- * structured person_locations[] / organization_locations[] filters.
+ * Person lookup is deliberately NAME-ONLY (`nm`): forcing company/location
+ * either zeroes out results or lets ContactOut's fuzzy company match return
+ * unrelated same-name companies ("AskVinny" → "Vinny"). Company lookup uses
+ * the company filter without a location so it doesn't over-narrow. Apollo
+ * gets the name + company keywords plus structured location filters.
  */
 
 const GENERIC_NAME_TOKENS = new Set([
@@ -31,7 +31,7 @@ function usablePersonName(fullName: string): string {
 }
 
 /**
- * Only real places may filter ContactOut's Location box. Values like
+ * Only real places may filter a manual Apollo search. Values like
  * "Remote-friendly" (stored on some leads) would zero out every result,
  * so they — and other non-places — are dropped.
  */
@@ -50,42 +50,37 @@ function usableCompany(companyName?: string | null): string {
 }
 
 /**
- * ContactOut people search filtered to the exact person: name (nm) +
- * company + location only. Missing/unknown values are simply omitted so
- * the search still lands as close as the data allows.
+ * ContactOut people search prefilled with the person's name only (`nm`).
+ * No company or location filters: those either zero out valid results or let
+ * ContactOut's fuzzy company match pull in unrelated same-name companies.
+ * Falls back to the company-only search when there is no usable name.
  */
 export function contactOutPersonSearchUrl(
   fullName: string,
   companyName?: string | null,
   location?: string | null
 ): string {
-  const params = new URLSearchParams({ login: "success", page: "1" });
   const name = usablePersonName(fullName);
-  if (name) params.set("nm", name);
-  const company = usableCompany(companyName);
-  if (company) params.set("company", company);
-  const place = usableLocation(location);
-  if (place) params.set("location", place);
+  if (!name) return contactOutCompanySearchUrl(companyName ?? "", location);
+  const params = new URLSearchParams({ login: "success", page: "1", nm: name });
   return `https://contactout.com/dashboard/search?${params.toString()}`;
 }
 
-export function contactOutCompanySearchUrl(companyName: string, location?: string | null): string {
+/** Company-only ContactOut search (no location filter so it isn't over-narrowed). */
+export function contactOutCompanySearchUrl(companyName: string, _location?: string | null): string {
   const params = new URLSearchParams({ login: "success", page: "1" });
   const company = usableCompany(companyName);
   if (company) params.set("company", company);
-  const place = usableLocation(location);
-  if (place) params.set("location", place);
   return `https://contactout.com/dashboard/search?${params.toString()}`;
 }
 
 /**
- * Apollo people search, filtered to the exact person the same way as
- * ContactOut — name + company + location only. Apollo has no free-text
- * company filter in people search (its Company filter selects internal
- * organization IDs), so name and company ride in `keywords` (Apollo
- * matches them across person/company fields), while location uses the
- * structured `person_locations[]` filter. Brackets stay literal to match
- * Apollo's own shared-link shape.
+ * Apollo people search, filtered to the exact person: name + company +
+ * location. Apollo has no free-text company filter in people search (its
+ * Company filter selects internal organization IDs), so name and company
+ * ride in `keywords` (Apollo matches them across person/company fields),
+ * while location uses the structured `person_locations[]` filter. Brackets
+ * stay literal to match Apollo's own shared-link shape.
  */
 export function apolloPeopleSearchUrl(
   fullName: string,

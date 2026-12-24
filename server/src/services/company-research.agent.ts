@@ -81,10 +81,14 @@ export function getResearchSynthesisErrorMessage(error: ResearchSynthesisError) 
  * Single-query helper used by people-discovery. Routes through the failover
  * chain so it inherits TinyFish → Steel → Tavily resilience.
  */
-export async function searchTavily(query: string): Promise<SearchEvidence[]> {
+export async function searchTavily(
+  query: string,
+  options: { limit?: number; page?: number; purpose?: string } = {}
+): Promise<SearchEvidence[]> {
   const outcome = await searchWeb(query, {
-    limit: 8,
-    purpose: "Find senior decision-makers and verified contact details so the user can send a personal outreach email."
+    limit: options.limit ?? 8,
+    purpose: options.purpose ?? "Find senior decision-makers and verified contact details so the user can send a personal outreach email.",
+    ...(options.page ? { page: options.page } : {})
   });
   return outcome.results;
 }

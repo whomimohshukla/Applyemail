@@ -1469,6 +1469,7 @@ export interface ContactOutPeopleSearchParams {
   seniority?: string[];
   location?: string[];
   pageSize?: number;
+  page?: number;
   revealInfo?: boolean;
 }
 
@@ -1479,8 +1480,9 @@ export async function searchPeople(
   apiKey: string,
   params: ContactOutPeopleSearchParams
 ): Promise<ContactOutPerson[]> {
+  const requestedPage = Number.isFinite(params.page) ? Math.trunc(params.page ?? 1) : 1;
   const body: JsonObject = {
-    page: 1,
+    page: Math.min(50, Math.max(1, requestedPage)),
     page_size: Math.min(Math.max(params.pageSize ?? 10, 1), 25),
     include_related_job_titles: true,
     reveal_info: params.revealInfo === true,

@@ -370,18 +370,53 @@ export type PublicPageSnapshot = {
   title: string;
   description: string;
   text: string;
+  /** Same-domain navigational links found on the page (never cross-domain). */
+  links: string[];
 };
 
+const SKIP_LINK_EXTENSION = /\.(?:png|jpe?g|gif|webp|svg|ico|css|js|mjs|cjs|json|xml|pdf|zip|rar|mp4|webm|mp3|wav|woff2?|ttf|eot|map)(?:$|[?#])/i;
+
+function extractInternalLinks(html: string, baseUrl: URL, registrable: string): string[] {
+  const links = new Set<string>();
+  const seen = new Set<string>();
+  const baseHref = baseUrl.href.replace(/\/$/, "");
+  const anchorPattern = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+  let match: RegExpExecArray | null;
+  while ((match = anchorPattern.exec(html)) !== null && links.size < 80) {
+    const raw = decodeBasicHtmlEntities((match[1] ?? match[2] ?? match[3] ?? "").trim());
+    if (!raw || raw.startsWith("#") || /^(?:mailto|tel|javascript|data):/i.test(raw)) continue;
+    let url: URL;
+    try {
+      url = new URL(raw, baseUrl);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+    if (url.username || url.password) continue;
+    if (registrableDomain(url.hostname) !== registrable) continue;
+    if (SKIP_LINK_EXTENSION.test(url.pathname)) continue;
+    const href = url.href.replace(/\/$/, "");
+    if (!href || href === baseHref || seen.has(href)) continue;
+    seen.add(href);
+    links.add(url.href);
+  }
+  return [...links];
+}
+
 /**
- * Fetch a public, SSRF-safe snapshot of a company homepage for Lead Finder.
- * Only the title, meta description and a short plain-text excerpt are kept;
+ * Fetch a public, SSRF-safe snapshot of a company page for discovery.
+ * Only the title, meta description and a plain-text excerpt are kept;
  * full HTML never leaves this function.
  */
-export async function fetchPublicPageSnapshot(candidate: string): Promise<PublicPageSnapshot | null> {
+export async function fetchPublicPageSnapshot(
+  candidate: string,
+  options: { maxChars?: number; exactUrl?: boolean } = {}
+): Promise<PublicPageSnapshot | null> {
   const url = parseCandidate(candidate);
   if (!url) return null;
   const registrable = registrableDomain(url.hostname);
   if (!registrable || DIRECTORY_HOSTS.has(registrable)) return null;
+  const textLimit = Math.min(Math.max(options.maxChars ?? 2_400, 400), 12_000);
   try {
     const { response, finalUrl } = await fetchPublicHtml(url);
     if (!response.ok) return null;
@@ -390,15 +425,22 @@ export async function fetchPublicPageSnapshot(candidate: string): Promise<Public
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
     if (contentType && !contentType.includes("text/html") && !contentType.includes("text/plain")) return null;
     const html = (await response.text()).slice(0, 300_000);
+    const outputUrl = options.exactUrl ? finalUrl.href : finalUrl.origin;
     if (contentType.includes("text/plain")) {
       const text = decodeBasicHtmlEntities(html).replace(/\s+/g, " ").trim();
-      return { url: finalUrl.origin, title: "", description: "", text: text.slice(0, 2_400) };
+      return { url: outputUrl, title: "", description: "", text: text.slice(0, textLimit), links: [] };
     }
     const title = decodeBasicHtmlEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim()).slice(0, 220);
     const description = (metaContent(html, "og:description") || metaContent(html, "description")).slice(0, 600);
-    const text = stripHtmlToText(html).slice(0, 2_400);
+    const text = stripHtmlToText(html).slice(0, textLimit);
     if (!title && !description && !text) return null;
-    return { url: finalUrl.origin, title, description, text };
+    return {
+      url: outputUrl,
+      title,
+      description,
+      text,
+      links: extractInternalLinks(html, finalUrl, registrable)
+    };
   } catch {
     return null;
   }
