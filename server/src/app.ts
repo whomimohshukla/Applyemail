@@ -147,6 +147,17 @@ app.use((error: unknown, req: express.Request, res: express.Response, next: expr
     res.status(503).json({ error: "A required service is temporarily unreachable. Please retry in a moment." });
     return;
   }
+  // Neon pooler exhaustion/suspension surfaces as a Prisma pool timeout
+  // (P2024 / "Timed out fetching a new connection") — also temporary and
+  // retryable, not a 500-worthy bug in the request itself.
+  const message = typeof error === "object" && error !== null && "message" in error
+    ? String((error as { message?: unknown }).message ?? "")
+    : "";
+  if (code === "P2024" || message.includes("Timed out fetching a new connection") || message.includes("connection pool")) {
+    res.setHeader("Retry-After", "10");
+    res.status(503).json({ error: "The database is busy or waking up. Please retry in a moment." });
+    return;
+  }
   res.status(500).json({ error: "An unexpected server error occurred" });
 });
 
