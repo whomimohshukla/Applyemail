@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import {
   LOADER_START_EVENT,
   LOADER_STOP_EVENT,
@@ -29,16 +28,6 @@ const LOADER_DELAY_MS = 250;
 /** Once shown, keep it visible at least this long so it doesn't flash. */
 const LOADER_MIN_VISIBLE_MS = 500;
 
-const KIND_META: Record<
-  ToastKind,
-  { icon: typeof CheckCircle2; label: string }
-> = {
-  success: { icon: CheckCircle2, label: "Success" },
-  error: { icon: AlertCircle, label: "Something went wrong" },
-  warning: { icon: AlertTriangle, label: "Heads up" },
-  info: { icon: Info, label: "Notice" }
-};
-
 function ToastCard({
   item,
   onExpire
@@ -48,7 +37,6 @@ function ToastCard({
 }) {
   const [hovering, setHovering] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
-  const [progress, setProgress] = useState(1);
   const deadlineRef = useRef<number>(Date.now() + item.duration);
   const remainingRef = useRef<number>(item.duration);
   const expireRef = useRef(onExpire);
@@ -61,26 +49,25 @@ function ToastCard({
       return;
     }
     deadlineRef.current = Date.now() + remainingRef.current;
-    const tick = () => {
-      const left = deadlineRef.current - Date.now();
-      remainingRef.current = Math.max(0, left);
-      setProgress(Math.max(0, left / item.duration));
-      if (left <= 0) {
-        window.clearInterval(timer);
-        expireRef.current(item.id);
-      }
+    const timer = window.setTimeout(() => expireRef.current(item.id), remainingRef.current);
+    return () => {
+      remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
+      window.clearTimeout(timer);
     };
-    const timer = window.setInterval(tick, 50);
-    return () => window.clearInterval(timer);
   }, [paused, item.duration, item.id]);
 
-  const meta = KIND_META[item.kind];
-  const Icon = meta.icon;
+  const dismiss = () => {
+    if (item.leaving) return;
+    onExpire(item.id);
+  };
 
   return (
     <div
       role={item.kind === "error" ? "alert" : "status"}
+      aria-atomic="true"
       data-kind={item.kind}
+      tabIndex={0}
+      aria-keyshortcuts="Enter Space Escape"
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
       onFocusCapture={() => setFocusWithin(true)}
@@ -89,36 +76,20 @@ function ToastCard({
           setFocusWithin(false);
         }
       }}
+      onClick={dismiss}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " " || event.key === "Escape") {
+          event.preventDefault();
+          dismiss();
+        }
+      }}
       className={`toast-card ${item.leaving ? "toast-leaving" : ""}`}
     >
-      <div className="flex items-start gap-3 px-4 py-3.5 pl-[18px]">
-        <span className="toast-icon" aria-hidden="true">
-          <Icon size={18} strokeWidth={2.05} />
-        </span>
-        <span className="min-w-0 flex-1 pt-0.5">
-          <span className="toast-kind">{meta.label}</span>
-          <span className="toast-message">{item.message}</span>
-          {item.description && (
-            <span className="toast-desc">{item.description}</span>
-          )}
-        </span>
-        <button
-          type="button"
-          onClick={() => onExpire(item.id)}
-          aria-label="Dismiss notification"
-          className="toast-close"
-        >
-          <X size={14} strokeWidth={2.2} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="toast-progress" aria-hidden="true">
-        <span
-          style={{
-            transform: `scaleX(${Math.max(0, Math.min(1, progress))})`,
-            transition: paused ? "none" : undefined
-          }}
-        />
-      </div>
+      <span className="toast-message">{item.message}</span>
+      {item.description && (
+        <span className="toast-desc">{item.description}</span>
+      )}
+      <span className="sr-only"> Press Enter or click to dismiss.</span>
     </div>
   );
 }
@@ -138,6 +109,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [loaderVisible, setLoaderVisible] = useState(false);
   const [loaderFading, setLoaderFading] = useState(false);
   const nextId = useRef(0);
+  const leavingIds = useRef<Set<number>>(new Set());
   const loaderCount = useRef(0);
   const loaderShowTimer = useRef<number | null>(null);
   const loaderHideTimer = useRef<number | null>(null);
@@ -145,10 +117,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const loaderVisibleRef = useRef(false);
 
   const dismissToast = useCallback((id: number) => {
+    if (leavingIds.current.has(id)) return;
+    leavingIds.current.add(id);
     setToasts((current) => current.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
     window.setTimeout(() => {
+      leavingIds.current.delete(id);
       setToasts((current) => current.filter((item) => item.id !== id));
-    }, 230);
+    }, 180);
   }, []);
 
   useEffect(() => {
@@ -252,11 +227,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       )}
       {children}
       {createPortal(
-        <div className="toast-stack" aria-label="Notifications">
+        <section className="toast-stack" aria-label="Notifications">
           {toasts.map((item) => (
             <ToastCard key={item.id} item={item} onExpire={dismissToast} />
           ))}
-        </div>,
+        </section>,
         document.body
       )}
     </>
