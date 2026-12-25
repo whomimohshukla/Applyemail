@@ -4,7 +4,6 @@ import {
   Ban,
   Building2,
   CalendarClock,
-  Check,
   CheckCheck,
   ChevronDown,
   ChevronRight,
@@ -328,13 +327,13 @@ function ConversationRow({
           <span className="mt-0.5 block break-words text-[11.5px] leading-4 text-neutral-500">
             {[companyName, conversation.contact.position].filter(Boolean).join(" · ") || "Direct email"}
           </span>
-          <span className="mt-2 line-clamp-1 block text-[12.5px] font-semibold text-neutral-800 [overflow-wrap:anywhere]">
+          <span className="mt-1.5 line-clamp-1 block text-[12.5px] font-semibold text-neutral-800 [overflow-wrap:anywhere]">
             {conversation.subject}
           </span>
-          <span className="mt-1 line-clamp-2 block text-[11.5px] leading-[1.5] text-neutral-500 [overflow-wrap:anywhere]">
+          <span className="mt-0.5 line-clamp-1 block text-[11px] leading-[1.45] text-neutral-500 [overflow-wrap:anywhere]">
             {conversationPreview(conversation)}
           </span>
-          <span className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-black/[.05] pt-2.5">
+          <span className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-black/[.05] pt-2">
             <InboxStatusPill conversation={conversation} />
             {conversation.resumeAttached && (
               <span className="fu-pill fu-pill--muted">
@@ -796,6 +795,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
   const [replyComposer, setReplyComposer] = useState<ReplyComposerState | null>(null);
   const threadRequestRef = useRef(0);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const inboxRef = useRef<HTMLDivElement | null>(null);
 
   const loadInbox = useCallback(async (refresh = false) => {
     setLoadingInbox(true);
@@ -858,6 +858,18 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
     void loadThread(selectedId);
   }, [selectedId, loadThread]);
 
+  // Selecting a conversation lifts the inbox into view so the thread fills the
+  // screen instead of leaving the user to scroll past the page header.
+  useEffect(() => {
+    if (!selectedId) return;
+    const el = inboxRef.current;
+    if (!el) return;
+    const stickyTop = window.matchMedia("(min-width: 1024px)").matches ? 12 : 76;
+    const target = el.getBoundingClientRect().top + window.scrollY - stickyTop;
+    if (Math.abs(window.scrollY - target) < 8) return;
+    window.scrollTo({ top: target, behavior: "smooth" });
+  }, [selectedId]);
+
   // "/" jumps straight to search from anywhere on this page; Escape clears it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -871,19 +883,6 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [composer, replyComposer, confirmAction]);
-
-  // On phones, tapping a conversation swaps the list for the thread further
-  // down the page. Bring the conversation panel into view once it exists and
-  // again when the thread content expands it.
-  const loadedThreadId = thread?.conversation.id ?? null;
-  useEffect(() => {
-    if (!selectedId || typeof window === "undefined" || window.innerWidth >= 1024) return;
-    const panel = document.getElementById("followup-conversations");
-    if (!panel) return;
-    const target = panel.getBoundingClientRect().top + window.scrollY - 84;
-    if (Math.abs(window.scrollY - target) < 6) return;
-    window.scrollTo({ top: target, behavior: "smooth" });
-  }, [selectedId, loadedThreadId]);
 
   const conversations = inbox?.conversations ?? [];
   const totals = useMemo(() => summarize(conversations), [conversations]);
@@ -1255,47 +1254,32 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
   return (
     <>
       <main className="workspace-ui app-aurora min-h-screen pb-24 text-neutral-900 sm:pb-0">
-        <section className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <section className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-5">
           <div className="relative overflow-hidden rounded-[28px] border border-[#e5e1d7] bg-white shadow-[0_24px_60px_-44px_rgba(26,24,19,.5)]">
             <div className="flex h-1 w-full" aria-hidden="true">
               <span className="h-full w-1/2 bg-[#26a665]" />
               <span className="h-full w-1/4 bg-[#fcd571]" />
               <span className="h-full w-1/4 bg-[#f55b43]" />
             </div>
-            <div className="flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:p-8">
+            <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between lg:px-6 lg:py-5">
               <div className="min-w-0">
-                <div className="flex items-center gap-2.5">
-                  <LogoMark size={28} tone="dark" />
-                  <p className="eyebrow !text-[11px]">Follow-up inbox</p>
+                <div className="flex items-center gap-2">
+                  <LogoMark size={24} tone="dark" />
+                  <p className="eyebrow !text-[10.5px]">Follow-up inbox</p>
                 </div>
-                <h1 className="page-title !mt-4">Follow-ups</h1>
-                <p className="page-subtitle max-w-2xl">
-                  Every sent email in one calm, Gmail-style thread. Check whether a follow-up is scheduled or sent, plan one from the original email, and reply in the same thread when someone writes back.
+                <h1 className="page-title !mt-2">Follow-ups</h1>
+                <p className="page-subtitle mt-1 max-w-2xl !text-[12.5px] !leading-5">
+                  Every sent email in one calm thread — check whether a follow-up is scheduled or sent, plan one from the original email, and reply in the same thread when someone writes back.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {[
-                    "One thread per person",
-                    "Auto-cancels on reply",
-                    "Reply in-thread"
-                  ].map((label) => (
-                    <span
-                      key={label}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#e6dfd2] bg-[#fcf9f4] px-2.5 py-1 text-[11px] font-medium text-[#5b574d]"
-                    >
-                      <Check size={12} className="text-[#27a55a]" aria-hidden="true" />
-                      {label}
-                    </span>
-                  ))}
-                </div>
               </div>
-              <div className="flex shrink-0 flex-col gap-3 lg:items-end">
+              <div className="flex shrink-0 flex-col gap-2.5 lg:items-end">
                 <div className="followup-hero-actions flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => navigate("/sent")}
-                    className="btn-ghost !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center"
+                    className="btn-ghost btn-sm !min-h-10 max-sm:flex-1 max-sm:justify-center"
                   >
-                    <Glyph icon={Mail} size={15} /> Sent history
+                    <Glyph icon={Mail} size={14} /> Sent history
                   </button>
                   <button
                     type="button"
@@ -1304,9 +1288,9 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       if (selectedId) void loadThread(selectedId);
                     }}
                     disabled={loadingInbox}
-                    className="btn-primary !min-h-11 !text-sm max-sm:flex-1 max-sm:justify-center disabled:opacity-60"
+                    className="btn-primary btn-sm !min-h-10 max-sm:flex-1 max-sm:justify-center disabled:opacity-60"
                   >
-                    <Glyph icon={RefreshCw} size={15} className={loadingInbox ? "animate-spin" : ""} /> Refresh
+                    <Glyph icon={RefreshCw} size={14} className={loadingInbox ? "animate-spin" : ""} /> Refresh
                   </button>
                 </div>
                 <p className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#e6dfd2] bg-[#fcf9f4] px-2.5 py-1 text-[11px] text-[#5b574d]">
@@ -1369,7 +1353,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
             </div>
           )}
 
-          <div className="mt-5 rounded-2xl border border-[#e5e1d7] bg-white p-3 shadow-[0_1px_2px_rgba(26,24,19,.03)] sm:p-4">
+          <div className="mt-4 rounded-2xl border border-[#e5e1d7] bg-white p-2.5 shadow-[0_1px_2px_rgba(26,24,19,.03)] sm:p-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <label className="relative block w-full sm:max-w-md">
                 <span className="sr-only">Search follow-ups</span>
@@ -1404,7 +1388,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </label>
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {inbox && (
-                  <p className="text-[11px] leading-5 text-neutral-500 sm:text-right">
+                  <p className="hidden text-[11px] leading-5 text-neutral-500 sm:block sm:text-right">
                     {totals.all} {totals.all === 1 ? "email" : "emails"} · {totals.scheduled} scheduled · {totals.sent} follow-up{totals.sent === 1 ? "" : "s"} sent · {totals.replied} replied{totals.bounced > 0 ? ` · ${totals.bounced} bounced` : ""}
                   </p>
                 )}
@@ -1420,8 +1404,8 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </div>
             </div>
 
-            <div className="followup-filter-pills mt-3 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2" role="tablist" aria-label="Filter follow-ups">
-              {filterDefinitions.map((item, index) => {
+            <div className="followup-filter-pills mt-2 flex gap-2 overflow-x-auto pb-0.5 max-sm:-mx-1 max-sm:px-1" role="tablist" aria-label="Filter follow-ups">
+              {filterDefinitions.map((item) => {
                 const count = item.key === "all"
                   ? totals.all
                   : item.key === "needs_follow_up"
@@ -1443,7 +1427,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(item.key)}
-                    className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition max-sm:w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[11.5px] ${filterDefinitions.length % 2 === 1 && index === filterDefinitions.length - 1 ? "max-sm:col-span-2" : ""} ${
+                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition max-sm:min-h-8 max-sm:px-3 max-sm:text-[11.5px] ${
                       active
                         ? "border-[#17150f] bg-[#17150f] text-white"
                         : "border-[#dcd5c8] bg-white text-neutral-600 hover:border-[#26a665] hover:text-neutral-900"
@@ -1492,9 +1476,9 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </div>
             </div>
           ) : (
-            <div id="followup-conversations" className="fu-pane mt-5 scroll-mt-24">
-              <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(320px,390px)_minmax(0,1fr)]">
-                <div className={`fu-list-pane border-[#eeebe4] lg:border-r ${selectedId ? "max-lg:hidden" : ""}`}>
+            <div id="followup-conversations" ref={inboxRef} className="fu-pane mt-4">
+              <div className="fu-pane-grid">
+                <div className={`fu-list-pane border-[#eeebe4] lg:border-r ${selectedId ? "hidden lg:flex" : "flex"}`}>
                   <div className="fu-list-header">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">Conversations</p>
@@ -1539,9 +1523,9 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                   )}
                 </div>
 
-                <div className={`min-w-0 ${selectedId ? "block" : "hidden lg:block"}`}>
+                <div className={`fu-thread-pane min-w-0 ${selectedId ? "flex" : "hidden lg:flex"}`}>
                   {!selectedId ? (
-                    <div className="flex h-full min-h-[560px] flex-col items-center justify-center bg-[#fdfcfa] px-6 py-12 text-center">
+                    <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-[#fdfcfa] px-6 py-8 text-center">
                       <span className="grid size-16 place-items-center rounded-2xl bg-[#e1f6eb] text-[#26a16e] ring-1 ring-inset ring-[#b1eecd]" aria-hidden="true">
                         <Glyph icon={Mail} size={26} />
                       </span>
@@ -1582,15 +1566,15 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       </div>
                     </div>
                   ) : !activeThread || !activeConversation ? (
-                    <div className="animate-pulse space-y-4 p-5 sm:p-6">
+                    <div className="animate-pulse space-y-4 overflow-y-auto p-5 sm:p-6">
                       <div className="h-5 w-2/3 rounded bg-neutral-100" />
                       <div className="h-3 w-1/3 rounded bg-neutral-100" />
                       <div className="h-32 rounded-2xl bg-neutral-100" />
                       <div className="h-24 rounded-2xl bg-neutral-100" />
                     </div>
                   ) : (
-                    <div className="flex min-h-0 flex-col lg:max-h-[calc(100vh-13rem)]">
-                      <div className="border-b border-[#eeebe4] bg-white px-4 py-4 sm:px-6">
+                    <div className="fu-thread">
+                      <div className="shrink-0 border-b border-[#eeebe4] bg-white px-4 py-4 sm:px-6">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="flex min-w-0 items-start gap-2.5">
                             <button
@@ -1683,7 +1667,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                         </div>
                       </div>
 
-                      <div className="border-b border-[#eeebe4] bg-[#fcf9f4] px-4 py-4 sm:px-6">
+                      <div className="shrink-0 border-b border-[#eeebe4] bg-[#fcf9f4] px-4 py-3 sm:px-6">
                         <FollowUpStatusBanner
                           conversation={activeConversation}
                           accountConnected={accountConnected}
@@ -1717,7 +1701,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                         />
                       </div>
 
-                      <div className="min-h-0 flex-1 overflow-y-auto bg-[#fefdfb] px-4 py-5 sm:px-6">
+                      <div className="fu-thread-scroll bg-[#fefdfb] px-4 py-4 sm:px-6">
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">Thread</p>
                           <span className="text-[11px] tabular-nums text-neutral-400">

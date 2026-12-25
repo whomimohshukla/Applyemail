@@ -11980,53 +11980,149 @@ body {
   color: #1a1813;
 }
 
-/* Two-pane conversation inbox */
+/* Two-pane conversation inbox — a self-contained, sticky viewport app so the
+   thread stays fully visible without scrolling past the list or page chrome. */
 .fu-pane {
   overflow: hidden;
   border-radius: 24px;
   border: 1px solid #e2ded3;
   background: #fff;
   box-shadow: 0 24px 60px -44px rgba(26, 24, 19, 0.45);
+  position: sticky;
+  top: 0.75rem;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 1.5rem);
+  max-height: 920px;
+  scroll-margin-top: 0.75rem;
+}
+
+.fu-pane-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .fu-pane-grid {
+    grid-template-columns: minmax(310px, 370px) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  .fu-pane {
+    top: 4.75rem;
+    height: calc(100dvh - 5.5rem);
+    max-height: none;
+    scroll-margin-top: 4.75rem;
+  }
 }
 
 .fu-list-pane {
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
   border-color: #eeebe4;
 }
 
 .fu-list-header {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid #eeebe4;
   background: #fbf9f4;
-  padding: 12px 16px;
+  padding: 10px 14px;
 }
 
 .fu-list {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  align-content: start;
+  gap: 8px;
+  padding: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
   overflow-y: auto;
-  max-height: 70vh;
+  overscroll-behavior: contain;
 }
 
 @media (min-width: 1024px) {
   .fu-list {
-    max-height: calc(100vh - 15rem);
-    padding: 14px;
+    padding: 12px;
   }
+}
+
+.fu-thread-pane {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fefdfb;
+}
+
+.fu-thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.fu-thread-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fu-list,
+.fu-thread-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d9d4c8 transparent;
+}
+
+.followup-filter-pills {
+  scrollbar-width: none;
+}
+
+.followup-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tighter page chrome above the inbox so more of the list/thread fits on screen */
+.fu-stats .stat-card {
+  padding: 12px 14px;
+}
+
+.fu-stats .stat-icon {
+  margin-bottom: 6px;
+}
+
+.fu-stats .stat-value {
+  font-size: 22px;
+}
+
+.fu-stats .stat-label {
+  font-size: 11px;
 }
 
 /* Individual follow-up conversation card */
 .fu-card {
   display: block;
   width: 100%;
-  border-radius: 16px;
+  border-radius: 15px;
   border: 1px solid #e7e3d9;
   background: #fff;
-  padding: 14px 15px;
+  padding: 12px 13px;
   text-align: left;
   box-shadow: 0 1px 2px rgba(26, 24, 19, 0.03);
   transition:
