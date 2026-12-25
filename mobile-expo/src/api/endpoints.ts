@@ -69,10 +69,10 @@ export const leadsApi = {
       `/research/leads/${encodeURIComponent(leadId)}/contacts/${encodeURIComponent(contactId)}/phone`,
       { phone }
     ),
-  draft: (leadId: string, contactId: string, modelId?: string) =>
+  draft: (leadId: string, contactId: string, modelId?: string, context?: string) =>
     api.post<{ draft: EmailDraft; modelId: string }>(
       `/research/leads/${encodeURIComponent(leadId)}/contacts/${encodeURIComponent(contactId)}/draft`,
-      { ...(modelId ? { modelId } : {}) },
+      { ...(modelId ? { modelId } : {}), ...(context?.trim() ? { context: context.trim() } : {}) },
       TIMEOUT.ai
     ),
   polish: (
@@ -85,6 +85,7 @@ export const leadsApi = {
       followUpBody?: string;
       tone: "warm" | "professional" | "concise" | "direct";
       length: "keep" | "shorter" | "much-shorter";
+      instructions?: string;
       modelId?: string;
     }
   ) =>

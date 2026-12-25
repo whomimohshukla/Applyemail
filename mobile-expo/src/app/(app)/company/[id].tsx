@@ -38,6 +38,7 @@ export default function CompanyScreen() {
   const [compose, setCompose] = useState<Record<string, PersonPanel>>({});
   const [emailDraft, setEmailDraft] = useState<Record<string, string>>({});
   const [phoneDraft, setPhoneDraft] = useState<Record<string, string>>({});
+  const [draftContext, setDraftContext] = useState("");
   const [showEvidence, setShowEvidence] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -129,8 +130,9 @@ export default function CompanyScreen() {
   });
 
   const draft = useMutation({
-    mutationFn: (contactId: string) => leadsApi.draft(leadId, contactId, detail?.modelId ?? undefined),
+    mutationFn: (contactId: string) => leadsApi.draft(leadId, contactId, detail?.modelId ?? undefined, draftContext.trim() || undefined),
     onSuccess: (result, contactId) => {
+      setDraftContext("");
       setCompose((current) => ({ ...current, [contactId]: { draft: result.draft, modelId: result.modelId } }));
       setOpenContactId(contactId);
       notify("Draft ready. Make it yours.", "success");
@@ -363,6 +365,16 @@ export default function CompanyScreen() {
               />
             ) : (
               <View style={{ gap: 10 }}>
+                <Field
+                  label="Intro context (optional)"
+                  value={draftContext}
+                  onChangeText={setDraftContext}
+                  placeholder="e.g. I contacted Laura Beatty about the role — her auto-reply asked me to contact you."
+                  helper="Anything true to open with: a prior contact, auto-reply, referral, or exact role. Leave blank for a direct intro — or add it later in Polish."
+                  multiline
+                  minHeight={72}
+                  maxLength={1000}
+                />
                 {contacts.map((contact) => (
                   <ContactCard
                     key={contact.id}

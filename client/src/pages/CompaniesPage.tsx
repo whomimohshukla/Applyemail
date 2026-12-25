@@ -424,6 +424,8 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [polishTone, setPolishTone] = useState<PolishTone>("warm");
   const [polishLength, setPolishLength] = useState<PolishLength>("keep");
+  const [polishInstructions, setPolishInstructions] = useState("");
+  const [draftContext, setDraftContext] = useState("");
   const [polishing, setPolishing] = useState(false);
   const [polishError, setPolishError] = useState("");
   const [polishSnapshot, setPolishSnapshot] = useState<EmailDraft | null>(null);
@@ -481,6 +483,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setManualEmailError("");
     setComposerStep(1);
     setPolishSnapshot(null);
+    setPolishInstructions(""); setDraftContext("");
     setPolishError("");
     setPolishNotice("");
     try {
@@ -585,6 +588,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setManualEmailError("");
     setComposerStep(1);
     setPolishSnapshot(null);
+    setPolishInstructions(""); setDraftContext("");
     setPolishError("");
     setPolishNotice("");
     window.history.replaceState({}, "", "/companies");
@@ -789,6 +793,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
   async function writeDraft(contact: OutreachContact, options: { openReview?: boolean } = {}) {
     if (!selectedLeadId) return;
+    const introContext = draftContext.trim();
     const requestId = draftRequest.current + 1;
     draftRequest.current = requestId;
     setDrafting(true);
@@ -798,13 +803,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setPolishError("");
     setPolishNotice("");
     setPolishSnapshot(null);
+    setPolishInstructions(""); setDraftContext("");
     setSendNotice("");
     try {
       const result = await request<{ draft: EmailDraft }>(
         `/research/leads/${encodeURIComponent(selectedLeadId)}/contacts/${encodeURIComponent(contact.id)}/draft`,
         {
           method: "POST",
-          body: JSON.stringify({ contactId: contact.id, modelId: detail?.modelId ?? undefined })
+          body: JSON.stringify({ contactId: contact.id, modelId: detail?.modelId ?? undefined, ...(introContext ? { context: introContext } : {}) })
         }
       );
       if (draftRequest.current === requestId) {
@@ -939,6 +945,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setSelectedContactId(null);
     setComposerStep(1);
     setPolishSnapshot(null);
+    setPolishInstructions(""); setDraftContext("");
     setPolishError("");
     setPolishNotice("");
     setComposerError("");
@@ -961,6 +968,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setManualEmail("");
     setManualEmailError("");
     setPolishSnapshot(null);
+    setPolishInstructions(""); setDraftContext("");
     setPolishError("");
     setPolishNotice("");
     setFollowUpOpen(false);
@@ -1024,6 +1032,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
       return;
     }
     const snapshot = draft;
+    const requestedChanges = polishInstructions.trim();
     setPolishing(true);
     setPolishError("");
     setPolishNotice("");
@@ -1039,6 +1048,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             followUpBody: draft.followUpBody,
             tone: polishTone,
             length: polishLength,
+            instructions: requestedChanges || undefined,
             modelId: detail?.modelId ?? undefined
           })
         }
@@ -1051,8 +1061,16 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         followUpSubject: result.draft.followUpSubject,
         followUpBody: result.draft.followUpBody
       } : current);
-      setPolishNotice(`Polished in a ${polishToneOptions.find((o) => o.id === polishTone)?.label.toLowerCase() ?? "warm"} tone. Your previous version is one click away if you prefer it.`);
-      toast.success("Email polished — review it, or undo if you prefer your version.");
+      setPolishNotice(
+        requestedChanges
+          ? "Polished with your requested changes applied. Your previous version is one click away if you prefer it."
+          : `Polished in a ${polishToneOptions.find((o) => o.id === polishTone)?.label.toLowerCase() ?? "warm"} tone. Your previous version is one click away if you prefer it.`
+      );
+      toast.success(
+        requestedChanges
+          ? "Changes applied — review the polished email, or undo if you prefer your version."
+          : "Email polished — review it, or undo if you prefer your version."
+      );
     } catch (polishErr) {
       setPolishError(polishErr instanceof Error ? polishErr.message : "Could not polish this email. Your draft is unchanged — try again.");
     } finally {
@@ -1084,6 +1102,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     scrollToComposer();
     setComposerStep(1);
     setPolishSnapshot(null);
+    setPolishInstructions(""); setDraftContext("");
     setPolishError("");
     setPolishNotice("");
     setComposerError("");
@@ -1295,6 +1314,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
       setDraft(null);
       setComposerStep(1);
       setPolishSnapshot(null);
+      setPolishInstructions(""); setDraftContext("");
       setPolishNotice("");
       setPolishError("");
     } catch (sendError) {
@@ -2651,6 +2671,26 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 </div>
                               )}
 
+                              <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+                                <label htmlFor="draft-context" className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+                                  Intro context <span className="font-normal normal-case tracking-normal text-neutral-400">(optional — opens the email)</span>
+                                </label>
+                                <textarea
+                                  id="draft-context"
+                                  value={draftContext}
+                                  onChange={(event) => setDraftContext(event.target.value)}
+                                  disabled={drafting}
+                                  maxLength={1000}
+                                  rows={2}
+                                  placeholder="e.g. I contacted Laura Beatty about the Senior Full Stack Engineer role at PRODA — her auto-reply asked me to contact you."
+                                  className="mt-1.5 min-h-[64px] w-full resize-y rounded-lg border border-neutral-200 bg-white p-2.5 text-xs leading-5 text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15 disabled:opacity-50"
+                                  aria-describedby="draft-context-help"
+                                />
+                                <p id="draft-context-help" className="mt-1 text-[10px] leading-4 text-neutral-500">
+                                  Anything true we should open with — a prior contact, an auto-reply that routed you here, a referral, or the exact role. Leave blank for a direct intro. You can also add it later in Polish → Changes to apply.
+                                </p>
+                              </div>
+
                               <div className="grid gap-3 md:grid-cols-2">
                                 {/* Option A: ContactOut lookup */}
                                 <div className={`relative rounded-2xl border p-4 ${findingEmailId === selectedContact.id ? "border-[#8fae78] bg-[#f4f8f0]" : "border-neutral-200 bg-white"}`}>
@@ -2928,9 +2968,17 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                           <div className="workspace-progress h-1.5 rounded-full" aria-hidden="true" />
                                         </div>
                                         <p className="text-sm font-semibold text-neutral-900">
-                                          {["Reading your draft…", "Polishing tone & flow…", "Reviewing facts, location & length…"][polishStage]}
+                                          {[
+                                            "Reading your draft…",
+                                            polishInstructions.trim() ? "Applying your requested changes…" : "Polishing tone & flow…",
+                                            "Reviewing facts, location & length…"
+                                          ][polishStage]}
                                         </p>
-                                        <p className="max-w-xs text-xs leading-5 text-neutral-500">Your facts, links and sign-off stay exactly as they are — only the wording improves.</p>
+                                        <p className="max-w-xs text-xs leading-5 text-neutral-500">
+                                          {polishInstructions.trim()
+                                            ? "Your requested changes are applied while facts, links and sign-off stay protected."
+                                            : "Your facts, links and sign-off stay exactly as they are — only the wording improves."}
+                                        </p>
                                         <span className="inline-flex items-center gap-1" aria-hidden="true">
                                           {[0, 1, 2].map((dot) => (
                                             <span key={dot} className="size-1.5 animate-bounce rounded-full bg-[#4f6e44]" style={{ animationDelay: `${dot * 150}ms` }} />
@@ -2949,7 +2997,26 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                       </p>
                                       <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-[#465c3f] ring-1 ring-[#cfe0bf]">Undo anytime</span>
                                     </div>
-                                    <p className="mt-1.5 text-xs leading-5 text-neutral-500">Same facts, links and sign-off — just better wording. Pick a tone and length, then polish.</p>
+                                    <p className="mt-1.5 text-xs leading-5 text-neutral-500">Keep the same facts, links and sign-off by default — or describe exactly what you want changed. Pick a tone and length, then polish.</p>
+                                    <div className="mt-3">
+                                      <label htmlFor="polish-instructions" className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+                                        Changes to apply <span className="font-normal normal-case tracking-normal text-neutral-400">(optional)</span>
+                                      </label>
+                                      <textarea
+                                        id="polish-instructions"
+                                        value={polishInstructions}
+                                        onChange={(event) => setPolishInstructions(event.target.value)}
+                                        disabled={polishing}
+                                        maxLength={1000}
+                                        rows={2}
+                                        placeholder="e.g. Shorten the intro, focus on backend work, and ask for a quick 15-minute call."
+                                        className="mt-1.5 min-h-[64px] w-full resize-y rounded-lg border border-neutral-200 bg-white p-2.5 text-xs leading-5 text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15 disabled:opacity-50"
+                                        aria-describedby="polish-instructions-help"
+                                      />
+                                      <p id="polish-instructions-help" className="mt-1 text-[10px] leading-4 text-neutral-500">
+                                        Tell AI exactly what to change — these instructions are applied during polishing. Leave blank to preserve the current structure.
+                                      </p>
+                                    </div>
                                     <p className="mt-3 text-[10px] font-semibold uppercase tracking-wide text-neutral-400">Tone</p>
                                     <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Polish tone">
                                       {polishToneOptions.map((option) => (
@@ -2992,7 +3059,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                   </div>
 
                                   <p className="rounded-lg bg-[#f1f6ed] px-3 py-2 text-[11px] leading-5 text-[#465c3f]">
-                                    Drafted from your resume and live company research. Edit anything above — polishing never changes your facts, links or sign-off.
+                                    Drafted from your resume and live company research. Edit anything above — polishing protects your facts, links and sign-off unless you explicitly ask to change them.
                                   </p>
                                 </>
                               )}

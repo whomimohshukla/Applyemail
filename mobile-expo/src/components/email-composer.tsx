@@ -60,6 +60,7 @@ export function EmailComposer({
   const [showPolish, setShowPolish] = useState(false);
   const [tone, setTone] = useState<Tone>("warm");
   const [length, setLength] = useState<Length>("keep");
+  const [instructions, setInstructions] = useState("");
   const [sent, setSent] = useState(false);
 
   const accountQuery = useQuery({ queryKey: qk.emailAccount, queryFn: integrationsApi.email });
@@ -82,16 +83,18 @@ export function EmailComposer({
         ...(followUpSubject.trim() ? { followUpSubject } : {}),
         ...(followUpBody.trim() ? { followUpBody } : {}),
         tone,
-        length
+        length,
+        ...(instructions.trim() ? { instructions: instructions.trim() } : {})
       }),
     onSuccess: (result) => {
+      const hadInstructions = Boolean(instructions.trim());
       setPrevious({ subject, body, coverLetter: draft.coverLetter, followUpSubject, followUpBody });
       setSubject(result.draft.subject);
       setBody(result.draft.body);
       if (result.draft.followUpSubject) setFollowUpSubject(result.draft.followUpSubject);
       if (result.draft.followUpBody) setFollowUpBody(result.draft.followUpBody);
       setShowPolish(false);
-      notify("Polished without losing your voice.", "success");
+      notify(hadInstructions ? "Changes applied to your draft." : "Polished without losing your voice.", "success");
     },
     onError: (error) => notify(errorMessage(error), "error")
   });
@@ -265,6 +268,16 @@ export function EmailComposer({
               ))}
             </View>
           </View>
+          <Field
+            label="Changes to apply (optional)"
+            value={instructions}
+            onChangeText={setInstructions}
+            placeholder="e.g. shorter intro, focus on backend work, softer ask"
+            helper="Describe what to change — these instructions are applied during polish. Leave blank to keep the current structure."
+            multiline
+            minHeight={84}
+            maxLength={1000}
+          />
           <Button
             size="sm"
             label="Apply polish"

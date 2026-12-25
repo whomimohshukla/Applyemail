@@ -36,7 +36,8 @@ const discoverSchema = z.object({
 
 const draftSchema = z.object({
   contactId: z.string().trim().min(1).max(64),
-  modelId: z.string().trim().min(1).max(120).optional()
+  modelId: z.string().trim().min(1).max(120).optional(),
+  context: z.string().trim().max(1_000).optional().default("")
 }).strict();
 
 const emailSchema = z.object({
@@ -52,6 +53,7 @@ const polishSchema = z.object({
   followUpBody: z.string().trim().max(4_000).optional().default(""),
   tone: z.enum(["warm", "professional", "concise", "direct"]).default("warm"),
   length: z.enum(["keep", "shorter", "much-shorter"]).default("keep"),
+  instructions: z.string().trim().max(1_000).optional().default(""),
   modelId: z.string().trim().min(1).max(120).optional()
 }).strict();
 
@@ -328,7 +330,8 @@ export const draftContactEmail: RequestHandler = async (req, res, next) => {
       userId,
       leadId: leadId.data,
       contactId: contactId.data,
-      modelId
+      modelId,
+      contextNote: input.data.context || undefined
     });
     res.json({ draft, modelId });
   } catch (error) {
@@ -375,7 +378,8 @@ export const polishContactEmail: RequestHandler = async (req, res, next) => {
       followUpSubject: input.data.followUpSubject,
       followUpBody: input.data.followUpBody,
       tone: input.data.tone,
-      length: input.data.length
+      length: input.data.length,
+      instructions: input.data.instructions
     });
     res.json({ draft, modelId });
   } catch (error) {

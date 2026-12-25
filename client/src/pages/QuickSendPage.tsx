@@ -119,6 +119,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
   const [polishing, setPolishing] = useState(false);
   const [tone, setTone] = useState<Tone>("warm");
   const [length, setLength] = useState<Length>("keep");
+  const [polishInstructions, setPolishInstructions] = useState("");
   const [polishSnapshot, setPolishSnapshot] = useState<EmailDraft | null>(null);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -248,6 +249,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setResult(null);
     setDraft(null);
     setPolishSnapshot(null);
+    setPolishInstructions("");
     setNotice("");
     setShowFollowUp(false);
   }
@@ -280,6 +282,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setResult(null);
     setDraft(null);
     setPolishSnapshot(null);
+    setPolishInstructions("");
     setNotice("");
     setShowFollowUp(false);
     setLastSent({ name, email });
@@ -372,6 +375,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
       setResult(created);
       setDraft(created.draft);
       setPolishSnapshot(null);
+      setPolishInstructions("");
       toast.success("Email ready to review.");
       window.setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     } catch (draftError) {
@@ -392,6 +396,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setError("");
     setNotice("");
     setPolishSnapshot(draft);
+    const requestedChanges = polishInstructions.trim();
     try {
       const response = await request<{ draft: EmailDraft }>(
         `/research/leads/${encodeURIComponent(result.leadId)}/contacts/${encodeURIComponent(result.contactId)}/polish`,
@@ -404,6 +409,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
             followUpBody: draft.followUpBody,
             tone,
             length,
+            instructions: requestedChanges || undefined,
             modelId: modelId || undefined
           })
         }
@@ -415,8 +421,12 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         followUpSubject: response.draft.followUpSubject,
         followUpBody: response.draft.followUpBody
       } : current);
-      setNotice("Polished. Your previous version is one click away if you prefer it.");
-      toast.success("Draft polished.");
+      setNotice(
+        requestedChanges
+          ? "Polished with your requested changes applied. Your previous version is one click away if you prefer it."
+          : "Polished. Your previous version is one click away if you prefer it."
+      );
+      toast.success(requestedChanges ? "Changes applied to your draft." : "Draft polished.");
     } catch (polishError) {
       setError(polishError instanceof Error ? polishError.message : "Could not polish this email.");
       toast.error(polishError instanceof Error ? polishError.message : "Could not polish this email.");
@@ -1032,6 +1042,25 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
             )}
 
             <div className="border-t border-[#e8e1d4] bg-[#f8f5ee] px-4 py-3 sm:px-6">
+              <div className="mb-2.5 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                <label htmlFor="quick-polish-instructions" className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
+                  Changes to apply
+                </label>
+                <input
+                  id="quick-polish-instructions"
+                  type="text"
+                  value={polishInstructions}
+                  onChange={(event) => setPolishInstructions(event.target.value)}
+                  disabled={polishing}
+                  maxLength={1000}
+                  placeholder="Optional — e.g. shorter intro, focus on backend work, softer ask"
+                  className="field-input field-input-sm min-w-0 flex-1 !text-[12px]"
+                  aria-describedby="quick-polish-instructions-help"
+                />
+                <span id="quick-polish-instructions-help" className="sr-only">
+                  Describe changes to apply during polish. Leave blank to keep the current structure and only improve wording.
+                </span>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
                   <Sparkles size={12} className="text-[#6f8a52]" /> Polish
