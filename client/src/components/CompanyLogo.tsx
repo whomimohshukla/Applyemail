@@ -89,7 +89,7 @@ export function CompanyLogo({
   const href = websiteHref(website);
   const tint = useMemo(() => {
     // Deterministic warm-paper tint so tiles never look random or garish.
-    const palette = ["#efece1", "#e9efe3", "#f6ece2", "#f4eed6", "#eef0ea"];
+    const palette = ["#efece1", "#dff3e8", "#f6ece2", "#f4eed6", "#eef0ea"];
     let hash = 0;
     for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) % 997;
     return palette[hash % palette.length];
@@ -133,7 +133,7 @@ export function CompanyLogo({
         aria-label={`Open ${name} website`}
         title={`${name} — open website`}
         onClick={(event) => event.stopPropagation()}
-        className={`${baseClass} group transition duration-200 hover:-translate-y-0.5 hover:border-[#8fae78] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fae78]/60 focus-visible:ring-offset-1`}
+        className={`${baseClass} group transition duration-200 hover:-translate-y-0.5 hover:border-[#26a665] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#26a665]/60 focus-visible:ring-offset-1`}
       >
         {inner}
       </a>

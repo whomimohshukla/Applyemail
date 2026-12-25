@@ -223,8 +223,8 @@ const loopSteps = [
     title: "Add your experience",
     copy: "Upload your resume and review the extracted profile — skills, roles, projects and the achievements worth mentioning. Then describe the companies you want to meet.",
     detail: "PDF or DOCX · editable profile",
-    iconBg: "#eaf2e2",
-    iconFg: "#3f5b36"
+    iconBg: "#dff5e9",
+    iconFg: "#1e855b"
   },
   {
     number: "02",
@@ -232,8 +232,8 @@ const loopSteps = [
     title: "Get a sourced shortlist",
     copy: "A research agent searches public sources and returns companies matched to your experience, with fit explanations, hiring signals and links to the evidence behind each one.",
     detail: "10+ matches when evidence supports it",
-    iconBg: "#fce8dc",
-    iconFg: "#a24a24"
+    iconBg: "#fde0db",
+    iconFg: "#a72a17"
   },
   {
     number: "03",
@@ -241,8 +241,8 @@ const loopSteps = [
     title: "Reach the right person",
     copy: "Open a match to find founders, executives and senior team members from public sources. On Starter and Pro, verified work emails and phone numbers are resolved for you.",
     detail: "Decision-makers, not generic inboxes",
-    iconBg: "#fbf2d8",
-    iconFg: "#8a6d1f"
+    iconBg: "#fceecd",
+    iconFg: "#947015"
   },
   {
     number: "04",
@@ -250,8 +250,8 @@ const loopSteps = [
     title: "Send once, follow up for free",
     copy: "Review a personal email grounded in your resume and that company's work, attach your resume, and send from your own Gmail. The follow-up is scheduled — and cancelled the moment they reply.",
     detail: "Nothing sends without your approval",
-    iconBg: "#e2eed9",
-    iconFg: "#35492c"
+    iconBg: "#d5f2e3",
+    iconFg: "#186b46"
   }
 ];
 
@@ -513,10 +513,10 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
           <div className="lp-hero-copy">
             <span className="lp-pill lp-rise">
               <span className="lp-avatar-stack" aria-hidden="true">
-                <span style={{ background: "#e2eed9", color: "#3f5b36" }}>JS</span>
-                <span style={{ background: "#fce8dc", color: "#a24a24" }}>CS</span>
-                <span style={{ background: "#fbf2d8", color: "#8a6d1f" }}>NG</span>
-                <span style={{ background: "#e6efe0", color: "#435e3a" }}>+6</span>
+                <span style={{ background: "#d5f2e3", color: "#1e855b" }}>JS</span>
+                <span style={{ background: "#fde0db", color: "#a72a17" }}>CS</span>
+                <span style={{ background: "#fceecd", color: "#947015" }}>NG</span>
+                <span style={{ background: "#dcf3e8", color: "#218a5f" }}>+6</span>
               </span>
               Research-first, human-approved
             </span>
@@ -574,9 +574,9 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
             <div className="lp-window">
               <div className="lp-window-bar">
                 <span className="lp-window-dots">
-                  <span style={{ background: "#ef8556" }} />
-                  <span style={{ background: "#f6dfa0" }} />
-                  <span style={{ background: "#8fae78" }} />
+                  <span style={{ background: "#f55b43" }} />
+                  <span style={{ background: "#fcd571" }} />
+                  <span style={{ background: "#26a665" }} />
                 </span>
                 <span className="lp-window-url">applyemail.app/companies</span>
                 <span className="lp-window-live">

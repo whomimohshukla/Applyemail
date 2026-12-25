@@ -82,15 +82,15 @@ export function PlanSelectionPage({
 
         <div className="plan-select-trust mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[12px] font-medium text-neutral-600">
           <span className="inline-flex items-center gap-1.5">
-            <BadgeCheck size={15} className="text-[#4f6e44]" aria-hidden="true" />
+            <BadgeCheck size={15} className="text-[#26a16e]" aria-hidden="true" />
             No card required for Free
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <LockKeyhole size={14} className="text-[#4f6e44]" aria-hidden="true" />
+            <LockKeyhole size={14} className="text-[#26a16e]" aria-hidden="true" />
             {summary.checkoutMode === "razorpay" ? "Secure Razorpay checkout" : "Test checkout · no card needed"}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Sparkles size={14} className="text-[#c4562b]" aria-hidden="true" />
+            <Sparkles size={14} className="text-[#ca321c]" aria-hidden="true" />
             Cancel or switch any time
           </span>
         </div>

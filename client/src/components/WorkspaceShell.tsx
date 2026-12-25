@@ -100,7 +100,7 @@ function BrandLockup({ onClick, small = false }: { onClick: () => void; small?: 
     <button
       type="button"
       onClick={onClick}
-      className="brand-lockup inline-flex min-w-0 items-center gap-2.5 overflow-visible text-left outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[#ef8556]"
+      className="brand-lockup inline-flex min-w-0 items-center gap-2.5 overflow-visible text-left outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[#f55b43]"
     >
       <LogoMark size={small ? 32 : 34} tone="light" className="shrink-0" />
       <span className="min-w-0 whitespace-nowrap">
@@ -149,7 +149,7 @@ function SidebarPlanCard({
             {billing.isAdmin ? "Admin · unlimited searches" : `${billing.planName} · ${remaining}`}
           </span>
           {!billing.premium && !billing.isAdmin && (
-            <span className="shrink-0 font-semibold text-[#8fae78]">Upgrade</span>
+            <span className="shrink-0 font-semibold text-[#26a665]">Upgrade</span>
           )}
         </button>
         <button
@@ -196,7 +196,7 @@ function SidebarPlanCard({
         className={
           billing.premium && !billing.isAdmin
             ? "mt-2 inline-flex min-h-7 w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-3 text-[11px] font-semibold text-white/80 transition hover:bg-white/10"
-            : "mt-2 inline-flex min-h-7 w-full items-center justify-center rounded-lg bg-[#8fae78] px-3 text-[11px] font-semibold text-[#16140f] shadow-[0_8px_20px_-14px_rgba(164,184,133,.9)] transition hover:bg-[#a8c594]"
+            : "mt-2 inline-flex min-h-7 w-full items-center justify-center rounded-lg bg-[#26a665] px-3 text-[11px] font-semibold text-[#16140f] shadow-[0_8px_20px_-14px_rgba(36,168,88,.9)] transition hover:bg-[#7bdead]"
         }
       >
         {billing.premium ? "Manage plan" : "Upgrade plan"}
@@ -319,7 +319,7 @@ function SidebarContent({
                         {unreadCount > 9 ? "9+" : unreadCount}
                       </span>
                     )}
-                    {active && <span className="size-1.5 shrink-0 rounded-full bg-[#ef8556]" aria-hidden="true" />}
+                    {active && <span className="size-1.5 shrink-0 rounded-full bg-[#f55b43]" aria-hidden="true" />}
                   </button>
                 </li>
               );
@@ -338,7 +338,7 @@ function SidebarContent({
               <Sparkles size={17} strokeWidth={1.9} />
             </span>
             <span className="min-w-0 flex-1 truncate">Ask Ava</span>
-            <span className="rounded-full bg-[#ef8556]/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[.1em] text-[#f6b797]">
+            <span className="rounded-full bg-[#f55b43]/20 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[.1em] text-[#f99685]">
               AI
             </span>
           </button>
@@ -351,7 +351,7 @@ function SidebarContent({
               <button
                 type="button"
                 onClick={onMarkSeen}
-                className="text-[10.5px] font-semibold text-[#cfe0bf] transition hover:text-white"
+                className="text-[10.5px] font-semibold text-[#b1eecd] transition hover:text-white"
               >
                 Mark seen
               </button>
@@ -392,7 +392,7 @@ function SidebarContent({
           </div>
         )}
         <div className="mt-3 flex flex-col border-t border-white/[0.08] px-3 pb-3 pr-2">
-          <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between bg-[#1f331c] px-3 pb-2.5 pt-4">
+          <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between bg-[#0e412f] px-3 pb-2.5 pt-4">
             <div className="flex items-center gap-2">
               <p className="font-mono text-[10px] font-semibold tracking-[.16em] text-white/45">RECENT SEARCHES</p>
               {runs.length > 0 && (
@@ -497,7 +497,7 @@ function SidebarContent({
               <PlayCircle size={15} aria-hidden="true" /> Product tour
             </button>
             <div className="mx-2 my-1 h-px bg-white/10" aria-hidden="true" />
-            <button type="button" role="menuitem" onClick={onRequestSignOut} className="sidebar-menu-item !text-[#ef8556]">
+            <button type="button" role="menuitem" onClick={onRequestSignOut} className="sidebar-menu-item !text-[#f55b43]">
               <LogOut size={15} aria-hidden="true" /> Sign out
             </button>
           </div>
@@ -802,7 +802,7 @@ export function WorkspaceShell({
             type="button"
             onClick={() => window.dispatchEvent(new Event("applyemail:open-chat"))}
             aria-label="Open ApplyEmail assistant"
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-[#e6dfd2] bg-white text-[#3f5b36] transition hover:border-[#8fae78] hover:bg-[#eaf2e2]"
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-[#e6dfd2] bg-white text-[#1e855b] transition hover:border-[#26a665] hover:bg-[#dff5e9]"
           >
             <Sparkles size={16} aria-hidden="true" />
           </button>
@@ -814,7 +814,7 @@ export function WorkspaceShell({
               aria-label="Open account menu"
               aria-haspopup="menu"
               aria-expanded={mobileAccountOpen}
-              className="grid size-11 shrink-0 place-items-center rounded-full transition hover:ring-2 hover:ring-[#8fae78]/50"
+              className="grid size-11 shrink-0 place-items-center rounded-full transition hover:ring-2 hover:ring-[#26a665]/50"
             >
               <UserAvatar user={user} size={38} />
             </button>
@@ -833,7 +833,7 @@ export function WorkspaceShell({
                     type="button"
                     role="menuitem"
                     onClick={() => { setMobileAccountOpen(false); go("/billing"); }}
-                    className="sidebar-menu-item !text-[#f6dfa0]"
+                    className="sidebar-menu-item !text-[#fcd571]"
                   >
                     <Sparkles size={15} aria-hidden="true" /> Upgrade plan
                   </button>
@@ -867,7 +867,7 @@ export function WorkspaceShell({
                   type="button"
                   role="menuitem"
                   onClick={() => { setMobileAccountOpen(false); setSignOutOpen(true); }}
-                  className="sidebar-menu-item !text-[#ef8556]"
+                  className="sidebar-menu-item !text-[#f55b43]"
                 >
                   <LogOut size={15} aria-hidden="true" /> Sign out
                 </button>
@@ -881,7 +881,7 @@ export function WorkspaceShell({
 
       {mobileOpen && createPortal(
         <div className="sidebar-backdrop fixed inset-0 z-[90] lg:hidden">
-          <div className="sidebar-backdrop-bg absolute inset-0 bg-[#1f331c]/72 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+          <div className="sidebar-backdrop-bg absolute inset-0 bg-[#0e412f]/72 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
           <div
             ref={drawerRef}
             role="dialog"
@@ -896,7 +896,7 @@ export function WorkspaceShell({
               const endX = event.changedTouches[0]?.clientX;
               if (startX !== null && endX !== undefined && startX - endX > 64) setMobileOpen(false);
             }}
-            className="sidebar-drawer absolute inset-y-0 left-0 flex w-[min(320px,86vw)] flex-col bg-[#1f331c] text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]"
+            className="sidebar-drawer absolute inset-y-0 left-0 flex w-[min(320px,86vw)] flex-col bg-[#0e412f] text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
               <BrandLockup small onClick={() => { setMobileOpen(false); go("/workspace"); }} />

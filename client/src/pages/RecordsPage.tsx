@@ -87,12 +87,12 @@ function statusTone(record: OutreachRecord) {
 }
 
 function followUpTone(tone: 'scheduled' | 'sent' | 'muted') {
-  if (tone === 'scheduled') return 'bg-[#fbf2d8] text-[#6b5a1f] ring-[#e8d7a4]';
-  if (tone === 'sent') return 'bg-[#eaf2e2] text-[#435e3a] ring-[#cfe0bf]';
+  if (tone === 'scheduled') return 'bg-[#fceecd] text-[#735a17] ring-[#eecd76]';
+  if (tone === 'sent') return 'bg-[#dff5e9] text-[#218a5f] ring-[#b1eecd]';
   return 'bg-neutral-100 text-neutral-500 ring-neutral-200';
 }
 
-const HEAD_CELL = 'sticky top-0 z-10 whitespace-nowrap border-b border-[#30452a] bg-[#3d5235] px-3 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-[#f5f2e8]';
+const HEAD_CELL = 'sticky top-0 z-10 whitespace-nowrap border-b border-[#17583f] bg-[#1f7953] px-3 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-[#f5f2e8]';
 const CELL = 'px-3 py-3 align-top';
 
 export default function RecordsPage({ navigate }: { navigate: (path: string, state?: any) => void }) {
@@ -187,11 +187,11 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
   ];
 
   const stats = [
-    { label: 'Emails sent', value: totals.records, icon: Mail, accent: 'text-[#435e3a] bg-[#eaf2e2] ring-[#cfe0bf]' },
-    { label: 'People', value: totals.people, icon: Users, accent: 'text-[#8a5a12] bg-[#fdf1d4] ring-[#ecd9a4]' },
-    { label: 'Companies', value: totals.companies, icon: Building2, accent: 'text-[#8c3b24] bg-[#fbe8df] ring-[#efc6b4]' },
+    { label: 'Emails sent', value: totals.records, icon: Mail, accent: 'text-[#218a5f] bg-[#dff5e9] ring-[#b1eecd]' },
+    { label: 'People', value: totals.people, icon: Users, accent: 'text-[#90650c] bg-[#feefcb] ring-[#f0ce78]' },
+    { label: 'Companies', value: totals.companies, icon: Building2, accent: 'text-[#912518] bg-[#fce2de] ring-[#f3aba0]' },
     { label: 'Resumes sent', value: totals.resumes, icon: Paperclip, accent: 'text-[#2c5c86] bg-[#e6f0f9] ring-[#bfd7ea]' },
-    { label: 'Replied', value: totals.replies, icon: ShieldCheck, accent: 'text-[#2f5d4a] bg-[#e3f2ea] ring-[#b8dcc9]' }
+    { label: 'Replied', value: totals.replies, icon: ShieldCheck, accent: 'text-[#178670] bg-[#e0f5f1] ring-[#a8ecde]' }
   ];
 
   const exportButtons: Array<{
@@ -205,14 +205,14 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
       format: 'csv',
       label: 'CSV',
       icon: FileSpreadsheet,
-      className: 'border-[#1f6b45] bg-[#228153] text-white shadow-[0_8px_18px_-10px_rgba(34,129,83,.85)] hover:bg-[#1b6c45]',
+      className: 'border-[#118a71] bg-[#14a286] text-white shadow-[0_8px_18px_-10px_rgba(20,162,134,.85)] hover:bg-[#11876f]',
       title: 'Download Excel-compatible CSV with all columns'
     },
     {
       format: 'pdf',
       label: 'PDF',
       icon: FileText,
-      className: 'border-[#972a21] bg-[#c0392b] text-white shadow-[0_8px_18px_-10px_rgba(192,57,43,.9)] hover:bg-[#a53024]',
+      className: 'border-[#9c1c15] bg-[#c6261c] text-white shadow-[0_8px_18px_-10px_rgba(198,38,28,.9)] hover:bg-[#aa2017]',
       title: 'Download watermarked PDF with all columns'
     },
     {
@@ -231,33 +231,33 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
         <div className="relative overflow-hidden rounded-2xl border border-[#d8d2c1] bg-[linear-gradient(135deg,#fffdf8_0%,#f6f1e4_55%,#eef2e4_100%)] px-5 py-4 shadow-[0_10px_30px_-22px_rgba(26,24,19,.5)]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-6 -top-8 size-40 rounded-full border-[10px] border-[#435e3a]/[0.06]"
+            className="pointer-events-none absolute -right-6 -top-8 size-40 rounded-full border-[10px] border-[#218a5f]/[0.06]"
           />
           <div className="relative flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3.5">
-              <LogoMark size={46} className="shrink-0 drop-shadow-[0_4px_8px_rgba(67,94,58,.18)]" />
+              <LogoMark size={46} className="shrink-0 drop-shadow-[0_4px_8px_rgba(33,138,95,.18)]" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-[22px] font-semibold leading-none tracking-[-0.04em] text-[#2a3a24]">
+                  <span className="font-display text-[22px] font-semibold leading-none tracking-[-0.04em] text-[#144a33]">
                     ApplyEmail
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#435e3a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#fffdfa]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#218a5f] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#fffdfa]">
                     <Glyph icon={ShieldCheck} size={10} /> Official record
                   </span>
-                  <span className="inline-flex items-center rounded-full border border-[#d9c99e] bg-[#fbf2d8] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#6b5a1f]">
+                  <span className="inline-flex items-center rounded-full border border-[#ecc665] bg-[#fceecd] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#735a17]">
                     Confidential
                   </span>
                 </div>
                 <p className="mt-1.5 truncate text-[11px] font-medium leading-4 text-[#6b6656] max-sm:whitespace-normal" title={ownerLabel || undefined}>
                   Outreach Register · Every sent email, resume and follow-up
-                  {ownerLabel ? <> · Licensed to <span className="font-semibold text-[#435e3a]">{ownerLabel}</span></> : null}
+                  {ownerLabel ? <> · Licensed to <span className="font-semibold text-[#218a5f]">{ownerLabel}</span></> : null}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 rounded-xl border border-[#d8d2c1] bg-white/70 px-3 py-2 text-[10px] leading-4 text-[#5c584c]">
-              <Glyph icon={Lock} size={14} className="shrink-0 text-[#435e3a]" />
+              <Glyph icon={Lock} size={14} className="shrink-0 text-[#218a5f]" />
               <span>
-                <span className="block font-bold uppercase tracking-[0.1em] text-[#2a3a24]">Watermarked &amp; licensed</span>
+                <span className="block font-bold uppercase tracking-[0.1em] text-[#144a33]">Watermarked &amp; licensed</span>
                 PDF &amp; Word carry the ApplyEmail seal. Do not copy or share.
               </span>
             </div>
@@ -279,7 +279,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
               onClick={() => void load(true)}
               disabled={refreshing}
               title="Reload the register"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e2c46b] bg-[#fff6dc] px-4 text-sm font-semibold text-[#6b5a1f] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#fdeec5] disabled:cursor-not-allowed disabled:opacity-55 max-sm:w-full"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#ebbc40] bg-[#feefcb] px-4 text-sm font-semibold text-[#735a17] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#feedc4] disabled:cursor-not-allowed disabled:opacity-55 max-sm:w-full"
             >
               <Glyph icon={RefreshCw} size={15} className={refreshing ? 'animate-spin' : ''} /> Refresh
             </button>
@@ -305,7 +305,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
 
         <div className="mt-6 grid grid-cols-5 gap-3 max-lg:grid-cols-3 max-sm:grid-cols-2">
           {stats.map((stat, index) => (
-            <div key={stat.label} className={`stat-card animate-in !border-[#e4dfd2] hover:!border-[#b9c7a6] ${index === stats.length - 1 && stats.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}>
+            <div key={stat.label} className={`stat-card animate-in !border-[#e4dfd2] hover:!border-[#90ddb0] ${index === stats.length - 1 && stats.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}>
               <span
                 className={`mb-2 grid size-8 place-items-center rounded-lg ring-1 ${stat.accent}`}
                 aria-hidden="true"
@@ -341,12 +341,12 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                 onClick={() => setFilter(item.key)}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
                   filter === item.key
-                    ? 'border-[#435e3a] bg-[#435e3a] text-white shadow-sm'
-                    : 'border-[#e5e1d7] bg-white text-neutral-600 hover:border-[#b9c7a6] hover:bg-[#f7faf3]'
+                    ? 'border-[#218a5f] bg-[#218a5f] text-white shadow-sm'
+                    : 'border-[#e5e1d7] bg-white text-neutral-600 hover:border-[#90ddb0] hover:bg-[#f7faf3]'
                 }`}
               >
                 {item.label}
-                <span className={`ml-1.5 text-[10px] ${filter === item.key ? 'text-[#dce8d3]' : 'text-neutral-400'}`}>
+                <span className={`ml-1.5 text-[10px] ${filter === item.key ? 'text-[#ceeddd]' : 'text-neutral-400'}`}>
                   {item.count}
                 </span>
               </button>
@@ -366,14 +366,14 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
         <div className="relative mt-5 overflow-hidden rounded-2xl border border-[#ddd7c9] bg-white shadow-[0_12px_34px_-28px_rgba(26,24,19,.55)]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ece7db] bg-[#faf8f2] px-4 py-3">
             <p className="inline-flex items-center gap-2 text-[12px] font-semibold text-neutral-700">
-              <Glyph icon={Table2} size={14} className="text-[#435e3a]" />
+              <Glyph icon={Table2} size={14} className="text-[#218a5f]" />
               Showing {filtered.length} of {records.length} records
               <span className="hidden text-[10px] font-medium normal-case text-neutral-400 sm:inline">
                 · all {22} columns, scroll sideways to view
               </span>
             </p>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6b6656]">
-              <Glyph icon={ShieldCheck} size={12} className="text-[#435e3a]" />
+              <Glyph icon={ShieldCheck} size={12} className="text-[#218a5f]" />
               Official ApplyEmail register
               {data?.generatedAt ? <span className="text-neutral-400">· {formatDate(data.generatedAt)}</span> : null}
             </p>
@@ -424,7 +424,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
                   <span
                     key={index}
-                    className="absolute whitespace-nowrap font-display text-[26px] font-bold uppercase tracking-[0.22em] text-[#435e3a] opacity-[0.035]"
+                    className="absolute whitespace-nowrap font-display text-[26px] font-bold uppercase tracking-[0.22em] text-[#218a5f] opacity-[0.035]"
                     style={{ top: `${index * 16 - 2}%`, left: `${index % 2 === 0 ? -4 : 28}%`, transform: 'rotate(-18deg)' }}
                   >
                     ApplyEmail · Confidential · Do not copy
@@ -466,9 +466,9 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                     return (
                       <tr
                         key={record.id}
-                        className={`${rowIndex % 2 === 0 ? 'bg-white' : 'bg-[#fbf9f4]'} transition-colors hover:bg-[#f1f6ec]`}
+                        className={`${rowIndex % 2 === 0 ? 'bg-white' : 'bg-[#fbf9f4]'} transition-colors hover:bg-[#eaf8f0]`}
                       >
-                        <td className={`${CELL} text-center text-[12px] font-bold tabular-nums text-[#435e3a]`}>
+                        <td className={`${CELL} text-center text-[12px] font-bold tabular-nums text-[#218a5f]`}>
                           {rowIndex + 1}
                         </td>
                         <td className={`${CELL} min-w-[170px]`}>
@@ -494,7 +494,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                               target="_blank"
                               rel="noreferrer"
                               title={record.website}
-                              className="inline-flex max-w-[180px] items-center gap-1 truncate text-[11px] font-medium text-[#4c6b3f] hover:underline"
+                              className="inline-flex max-w-[180px] items-center gap-1 truncate text-[11px] font-medium text-[#229c67] hover:underline"
                             >
                               {hostOf(record.website)} <Glyph icon={ExternalLink} size={10} className="shrink-0" />
                             </a>
@@ -506,7 +506,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                           {record.email ? (
                             <a
                               href={`mailto:${record.email}`}
-                              className="inline-flex max-w-[230px] items-center gap-1.5 truncate text-[#33472c] hover:underline"
+                              className="inline-flex max-w-[230px] items-center gap-1.5 truncate text-[#196847] hover:underline"
                               title={record.email}
                             >
                               <Glyph icon={Mail} size={11} className="shrink-0 text-neutral-400" />
@@ -523,7 +523,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                           {record.phone ? (
                             <a
                               href={`tel:${record.phone}`}
-                              className="inline-flex items-center gap-1.5 whitespace-nowrap text-neutral-700 hover:text-[#435e3a] hover:underline"
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap text-neutral-700 hover:text-[#218a5f] hover:underline"
                             >
                               <Glyph icon={Phone} size={11} className="shrink-0 text-neutral-400" /> {record.phone}
                             </a>
@@ -554,7 +554,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                           <span
                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ${
                               tone === 'replied'
-                                ? 'bg-[#eaf2e2] text-[#435e3a] ring-[#cfe0bf]'
+                                ? 'bg-[#dff5e9] text-[#218a5f] ring-[#b1eecd]'
                                 : tone === 'failed'
                                   ? 'bg-rose-50 text-rose-700 ring-rose-200'
                                   : 'bg-sky-50 text-sky-700 ring-sky-200'
@@ -567,7 +567,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                           <span
                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
                               record.replied
-                                ? 'bg-[#e3f2ea] text-[#2f5d4a] ring-[#b8dcc9]'
+                                ? 'bg-[#e0f5f1] text-[#178670] ring-[#a8ecde]'
                                 : 'bg-neutral-100 text-neutral-500 ring-neutral-200'
                             }`}
                           >
@@ -625,7 +625,7 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
                         </td>
                         <td className={`${CELL} min-w-[200px] max-w-[250px] text-[11px] leading-5 text-[#5f5a4d]`}>
                           <span className="inline-flex items-start gap-1">
-                            <Glyph icon={Lock} size={10} className="mt-1 shrink-0 text-[#435e3a]" />
+                            <Glyph icon={Lock} size={10} className="mt-1 shrink-0 text-[#218a5f]" />
                             <span className="break-words">{ownerLabel || 'ApplyEmail account'}</span>
                           </span>
                         </td>
@@ -641,14 +641,14 @@ export default function RecordsPage({ navigate }: { navigate: (path: string, sta
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e5dfd1] bg-[#faf8f2] px-4 py-3 text-[11px] leading-5 text-[#5f5a4d]">
           <p className="inline-flex items-start gap-2">
-            <Glyph icon={Download} size={13} className="mt-0.5 shrink-0 text-[#435e3a]" />
+            <Glyph icon={Download} size={13} className="mt-0.5 shrink-0 text-[#218a5f]" />
             <span>
               CSV, PDF and Word exports include every record and all 22 columns above — S.No through Licensed to —
               regardless of the current search or filter. PDF and Word are watermarked and stamped with your
               ApplyEmail license.
             </span>
           </p>
-          <p className="inline-flex items-center gap-1.5 font-semibold text-[#435e3a] max-sm:whitespace-normal">
+          <p className="inline-flex items-center gap-1.5 font-semibold text-[#218a5f] max-sm:whitespace-normal">
             <Glyph icon={Lock} size={12} /> Unauthorized copying, sharing or resale prohibited.
           </p>
         </div>

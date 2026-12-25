@@ -543,7 +543,7 @@ export default function CampaignCreatePage({
           <div>
             <p className="eyebrow">Campaign builder</p>
             <h1 className="page-title mt-1">Create a campaign</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#163a2a]">
               Pick one company, choose the people to contact, then let ApplyEmail write a company-aligned email from your resume. Every recipient gets an editable copy before anything sends. Or switch to <strong className="font-semibold text-neutral-800">Bulk email list</strong> and paste HR addresses from many companies at once — each email is personalized with its own company and sent individually from your Gmail.
             </p>
           </div>
@@ -597,7 +597,7 @@ export default function CampaignCreatePage({
                     role="tab"
                     aria-selected={!isBulk}
                     onClick={() => switchRecipientMode("contacts")}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${!isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${!isBulk ? "bg-[#26a16e] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
                   >
                     <Glyph icon={Users} size={13} /> Saved contacts
                   </button>
@@ -606,10 +606,10 @@ export default function CampaignCreatePage({
                     role="tab"
                     aria-selected={isBulk}
                     onClick={() => switchRecipientMode("bulk")}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${isBulk ? "bg-[#4f6e44] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${isBulk ? "bg-[#26a16e] text-white shadow-sm" : "text-neutral-600 hover:bg-white"}`}
                   >
                     <Glyph icon={ListPlus} size={13} /> Bulk email list
-                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${isBulk ? "bg-white/20 text-white" : "bg-[#f6dfa0] text-[#75561f]"}`}>New</span>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${isBulk ? "bg-white/20 text-white" : "bg-[#fcd571] text-[#7e5e16]"}`}>New</span>
                   </button>
                 </div>
                 <p className="text-[11px] leading-5 text-neutral-500">
@@ -676,7 +676,7 @@ export default function CampaignCreatePage({
                           new Set(companyContacts.filter((contact) => contact.email).map((contact) => contact.id))
                         )
                       }
-                      className="text-[11px] font-medium text-[#435e3a] hover:underline"
+                      className="text-[11px] font-medium text-[#218a5f] hover:underline"
                     >
                       Select everyone with an email
                     </button>
@@ -701,7 +701,7 @@ export default function CampaignCreatePage({
                           !hasEmail
                             ? "cursor-not-allowed border-neutral-200 bg-neutral-50/70 opacity-70"
                             : checked
-                              ? "border-[#a8c594] bg-[#f3f7ef]"
+                              ? "border-[#7bdead] bg-[#f3f7ef]"
                               : "border-neutral-200 bg-white hover:border-neutral-300"
                         }`}
                       >
@@ -713,7 +713,7 @@ export default function CampaignCreatePage({
                           title={hasEmail ? undefined : "No email on file — find one from the company page before adding this person."}
                           className="flex min-w-0 flex-1 items-center gap-3 p-1 text-left"
                         >
-                          <span className={`grid size-5 shrink-0 place-items-center rounded-md border ${checked ? "border-[#4f6e44] bg-[#4f6e44] text-white" : "border-neutral-300 bg-white"}`}>
+                          <span className={`grid size-5 shrink-0 place-items-center rounded-md border ${checked ? "border-[#26a16e] bg-[#26a16e] text-white" : "border-neutral-300 bg-white"}`}>
                             {checked && <Glyph icon={Check} size={12} />}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -729,7 +729,7 @@ export default function CampaignCreatePage({
                             disabled={primarySavingId === contact.id}
                             onChange={(next) => void changeSendingEmail(contact, next)}
                             aria-label={`Sending email for ${contact.fullName}`}
-                            className="max-w-40 shrink-0 rounded-lg border border-[#cfe0bf] bg-white px-2 py-1 text-[10px] font-medium text-[#3a5033] outline-none focus:border-[#8fae78] disabled:opacity-50"
+                            className="max-w-40 shrink-0 rounded-lg border border-[#b1eecd] bg-white px-2 py-1 text-[10px] font-medium text-[#1d7552] outline-none focus:border-[#26a665] disabled:opacity-50"
                             options={contactEmails.map((email) => ({ value: email, label: email }))}
                             menuMinWidth={248}
                             menuAlign="right"
@@ -737,7 +737,7 @@ export default function CampaignCreatePage({
                         ) : hasEmail ? (
                           <span className="hidden max-w-[160px] shrink-0 truncate text-[10px] font-medium text-neutral-500 sm:block">{contact.email}</span>
                         ) : (
-                          <span className="shrink-0 rounded-full bg-[#fbf2d8] px-2 py-0.5 text-[10px] font-semibold text-[#755e22]">No email</span>
+                          <span className="shrink-0 rounded-full bg-[#fceecd] px-2 py-0.5 text-[10px] font-semibold text-[#7e6119]">No email</span>
                         )}
                       </li>
                     );
@@ -745,7 +745,7 @@ export default function CampaignCreatePage({
                 </ul>
               )}
               {companyContacts.length > 0 && !companyContacts.some((contact) => contact.email) && (
-                <div className="mt-3 rounded-xl border border-[#f6dfa0] bg-[#fefaee] px-3 py-2.5 text-[11px] leading-5 text-[#75561f]">
+                <div className="mt-3 rounded-xl border border-[#fcd571] bg-[#fefaee] px-3 py-2.5 text-[11px] leading-5 text-[#7e5e16]">
                   None of these people have a work email yet. Open the company to find emails first, then come back to build the campaign.
                   <button
                     type="button"
@@ -771,7 +771,7 @@ export default function CampaignCreatePage({
                     rows={9}
                     spellCheck={false}
                     placeholder={"hr@alarayan.com\nrecruitment@acme.com\nSara Khan <sara@acme.com>\ncareers@acme.com, Acme Ltd"}
-                    className="w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 font-mono text-xs leading-5 text-neutral-800 outline-none transition focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
+                    className="w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 font-mono text-xs leading-5 text-neutral-800 outline-none transition focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
                   />
                   <p className="text-[11px] leading-5 text-neutral-500">
                     Numbered lists (1- hr@…), “Name &lt;email&gt;” and “email, Company” all work. Duplicates are
@@ -786,17 +786,17 @@ export default function CampaignCreatePage({
                         {bulkParsed.recipients.length} recipient{bulkParsed.recipients.length === 1 ? "" : "s"}
                       </span>
                       {bulkParsed.duplicateCount > 0 && (
-                        <span className="rounded-full bg-[#eef3e6] px-2.5 py-1 text-[10px] font-semibold text-[#435e3a]">
+                        <span className="rounded-full bg-[#e3f6ea] px-2.5 py-1 text-[10px] font-semibold text-[#218a5f]">
                           {bulkParsed.duplicateCount} duplicate{bulkParsed.duplicateCount === 1 ? "" : "s"} removed
                         </span>
                       )}
                       {bulkParsed.invalidLines.length > 0 && (
-                        <span className="rounded-full bg-[#fbf2d8] px-2.5 py-1 text-[10px] font-semibold text-[#75561f]">
+                        <span className="rounded-full bg-[#fceecd] px-2.5 py-1 text-[10px] font-semibold text-[#7e5e16]">
                           {bulkParsed.invalidLines.length} line{bulkParsed.invalidLines.length === 1 ? "" : "s"} skipped
                         </span>
                       )}
                       {bulkParsed.recipients.length > 200 && (
-                        <span className="rounded-full bg-[#fdecea] px-2.5 py-1 text-[10px] font-semibold text-[#b3261e]">
+                        <span className="rounded-full bg-[#fdecea] px-2.5 py-1 text-[10px] font-semibold text-[#b81911]">
                           Maximum 200 per campaign — split your list
                         </span>
                       )}
@@ -804,7 +804,7 @@ export default function CampaignCreatePage({
                   )}
 
                   {bulkParsed.invalidLines.length > 0 && (
-                    <p className="break-words text-[11px] leading-5 text-[#75561f]">
+                    <p className="break-words text-[11px] leading-5 text-[#7e5e16]">
                       Skipped (no valid email): {bulkParsed.invalidLines.slice(0, 3).join(" · ")}
                       {bulkParsed.invalidLines.length > 3 ? " …" : ""}
                     </p>
@@ -816,7 +816,7 @@ export default function CampaignCreatePage({
                         const company = bulkRecipientCompany(recipient);
                         return (
                           <li key={recipient.email} className="flex items-center gap-2.5 rounded-xl border border-neutral-200 bg-white px-2.5 py-1.5">
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[10px] font-bold text-[#435e3a]">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#dff5e9] text-[10px] font-bold text-[#218a5f]">
                               {initialsOf(company || recipient.name || recipient.email)}
                             </span>
                             <span className="min-w-0 flex-1">
@@ -828,7 +828,7 @@ export default function CampaignCreatePage({
                               </span>
                             </span>
                             {company && (
-                              <span className="shrink-0 rounded-full bg-[#fcf9f4] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a] ring-1 ring-[#dfe8d2]">
+                              <span className="shrink-0 rounded-full bg-[#fcf9f4] px-2 py-0.5 text-[10px] font-semibold text-[#218a5f] ring-1 ring-[#cdedda]">
                                 {company}
                               </span>
                             )}
@@ -843,7 +843,7 @@ export default function CampaignCreatePage({
                     </ul>
                   )}
 
-                  <div className="rounded-xl border border-[#f6dfa0] bg-[#fefaee] px-3 py-2.5 text-[11px] leading-5 text-[#75561f]">
+                  <div className="rounded-xl border border-[#fcd571] bg-[#fefaee] px-3 py-2.5 text-[11px] leading-5 text-[#7e5e16]">
                     <span className="font-semibold">Professional sending:</span> each recipient gets their own
                     individual email from your Gmail — never a CC/BCC blast. Keep the delay at 120 seconds or
                     more in Delivery below so Gmail doesn't flag your account.
@@ -888,7 +888,7 @@ export default function CampaignCreatePage({
               </div>
 
               {generationNote && (
-                <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#cfe0bf] bg-[#f3f7ef] px-3 py-2 text-[11px] leading-5 text-[#43522f]">
+                <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#b1eecd] bg-[#f3f7ef] px-3 py-2 text-[11px] leading-5 text-[#197740]">
                   <Glyph icon={Sparkles} size={13} className="mt-0.5 shrink-0" />
                   <span>{generationNote}</span>
                 </div>
@@ -901,7 +901,7 @@ export default function CampaignCreatePage({
                       key={token}
                       type="button"
                       onClick={() => insertVariable(token, "body")}
-                      className="inline-flex min-h-10 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#a8c594] hover:bg-[#f3f7ef]"
+                      className="inline-flex min-h-10 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#7bdead] hover:bg-[#f3f7ef]"
                     >
                       {token}
                     </button>
@@ -909,7 +909,7 @@ export default function CampaignCreatePage({
                   <button
                     type="button"
                     onClick={() => insertVariable("{{firstName}}", "subject")}
-                    className="inline-flex min-h-10 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#a8c594] hover:bg-[#f3f7ef]"
+                    className="inline-flex min-h-10 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[10px] text-neutral-600 transition hover:border-[#7bdead] hover:bg-[#f3f7ef]"
                   >
                     + subject
                   </button>
@@ -934,7 +934,7 @@ export default function CampaignCreatePage({
                   <button
                     type="button"
                     onClick={() => setFullScreenField("body")}
-                    className="inline-flex min-h-10 items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#8fae78] hover:bg-[#f3f7ef] hover:text-[#435e3a]"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#26a665] hover:bg-[#f3f7ef] hover:text-[#218a5f]"
                   >
                     <Glyph icon={Expand} size={11} /> Full screen
                   </button>
@@ -942,7 +942,7 @@ export default function CampaignCreatePage({
                 <textarea
                   ref={bodyRef}
                   aria-label="Email body"
-                  className="min-h-64 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 text-sm leading-6 text-neutral-800 outline-none transition [field-sizing:content] focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
+                  className="min-h-64 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 text-sm leading-6 text-neutral-800 outline-none transition [field-sizing:content] focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
                   value={templateBody}
                   onChange={(event) => setTemplateBody(event.target.value)}
                   placeholder="Hi {{firstName}}, …"
@@ -1016,14 +1016,14 @@ export default function CampaignCreatePage({
                     <button
                       type="button"
                       onClick={() => setFullScreenField("followUp")}
-                      className="inline-flex min-h-10 items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#8fae78] hover:bg-[#f3f7ef] hover:text-[#435e3a]"
+                      className="inline-flex min-h-10 items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-600 transition hover:border-[#26a665] hover:bg-[#f3f7ef] hover:text-[#218a5f]"
                     >
                       <Glyph icon={Expand} size={11} /> Full screen
                     </button>
                   </div>
                   <textarea
                     id="follow-up-template"
-                    className="min-h-24 w-full rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-5 outline-none focus:border-[#8fae78] focus:ring-4 focus:ring-[#8fae78]/15"
+                    className="min-h-24 w-full rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-5 outline-none focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
                     value={followUpTemplate}
                     onChange={(event) => setFollowUpTemplate(event.target.value)}
                     placeholder={"Hi {{firstName}},\n\nJust checking you saw my note — no rush at all. Is there anything else I can do on my end?\n\nBest,\n{{myName}}"}
@@ -1038,7 +1038,7 @@ export default function CampaignCreatePage({
             <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm" data-reveal>
               <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-[#fcf9f4] px-4 py-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-neutral-500">Live preview</p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#e2eed9] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#d5f2e3] px-2 py-0.5 text-[10px] font-semibold text-[#218a5f]">
                   <Glyph icon={Sparkles} size={11} /> Auto-filled
                 </span>
               </div>
@@ -1046,7 +1046,7 @@ export default function CampaignCreatePage({
               <div className="p-4">
                 {previewPerson ? (
                   <div className="flex items-center gap-2.5 border-b border-neutral-100 pb-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[11px] font-bold text-[#435e3a]">{initialsOf(previewPerson.fullName)}</span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#dff5e9] text-[11px] font-bold text-[#218a5f]">{initialsOf(previewPerson.fullName)}</span>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-neutral-900">{previewPerson.fullName}</p>
                       <p className="truncate text-[10px] text-neutral-500">{previewPerson.email || emailsOf(previewPerson).join(' · ') || "No email yet"}</p>
@@ -1088,12 +1088,12 @@ export default function CampaignCreatePage({
                 <span className="text-[11px] font-bold text-neutral-800">{readyCount}/{checklist.length}</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-200">
-                <div className="h-full rounded-full bg-[#668a57] transition-all" style={{ width: `${(readyCount / checklist.length) * 100}%` }} />
+                <div className="h-full rounded-full bg-[#28a46e] transition-all" style={{ width: `${(readyCount / checklist.length) * 100}%` }} />
               </div>
               <ul className="mt-3 grid gap-1.5">
                 {checklist.map((item) => (
                   <li key={item.label} className="flex items-center gap-2 text-[11px]">
-                    <span className={`grid size-4 shrink-0 place-items-center rounded-full ${item.done ? "bg-[#4f6e44] text-white" : "border border-neutral-300 bg-white text-transparent"}`}>
+                    <span className={`grid size-4 shrink-0 place-items-center rounded-full ${item.done ? "bg-[#26a16e] text-white" : "border border-neutral-300 bg-white text-transparent"}`}>
                       <Glyph icon={Check} size={10} />
                     </span>
                     <span className={item.done ? "text-neutral-700" : "text-neutral-400"}>{item.label}</span>

@@ -18,35 +18,35 @@ export const DEMO_SLIDES: Slide[] = [
     eyebrow: "STEP 1 · RESUME",
     title: "Drop in your resume",
     body: "We read your skills and experience to understand what makes you a strong fit.",
-    accent: "text-[#f6dfa0]",
+    accent: "text-[#fcd571]",
     visual: "resume"
   },
   {
     eyebrow: "STEP 2 · RESEARCH",
     title: "Describe your ideal companies",
     body: "Tell us the size, industry and location you want. AI researches the web and ranks the best matches.",
-    accent: "text-[#a8c594]",
+    accent: "text-[#7bdead]",
     visual: "search"
   },
   {
     eyebrow: "STEP 3 · PEOPLE",
     title: "Find the decision-makers",
     body: "Open any match to discover founders and senior people from public sources. Starter and Pro unlock verified work emails.",
-    accent: "text-[#a8c594]",
+    accent: "text-[#7bdead]",
     visual: "people"
   },
   {
     eyebrow: "STEP 4 · EMAIL",
     title: "Send a tailored email",
     body: "On Starter and Pro, a short personal email is written from your resume — review and edit it, then send with your resume attached automatically.",
-    accent: "text-[#efb594]",
+    accent: "text-[#f5917e]",
     visual: "send"
   },
   {
     eyebrow: "STEP 5 · FOLLOW-UP",
     title: "Follow up on autopilot",
     body: "If nobody replies, a polite follow-up goes out automatically. Replies stop it automatically.",
-    accent: "text-[#f6dfa0]",
+    accent: "text-[#fcd571]",
     visual: "followup"
   }
 ];
@@ -110,7 +110,7 @@ function Visual({ kind }: { kind: Slide["visual"] }) {
     return (
       <div className="mx-auto w-full max-w-[230px] rounded-xl border border-white/15 bg-white/5 p-3">
         <div className="flex items-center gap-2">
-          <span className="grid size-7 place-items-center rounded-md bg-[#ef8556]/20 text-[10px] font-bold text-[#f3b38f]">CV</span>
+          <span className="grid size-7 place-items-center rounded-md bg-[#f55b43]/20 text-[10px] font-bold text-[#f88e7b]">CV</span>
           <div className="flex-1">
             <div className="h-1.5 w-20 rounded-full bg-white/30" />
             <div className="mt-1 h-1.5 w-12 rounded-full bg-white/15" />
@@ -122,9 +122,9 @@ function Visual({ kind }: { kind: Slide["visual"] }) {
           <div className="h-1.5 w-2/3 rounded-full bg-white/12" />
         </div>
         <div className="mt-3 flex gap-1.5">
-          <span className="rounded-full bg-[#8fae78]/20 px-2 py-0.5 text-[8px] text-[#c5d9b7]">React</span>
-          <span className="rounded-full bg-[#ef8556]/20 px-2 py-0.5 text-[8px] text-[#f3b38f]">Product</span>
-          <span className="rounded-full bg-[#f6dfa0]/20 px-2 py-0.5 text-[8px] text-[#f6dfa0]">+6</span>
+          <span className="rounded-full bg-[#26a665]/20 px-2 py-0.5 text-[8px] text-[#a6eac8]">React</span>
+          <span className="rounded-full bg-[#f55b43]/20 px-2 py-0.5 text-[8px] text-[#f88e7b]">Product</span>
+          <span className="rounded-full bg-[#fcd571]/20 px-2 py-0.5 text-[8px] text-[#fcd571]">+6</span>
         </div>
       </div>
     );
@@ -133,14 +133,14 @@ function Visual({ kind }: { kind: Slide["visual"] }) {
     return (
       <div className="mx-auto w-full max-w-[230px] space-y-2">
         <div className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5">
-          <span className="size-1.5 rounded-full bg-[#8fae78]" />
+          <span className="size-1.5 rounded-full bg-[#26a665]" />
           <div className="h-1.5 flex-1 rounded-full bg-white/20" />
         </div>
         {[92, 80, 71].map((score, i) => (
           <div key={i} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5">
             <span className="grid size-5 place-items-center rounded-md bg-white/10 text-[8px] font-bold text-white/70">{i + 1}</span>
             <div className="h-1.5 flex-1 rounded-full bg-white/15" />
-            <span className="text-[9px] font-semibold text-[#c5d9b7]">{score}</span>
+            <span className="text-[9px] font-semibold text-[#a6eac8]">{score}</span>
           </div>
         ))}
       </div>
@@ -151,12 +151,12 @@ function Visual({ kind }: { kind: Slide["visual"] }) {
       <div className="mx-auto w-full max-w-[230px] space-y-2">
         {["Head of Product", "Founder & CEO"].map((role, i) => (
           <div key={i} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 p-2">
-            <span className={`size-7 rounded-full ${i === 0 ? "bg-[#ef8556]" : "bg-[#8fae78]"}`} />
+            <span className={`size-7 rounded-full ${i === 0 ? "bg-[#f55b43]" : "bg-[#26a665]"}`} />
             <div className="flex-1">
               <div className="h-1.5 w-16 rounded-full bg-white/30" />
               <div className="mt-1 h-1 w-20 rounded-full bg-white/15" />
             </div>
-            <span className="rounded-full bg-[#8fae78]/20 px-2 py-0.5 text-[8px] font-semibold text-[#c5d9b7]">@work</span>
+            <span className="rounded-full bg-[#26a665]/20 px-2 py-0.5 text-[8px] font-semibold text-[#a6eac8]">@work</span>
           </div>
         ))}
       </div>
@@ -171,12 +171,12 @@ function Visual({ kind }: { kind: Slide["visual"] }) {
           <div className="h-1.5 w-11/12 rounded-full bg-white/12" />
           <div className="h-1.5 w-3/4 rounded-full bg-white/12" />
         </div>
-        <div className="mt-3 flex items-center justify-between rounded-lg border border-[#8fae78]/30 bg-[#8fae78]/10 px-2 py-1.5">
-          <span className="flex items-center gap-1.5 text-[9px] text-[#c5d9b7]">
-            <span className="grid size-4 place-items-center rounded bg-[#8fae78]/20 text-[7px]">PDF</span>
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-[#26a665]/30 bg-[#26a665]/10 px-2 py-1.5">
+          <span className="flex items-center gap-1.5 text-[9px] text-[#a6eac8]">
+            <span className="grid size-4 place-items-center rounded bg-[#26a665]/20 text-[7px]">PDF</span>
             resume.pdf
           </span>
-          <span className="text-[9px] font-semibold text-[#a8c594]">Attached</span>
+          <span className="text-[9px] font-semibold text-[#7bdead]">Attached</span>
         </div>
       </div>
     );
@@ -184,18 +184,18 @@ function Visual({ kind }: { kind: Slide["visual"] }) {
   return (
     <div className="mx-auto w-full max-w-[230px]">
       <div className="flex items-center gap-2">
-        <span className="size-2 rounded-full bg-[#f6dfa0]" />
+        <span className="size-2 rounded-full bg-[#fcd571]" />
         <span className="text-[10px] text-white/60">Follow-up scheduled</span>
       </div>
       <div className="mt-2 rounded-xl border border-white/12 bg-white/5 p-3">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-semibold text-white/80">After a few days</span>
-          <span className="rounded-full bg-[#f6dfa0]/20 px-2 py-0.5 text-[8px] font-semibold text-[#f6dfa0]">Auto</span>
+          <span className="rounded-full bg-[#fcd571]/20 px-2 py-0.5 text-[8px] font-semibold text-[#fcd571]">Auto</span>
         </div>
         <div className="mt-2 h-1.5 w-full rounded-full bg-white/12" />
         <div className="mt-1.5 h-1.5 w-2/3 rounded-full bg-white/12" />
-        <div className="mt-2.5 flex items-center gap-1 text-[9px] text-[#c5d9b7]">
-          <span className="size-1.5 rounded-full bg-[#8fae78]" /> Skipped if they reply
+        <div className="mt-2.5 flex items-center gap-1 text-[9px] text-[#a6eac8]">
+          <span className="size-1.5 rounded-full bg-[#26a665]" /> Skipped if they reply
         </div>
       </div>
     </div>
@@ -295,15 +295,15 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
       {open && !hiddenRoute && (
         <div className="chat-panel" role="dialog" aria-label="ApplyEmail assistant">
           {/* Header */}
-          <div className="relative overflow-hidden bg-[#1f331c] px-4 pb-3 pt-3.5 text-white">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#8fae78]/50" aria-hidden="true" />
-            <div className="pointer-events-none absolute -right-10 -top-16 size-32 rounded-full border border-[#8fae78]/20" aria-hidden="true" />
+          <div className="relative overflow-hidden bg-[#0e412f] px-4 pb-3 pt-3.5 text-white">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#26a665]/50" aria-hidden="true" />
+            <div className="pointer-events-none absolute -right-10 -top-16 size-32 rounded-full border border-[#26a665]/20" aria-hidden="true" />
             <div className="relative flex items-center gap-3">
               <LogoMark size={36} tone="light" className="shadow-lg" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold leading-tight">Ava · ApplyEmail guide</p>
                 <p className="flex items-center gap-1.5 text-[11px] text-white/55">
-                  <span className="size-1.5 rounded-full bg-[#8fae78]" /> AI guide · ready to help
+                  <span className="size-1.5 rounded-full bg-[#26a665]" /> AI guide · ready to help
                 </p>
               </div>
               <button
@@ -356,7 +356,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
                       aria-label={`Show step ${index + 1}`}
                       onClick={() => setSlide(index)}
                       className={`h-1.5 rounded-full transition-all ${
-                        index === slide ? "w-5 bg-[#3f5b36]" : "w-1.5 bg-[#d8d1c3] hover:bg-[#b7ae9d]"
+                        index === slide ? "w-5 bg-[#1e855b]" : "w-1.5 bg-[#d8d1c3] hover:bg-[#b7ae9d]"
                       }`}
                     />
                   ))}
@@ -407,7 +407,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
                       key={reply}
                       type="button"
                       onClick={() => send(reply)}
-                      className="rounded-full border border-[#e6dfd2] bg-[#faf7f1] px-2.5 py-1 text-[11px] font-medium text-[#6b6457] transition hover:border-[#a8c594] hover:bg-[#f1f6ed] hover:text-[#3f5b36]"
+                      className="rounded-full border border-[#e6dfd2] bg-[#faf7f1] px-2.5 py-1 text-[11px] font-medium text-[#6b6457] transition hover:border-[#7bdead] hover:bg-[#ebf8f1] hover:text-[#1e855b]"
                     >
                       {reply}
                     </button>
@@ -426,13 +426,13 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                   placeholder="Ask about the flow, emails, follow-ups…"
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-[#e6dfd2] bg-[#faf7f1] px-3 text-[12px] text-[#2b2820] outline-none transition focus:border-[#8fae78] focus:bg-white focus:ring-4 focus:ring-[#e7f0df]"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-[#e6dfd2] bg-[#faf7f1] px-3 text-[12px] text-[#2b2820] outline-none transition focus:border-[#26a665] focus:bg-white focus:ring-4 focus:ring-[#dbf4e7]"
                   aria-label="Type your question"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || typing}
-                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#3f5b36] text-white transition hover:brightness-110 disabled:opacity-40"
+                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#1e855b] text-white transition hover:brightness-110 disabled:opacity-40"
                   aria-label="Send"
                 >
                   <Glyph icon={Send} size={16} />

@@ -35,7 +35,7 @@ export default function CampaignCard({ campaign, onView }: CampaignCardProps) {
 
   return (
     <article
-      className="card-dark group relative cursor-pointer overflow-hidden p-5 shadow-sm outline-none animate-in focus-visible:ring-2 focus-visible:ring-[#8fae78] focus-visible:ring-offset-2"
+      className="card-dark group relative cursor-pointer overflow-hidden p-5 shadow-sm outline-none animate-in focus-visible:ring-2 focus-visible:ring-[#26a665] focus-visible:ring-offset-2"
       onClick={() => onView(campaign)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -51,7 +51,7 @@ export default function CampaignCard({ campaign, onView }: CampaignCardProps) {
         <div className="min-w-0">
           <h3 className="truncate text-[15px] font-semibold text-neutral-900">{campaign.name}</h3>
           {company && (
-            <p className="mt-0.5 truncate text-[11px] font-semibold uppercase tracking-[.12em] text-[#5a7048]">
+            <p className="mt-0.5 truncate text-[11px] font-semibold uppercase tracking-[.12em] text-[#29a364]">
               {company.name}
             </p>
           )}

@@ -121,7 +121,7 @@ export function ConfirmDialog({
           <div className="flex items-start gap-3.5 pr-8">
             <span
               className={`mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl ${
-                tone === "danger" ? "bg-[#fce8dc] text-[#9f4321]" : "bg-[#eaf2e2] text-[#4f6e44]"
+                tone === "danger" ? "bg-[#fde0db] text-[#a42615]" : "bg-[#dff5e9] text-[#26a16e]"
               }`}
               aria-hidden="true"
             >

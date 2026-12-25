@@ -41,7 +41,7 @@ export function GmailIcon({ className = "size-[18px]" }: { className?: string })
       <path fill="#34a853" d="M38.2 37.1h7.8c1.9 0 3.4-1.5 3.4-3.4V9.2l-11.2 8.2v19.7Z" />
       <path fill="#fbbc04" d="M38.2 3.4v14l11.2-8.2V5.1c0-4.2-4.8-6.6-8.2-4.1l-3 2.4Z" />
       <path fill="#ea4335" d="M11.2 17.4v-14L24.7 13l13.5-9.6v14L24.7 27 11.2 17.4Z" />
-      <path fill="#c5221f" d="M0 5.1v4.1l11.2 8.2v-14L8.2 1C4.8-1.5 0 .9 0 5.1Z" />
+      <path fill="#ca1711" d="M0 5.1v4.1l11.2 8.2v-14L8.2 1C4.8-1.5 0 .9 0 5.1Z" />
     </svg>
   );
 }

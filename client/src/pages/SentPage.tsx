@@ -58,7 +58,7 @@ const statusStyles: Record<string, string> = {
   SENT: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   DELIVERED: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   OPENED: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  REPLIED: 'bg-[#eaf2e2] text-[#435e3a] ring-[#cfe0bf]',
+  REPLIED: 'bg-[#dff5e9] text-[#218a5f] ring-[#b1eecd]',
   BOUNCED: 'bg-rose-50 text-rose-700 ring-rose-200',
   FAILED: 'bg-rose-50 text-rose-700 ring-rose-200',
   PENDING: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
@@ -242,10 +242,10 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
 
         <div className="mt-6 grid grid-cols-4 gap-3 max-sm:grid-cols-2">
           {[
-            { label: 'Emails sent', value: totals.messages, icon: MailCheck, accent: 'text-[#435e3a] bg-[#eaf2e2]' },
-            { label: 'Companies', value: totals.companies, icon: Building2, accent: 'text-[#874329] bg-[#fbeee6]' },
-            { label: 'People', value: totals.people, icon: Users, accent: 'text-[#6b5a1f] bg-[#fbf2d8]' },
-            { label: 'Resumes attached', value: totals.resumes, icon: Paperclip, accent: 'text-[#3f4d2e] bg-[#ebf3e4]' }
+            { label: 'Emails sent', value: totals.messages, icon: MailCheck, accent: 'text-[#218a5f] bg-[#dff5e9]' },
+            { label: 'Companies', value: totals.companies, icon: Building2, accent: 'text-[#912718] bg-[#fbeee6]' },
+            { label: 'People', value: totals.people, icon: Users, accent: 'text-[#735a17] bg-[#fceecd]' },
+            { label: 'Resumes attached', value: totals.resumes, icon: Paperclip, accent: 'text-[#19703f] bg-[#e1f6eb]' }
           ].map((stat) => (
             <div key={stat.label} className="stat-card animate-in">
               <span className={`mb-2 grid size-8 place-items-center rounded-lg ${stat.accent}`} aria-hidden="true">
@@ -349,7 +349,7 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="min-w-0 break-words text-base font-semibold text-neutral-900">{company.name}</span>
-                        <span className="rounded-full bg-[#eaf2e2] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a]">
+                        <span className="rounded-full bg-[#dff5e9] px-2 py-0.5 text-[10px] font-semibold text-[#218a5f]">
                           {company.messageCount} {company.messageCount === 1 ? 'email' : 'emails'}
                         </span>
                       </span>
@@ -373,7 +373,7 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
                       {company.contacts.map((contact) => (
                         <div key={contact.id} className="border-b border-neutral-100 last:border-b-0">
                           <div className="flex items-center gap-3 bg-[#fffdfa] px-4 py-3 sm:px-5">
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[10px] font-bold text-[#435e3a]">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#dff5e9] text-[10px] font-bold text-[#218a5f]">
                               {contact.fullName.slice(0, 2).toUpperCase()}
                             </span>
                             <div className="min-w-0 flex-1">
@@ -396,9 +396,9 @@ export default function SentPage({ navigate }: { navigate: (path: string) => voi
                                 <button
                                   type="button"
                                   onClick={() => openMessage(company, contact, message)}
-                                  className="group flex w-full flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left transition hover:border-[#aec99b] hover:bg-[#f3f7ef]"
+                                  className="group flex w-full flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left transition hover:border-[#84e0b2] hover:bg-[#f3f7ef]"
                                 >
-                                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#ebf3e4] text-[#4f6e44]" aria-hidden="true">
+                                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e1f6eb] text-[#26a16e]" aria-hidden="true">
                                     <Glyph icon={Send} size={13} />
                                   </span>
                                   <span className="min-w-0 flex-1 basis-48">

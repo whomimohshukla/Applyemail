@@ -74,12 +74,12 @@ export function ResumePickerModal({
       }}
     >
       <div className="modal-panel">
-        <div className="relative overflow-hidden rounded-t-[24px] bg-[#1f331c] px-6 pb-5 pt-6 text-white">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#8fae78]" aria-hidden="true" />
-          <div className="pointer-events-none absolute -right-10 -top-16 size-40 rounded-full border border-[#8fae78]/25" aria-hidden="true" />
+        <div className="relative overflow-hidden rounded-t-[24px] bg-[#0e412f] px-6 pb-5 pt-6 text-white">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#26a665]" aria-hidden="true" />
+          <div className="pointer-events-none absolute -right-10 -top-16 size-40 rounded-full border border-[#26a665]/25" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-semibold tracking-[.16em] text-[#8fae78]">STEP 1 · RESUME</p>
+              <p className="text-[10px] font-semibold tracking-[.16em] text-[#26a665]">STEP 1 · RESUME</p>
               <h2 className="mt-1.5 font-display text-xl font-semibold tracking-[-.03em]">Choose your resume</h2>
               <p className="mt-1 text-xs leading-5 text-white/60">We read it once to tailor every email and match.</p>
             </div>
@@ -99,7 +99,7 @@ export function ResumePickerModal({
           {resume ? (
             <div
               className={`card-glow relative overflow-hidden p-4 transition ${
-                justSaved ? "!border-[#b6cfa4] !bg-[#eaf2e2]" : "!border-[#cfe0bf] !bg-[#f1f6ed]"
+                justSaved ? "!border-[#8fe4b9] !bg-[#dff5e9]" : "!border-[#b1eecd] !bg-[#ebf8f1]"
               }`}
             >
               <div className="flex items-start gap-3">
@@ -124,12 +124,12 @@ export function ResumePickerModal({
                     </div>
                   )}
                 </div>
-                <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${justSaved ? "bg-[#e4ecd7] text-[#3f4d2f]" : "bg-[#eaf2e2] text-[#435e3a]"}`}>
+                <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${justSaved ? "bg-[#d2f1de] text-[#1a7140]" : "bg-[#dff5e9] text-[#218a5f]"}`}>
                   {justSaved ? <><Glyph icon={Check} size={11} strokeWidth={3} /> Saved</> : "Current"}
                 </span>
               </div>
               {uploading && (
-                <div className="mt-3 overflow-hidden rounded-full bg-[#e4e9da]">
+                <div className="mt-3 overflow-hidden rounded-full bg-[#d5eede]">
                   <div className="workspace-progress h-1.5 rounded-full" />
                 </div>
               )}
@@ -149,15 +149,15 @@ export function ResumePickerModal({
               handleFiles(event.dataTransfer.files);
             }}
             className={`relative grid place-items-center rounded-2xl border-2 border-dashed px-5 py-7 text-center transition ${
-              dragging ? "border-[#8fae78] bg-[#f1f6ed]" : "border-slate-200 bg-slate-50/60 hover:border-[#a8c594] hover:bg-[#f3f7ef]"
+              dragging ? "border-[#26a665] bg-[#ebf8f1]" : "border-slate-200 bg-slate-50/60 hover:border-[#7bdead] hover:bg-[#f3f7ef]"
             }`}
           >
             {uploading ? (
               <div className="flex flex-col items-center gap-3" role="status">
                 <span className="relative grid size-12 place-items-center">
-                  <span className="absolute inset-0 animate-ping rounded-full bg-[#cfe0bf]/70" />
+                  <span className="absolute inset-0 animate-ping rounded-full bg-[#b1eecd]/70" />
                   <span className="relative grid size-10 place-items-center rounded-full bg-white shadow-sm">
-                    <span className="size-5 animate-spin rounded-full border-2 border-[#cfe0bf] border-t-[#4f6e44]" />
+                    <span className="size-5 animate-spin rounded-full border-2 border-[#b1eecd] border-t-[#26a16e]" />
                   </span>
                 </span>
                 <div>
@@ -167,7 +167,7 @@ export function ResumePickerModal({
               </div>
             ) : (
               <>
-                <span className="grid size-11 place-items-center rounded-xl bg-white text-[#4f6e44] shadow-sm ring-1 ring-slate-200">
+                <span className="grid size-11 place-items-center rounded-xl bg-white text-[#26a16e] shadow-sm ring-1 ring-slate-200">
                   <Glyph icon={Upload} size={22} />
                 </span>
                 <p className="mt-2 text-sm font-semibold text-slate-800">

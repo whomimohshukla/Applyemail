@@ -58,11 +58,11 @@ export function initialsFor(name: string, email = "") {
 }
 
 const avatarPalettes = [
-  { bg: "#eaf2e2", fg: "#3f5b36", ring: "#cfe0bf" },
-  { bg: "#fdf0e8", fg: "#9a4a25", ring: "#f7d7c6" },
-  { bg: "#f7efd8", fg: "#7a5a16", ring: "#ecd9a6" },
-  { bg: "#edf1e6", fg: "#4f6337", ring: "#d8e2ca" },
-  { bg: "#f6e9e3", fg: "#87412a", ring: "#e9cdc0" },
+  { bg: "#dff5e9", fg: "#1e855b", ring: "#b1eecd" },
+  { bg: "#fdf0e8", fg: "#9f2b19", ring: "#f9ccc4" },
+  { bg: "#f8edd1", fg: "#83600d", ring: "#efce7a" },
+  { bg: "#e3f4e9", fg: "#1d904e", ring: "#beeed2" },
+  { bg: "#f6e9e3", fg: "#922618", ring: "#f1b2a7" },
   { bg: "#f1ede4", fg: "#5d5443", ring: "#ded5c5" }
 ];
 

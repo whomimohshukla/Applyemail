@@ -495,7 +495,7 @@ export function SettingsPage({
               <li key={provider} className="settings-provider-row">
                 <span className="settings-provider-icon"><ProviderIcon provider={provider} /></span>
                 <span className="font-medium text-[#2b2820]">{providerName(provider)}</span>
-                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-[#435e3a]">
+                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-[#218a5f]">
                   <Glyph icon={Check} size={12} strokeWidth={2.8} /> Connected
                 </span>
               </li>
@@ -510,7 +510,7 @@ export function SettingsPage({
               <a
                 key={provider}
                 href={linkAuthUrl(provider)}
-                className="settings-provider-row mt-3 !border-dashed !bg-[#fffdfa] transition hover:!border-[#a8c594] hover:!bg-[#f1f6ed]"
+                className="settings-provider-row mt-3 !border-dashed !bg-[#fffdfa] transition hover:!border-[#7bdead] hover:!bg-[#ebf8f1]"
               >
                 <span className="settings-provider-icon"><ProviderIcon provider={provider} /></span>
                 Connect {providerName(provider)}
@@ -580,17 +580,17 @@ export function SettingsPage({
 
           {loadingGmail ? (
             <div className="flex items-center gap-3 py-3">
-              <span className="size-5 animate-spin rounded-full border-2 border-[#e2dacb] border-t-[#557648]" />
+              <span className="size-5 animate-spin rounded-full border-2 border-[#e2dacb] border-t-[#27a56f]" />
               <span className="text-sm text-[#6b6457]">Loading connection status…</span>
             </div>
           ) : gmailConnected ? (
             <div className="space-y-3">
               <div className="settings-provider-row">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#4f6e44] text-white shadow-sm">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#26a16e] text-white shadow-sm">
                   <Glyph icon={Check} size={15} strokeWidth={2.8} />
                 </span>
                 <span className="settings-email-value min-w-0 text-[#2b2820]"><WrapEmail email={gmailEmail} /></span>
-                <span className="ml-auto shrink-0 text-[11px] font-semibold text-[#435e3a]">Connected</span>
+                <span className="ml-auto shrink-0 text-[11px] font-semibold text-[#218a5f]">Connected</span>
               </div>
               <p className="text-[11px] text-[#857d6e]">Your Gmail account is connected and ready to send emails.</p>
               <div className="settings-button-grid mt-3 flex flex-wrap gap-2">
@@ -656,10 +656,10 @@ export function SettingsPage({
                     </p>
                   )}
                   <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2">
-                    <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
+                    <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#218a5f] underline underline-offset-2">
                       Audience / test users <Glyph icon={ArrowUpRight} size={10} />
                     </a>
-                    <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#435e3a] underline underline-offset-2">
+                    <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-[#218a5f] underline underline-offset-2">
                       OAuth clients <Glyph icon={ArrowUpRight} size={10} />
                     </a>
                   </div>
@@ -889,7 +889,7 @@ export function SettingsPage({
                 ))}
               </div>
               <div className="settings-nav-foot">
-                <p className="text-[11px] font-semibold text-[#3f5b36]">Your workspace is secure</p>
+                <p className="text-[11px] font-semibold text-[#1e855b]">Your workspace is secure</p>
                 <p className="mt-0.5 text-[10.5px] leading-[1.55] text-[#857d6e]">
                   Integrations are encrypted at rest and only used for the actions you request.
                 </p>

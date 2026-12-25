@@ -263,7 +263,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                 <button type="button" onClick={() => go("/login")} className="site-nav-link px-2.5 max-md:hidden">
                   Sign in
                 </button>
-                <button type="button" onClick={() => go("/signup")} className="group inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#3f5b36] px-4 text-[13px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(63,91,54,.9)] transition hover:-translate-y-0.5 hover:bg-[#33492c] hover:shadow-[0_16px_30px_-14px_rgba(63,91,54,.9)] max-md:hidden">
+                <button type="button" onClick={() => go("/signup")} className="group inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#1e855b] px-4 text-[13px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(30,133,91,.9)] transition hover:-translate-y-0.5 hover:bg-[#186b49] hover:shadow-[0_16px_30px_-14px_rgba(30,133,91,.9)] max-md:hidden">
                   Get started
                   <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
@@ -304,10 +304,10 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                     <UserAvatar
                       user={user}
                       size={34}
-                      className="shrink-0 ring-2 ring-white/80 transition group-hover:ring-[#dbe8cf]"
+                      className="shrink-0 ring-2 ring-white/80 transition group-hover:ring-[#c9eeda]"
                     />
                   ) : (
-                    <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#1a1813] text-[12px] font-semibold text-white ring-2 ring-white/80 transition group-hover:ring-[#dbe8cf]">
+                    <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#1a1813] text-[12px] font-semibold text-white ring-2 ring-white/80 transition group-hover:ring-[#c9eeda]">
                       {initials ?? <User size={15} aria-hidden="true" />}
                     </span>
                   )}
@@ -335,7 +335,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                       {user ? (
                         <UserAvatar user={user} size={40} className="shrink-0" />
                       ) : (
-                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[13px] font-bold text-[#3a5033]">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#dff5e9] text-[13px] font-bold text-[#1d7552]">
                           {initials ?? <User size={17} aria-hidden="true" />}
                         </span>
                       )}
@@ -355,7 +355,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                         type="button"
                         role="menuitem"
                         onClick={item.onSelect}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-neutral-700 transition hover:bg-[#ebf3e4] hover:text-neutral-900"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-neutral-700 transition hover:bg-[#e1f6eb] hover:text-neutral-900"
                       >
                         <item.icon size={16} aria-hidden="true" className="shrink-0 text-neutral-400" />
                         {item.label}
@@ -367,7 +367,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                       role="menuitem"
                       onClick={() => void signOut()}
                       disabled={signingOut}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#9a3a1b] transition hover:bg-[#fdf1ea] disabled:opacity-60"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#9e200f] transition hover:bg-[#fdf1ea] disabled:opacity-60"
                     >
                       <LogOut size={16} aria-hidden="true" className="shrink-0" />
                       {signingOut ? "Signing out…" : "Sign out"}
@@ -489,13 +489,13 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                       }}
                       className="site-mobile-link"
                     >
-                      <span className="inline-flex items-center gap-2"><Play size={14} aria-hidden="true" className="text-[#58724e]" />Product tour</span>
+                      <span className="inline-flex items-center gap-2"><Play size={14} aria-hidden="true" className="text-[#2ba16f]" />Product tour</span>
                     </button>
                   </div>
                   <div className="site-mobile-divider" aria-hidden="true" />
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => go("/login")} className="site-mobile-action justify-center">Sign in</button>
-                    <button type="button" onClick={() => go("/signup")} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#3f5b36] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33492c]">
+                    <button type="button" onClick={() => go("/signup")} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#1e855b] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#186b49]">
                       Get started <ArrowRight size={14} aria-hidden="true" />
                     </button>
                   </div>

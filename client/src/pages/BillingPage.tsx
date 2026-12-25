@@ -157,11 +157,11 @@ export function BillingPage({ navigate }: { navigate: (path: string, state?: unk
                   <div className="flex flex-wrap items-center gap-2.5">
                     <p className="eyebrow">Current plan</p>
                     {summary.isAdmin ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#f6dfa0] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#75561f]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#fcd571] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#7e5e16]">
                         <ShieldCheck size={12} aria-hidden="true" /> Admin
                       </span>
                     ) : summary.premium ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f0df] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#435e3a]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#dbf4e7] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#218a5f]">
                         <BadgeCheck size={12} aria-hidden="true" /> Active
                       </span>
                     ) : (
@@ -260,7 +260,7 @@ export function BillingPage({ navigate }: { navigate: (path: string, state?: unk
                 <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em] text-neutral-900">
                   Choose the allowance that fits your search
                 </h2>
-                <p className="mt-1 text-sm text-neutral-500">
+                <p className="mt-1 text-sm text-[#163a2a]">
                   Free is always ₹0. Starter and Pro unlock the same outreach features — only the search allowance changes.
                 </p>
               </div>
@@ -279,7 +279,7 @@ export function BillingPage({ navigate }: { navigate: (path: string, state?: unk
             <section className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,.8fr)]">
               <div className="card-dark border-dark p-5">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid size-9 place-items-center rounded-xl bg-[#e7f0df] text-[#435e3a]" aria-hidden="true">
+                  <span className="grid size-9 place-items-center rounded-xl bg-[#dbf4e7] text-[#218a5f]" aria-hidden="true">
                     <Sparkles size={16} />
                   </span>
                   <div>
@@ -290,7 +290,7 @@ export function BillingPage({ navigate }: { navigate: (path: string, state?: unk
                 <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
                   {(paidFeatures.length ? paidFeatures : summary.benefits).map((benefit) => (
                     <li key={benefit} className="flex items-start gap-2.5 text-[13px] text-neutral-700">
-                      <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-[#e7f0df] text-[#435e3a]">
+                      <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-[#dbf4e7] text-[#218a5f]">
                         <Check size={10} strokeWidth={3} aria-hidden="true" />
                       </span>
                       {benefit}
@@ -303,15 +303,15 @@ export function BillingPage({ navigate }: { navigate: (path: string, state?: unk
                 <p className="eyebrow">Good to know</p>
                 <ul className="mt-3 grid gap-3 text-[13px] leading-6 text-neutral-600">
                   <li className="flex gap-2.5">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#8fae78]" aria-hidden="true" />
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#26a665]" aria-hidden="true" />
                     Free includes 3 company searches each month. Paid plans include 30 and 100.
                   </li>
                   <li className="flex gap-2.5">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#ef8556]" aria-hidden="true" />
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#f55b43]" aria-hidden="true" />
                     Every account has a daily safety cap of 5 searches. Admin accounts are unlimited.
                   </li>
                   <li className="flex gap-2.5">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#e2b552]" aria-hidden="true" />
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[#eeb327]" aria-hidden="true" />
                     Your companies, contacts, and sent history stay saved if you switch plans.
                   </li>
                 </ul>

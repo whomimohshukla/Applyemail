@@ -146,7 +146,7 @@ function Avatar({ name, photoUrl }: { name: string; photoUrl?: string | null }) 
     );
   }
   return (
-    <span className="grid size-20 shrink-0 place-items-center rounded-2xl border border-[#cfe0bf] bg-[#eaf2e2] font-display text-2xl font-semibold text-[#435e3a]">
+    <span className="grid size-20 shrink-0 place-items-center rounded-2xl border border-[#b1eecd] bg-[#dff5e9] font-display text-2xl font-semibold text-[#218a5f]">
       {initials(name)}
     </span>
   );
@@ -170,8 +170,8 @@ function SocialLink({ href, label, children }: { href: string; label: string; ch
 function Chip({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "sage" | "gold" }) {
   const tones = {
     neutral: "border-neutral-200 bg-white text-neutral-700",
-    sage: "border-[#cfe0bf] bg-[#eaf2e2] text-[#435e3a]",
-    gold: "border-[#f0e2b4] bg-[#fbf2d8] text-[#755e22]"
+    sage: "border-[#b1eecd] bg-[#dff5e9] text-[#218a5f]",
+    gold: "border-[#f2d588] bg-[#fceecd] text-[#7e6119]"
   };
   return <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${tones[tone]}`}>{children}</span>;
 }
@@ -348,13 +348,13 @@ export function PersonModal({
                       <li key={address} className="flex flex-wrap items-center gap-1.5">
                         <span className="break-all text-sm font-medium text-neutral-900">{address}</span>
                         {address === contact.email ? (
-                          <span className="rounded-full bg-[#eaf2e2] px-1.5 py-0.5 text-[9px] font-semibold text-[#435e3a]">Sending</span>
+                          <span className="rounded-full bg-[#dff5e9] px-1.5 py-0.5 text-[9px] font-semibold text-[#218a5f]">Sending</span>
                         ) : onSelectEmail ? (
                           <button
                             type="button"
                             disabled={findingEmail}
                             onClick={() => onSelectEmail(address)}
-                            className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#435e3a] transition hover:bg-[#e2eed9] disabled:opacity-50"
+                            className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#218a5f] transition hover:bg-[#d5f2e3] disabled:opacity-50"
                             aria-label={`Send to ${address}`}
                           >
                             Use this
@@ -450,7 +450,7 @@ export function PersonModal({
                       {savingPhone ? "Saving…" : "Save"}
                     </button>
                   </form>
-                  {phoneError && <p className="mt-1 text-[10px] font-medium text-[#823b23]" role="alert">{phoneError}</p>}
+                  {phoneError && <p className="mt-1 text-[10px] font-medium text-[#882316]" role="alert">{phoneError}</p>}
                 </div>
               ) : (
                 <p className="mt-1 text-sm font-medium text-neutral-900">Not provided</p>
@@ -493,7 +493,7 @@ export function PersonModal({
                     </p>
                   </div>
                   {(company.website || company.url) && (
-                    <a href={company.website ?? company.url ?? "#"} target="_blank" rel="noreferrer" className="shrink-0 rounded-md border border-neutral-200 px-2 py-1 text-[10px] font-semibold text-[#435e3a] transition hover:bg-[#f1f6ed]">Website</a>
+                    <a href={company.website ?? company.url ?? "#"} target="_blank" rel="noreferrer" className="shrink-0 rounded-md border border-neutral-200 px-2 py-1 text-[10px] font-semibold text-[#218a5f] transition hover:bg-[#ebf8f1]">Website</a>
                   )}
                 </div>
                 {company.overview && <p className="mt-2 text-xs leading-5 text-neutral-600">{company.overview}</p>}
@@ -649,13 +649,13 @@ export function PersonModal({
                           <span className="break-all">{email}</span>
                           {details?.workEmailStatus?.[email] && <Chip tone="sage">{details.workEmailStatus[email]}</Chip>}
                           {email === contact.email ? (
-                            <span className="rounded-full bg-[#eaf2e2] px-1.5 py-0.5 text-[9px] font-semibold text-[#435e3a]">Sending</span>
+                            <span className="rounded-full bg-[#dff5e9] px-1.5 py-0.5 text-[9px] font-semibold text-[#218a5f]">Sending</span>
                           ) : onSelectEmail ? (
                             <button
                               type="button"
                               disabled={findingEmail}
                               onClick={() => onSelectEmail(email)}
-                              className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#435e3a] transition hover:bg-[#e2eed9] disabled:opacity-50"
+                              className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#218a5f] transition hover:bg-[#d5f2e3] disabled:opacity-50"
                             >
                               Use this
                             </button>
@@ -710,11 +710,11 @@ export function PersonModal({
           </div>
 
           {(evidenceUrl || reason) && (
-            <div className="rounded-xl border border-[#e3e8d8] bg-[#f1f6ed] p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#4f6e44]">How we found them</p>
+            <div className="rounded-xl border border-[#d3eddc] bg-[#ebf8f1] p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#26a16e]">How we found them</p>
               {reason && <p className="mt-1 text-xs leading-5 text-neutral-700">{reason}</p>}
               {evidenceUrl && (
-                <a className="mt-1 block truncate text-[11px] font-medium text-[#435e3a] underline decoration-[#b6cfa4] underline-offset-2" href={evidenceUrl} target="_blank" rel="noreferrer">
+                <a className="mt-1 block truncate text-[11px] font-medium text-[#218a5f] underline decoration-[#8fe4b9] underline-offset-2" href={evidenceUrl} target="_blank" rel="noreferrer">
                   {evidenceUrl}
                 </a>
               )}

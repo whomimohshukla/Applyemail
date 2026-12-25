@@ -263,13 +263,13 @@ export function AuthPage({
           )}
         </section>
 
-        <p className="mt-6 text-center text-sm text-neutral-500">
+        <p className="mt-6 text-center text-sm text-[#163a2a]">
           {isSignup ? "Already have an account?" : "New to ApplyEmail?"}{" "}
-          <a className="font-medium text-neutral-800 underline decoration-neutral-300 underline-offset-4 hover:decoration-neutral-700" href={isSignup ? "/login" : "/signup"} onClick={(event) => { event.preventDefault(); navigate(isSignup ? "/login" : "/signup"); }}>
+          <a className="font-medium text-[#0b2a1d] underline decoration-[#163a2a]/40 underline-offset-4 hover:decoration-[#0b2a1d]" href={isSignup ? "/login" : "/signup"} onClick={(event) => { event.preventDefault(); navigate(isSignup ? "/login" : "/signup"); }}>
             {isSignup ? "Sign in" : "Create an account"}
           </a>
         </p>
-        <a className="mt-2 flex min-h-10 items-center justify-center text-center text-xs text-neutral-500 transition hover:text-neutral-800" href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }}>
+        <a className="mt-2 flex min-h-10 items-center justify-center text-center text-xs text-[#163a2a] transition hover:text-[#0b2a1d]" href="/" onClick={(event) => { event.preventDefault(); navigate("/"); }}>
           Back to ApplyEmail
         </a>
       </div>

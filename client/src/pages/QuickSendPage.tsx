@@ -89,7 +89,7 @@ function Field({
     <label className={`block ${className}`}>
       <span className="mb-1 flex items-baseline gap-1.5 text-[11px] font-semibold tracking-[0.01em] text-neutral-600">
         {label}
-        {required && <span className="text-[#c2683f]">*</span>}
+        {required && <span className="text-[#d43b23]">*</span>}
         {hint && <span className="font-normal text-neutral-400">{hint}</span>}
       </span>
       {children}
@@ -537,7 +537,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
 
           <div className="w-full max-w-sm rounded-2xl border border-[#e8e1d4] bg-white p-3.5 shadow-[0_18px_40px_-34px_rgba(35,32,22,0.5)] sm:w-auto">
             <div className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#eaf2e2] text-[#4f6e44]" aria-hidden="true">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#dff5e9] text-[#26a16e]" aria-hidden="true">
                 <Glyph icon={FileText} size={16} />
               </span>
               <div className="min-w-0 flex-1">
@@ -586,11 +586,11 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
 
         {lastSent && (
           <div
-            className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#cfe0bf] bg-[#f2f7ec] p-4 shadow-[0_18px_40px_-38px_rgba(35,32,22,0.5)] sm:flex-row sm:items-center sm:gap-4"
+            className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#b1eecd] bg-[#eaf9f0] p-4 shadow-[0_18px_40px_-38px_rgba(35,32,22,0.5)] sm:flex-row sm:items-center sm:gap-4"
             role="status"
             aria-live="polite"
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#e3eedb] text-[#4f6238]">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#d7f2e4] text-[#1e8f4e]">
               <Check size={18} />
             </span>
             <div className="min-w-0 flex-1">
@@ -620,7 +620,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         <section className="mt-6 rounded-[22px] border border-[#e8e1d4] bg-white p-5 shadow-[0_24px_60px_-50px_rgba(35,32,22,0.55)] sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-8 place-items-center rounded-lg bg-[#1f331c] text-[#c3d8b0]" aria-hidden="true">
+              <span className="grid size-8 place-items-center rounded-lg bg-[#0e412f] text-[#9eeac2]" aria-hidden="true">
                 <Glyph icon={ClipboardPaste} size={15} />
               </span>
               <div>
@@ -643,7 +643,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-              <Check size={12} className="text-[#6f8a52]" aria-hidden="true" />
+              <Check size={12} className="text-[#25a75f]" aria-hidden="true" />
               Emails and phone numbers are copied exactly from the text, never guessed. If the post has a
               WhatsApp number, chat opens straight from it — the app on mobile, WhatsApp Web on desktop.
             </p>
@@ -667,7 +667,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         </section>
 
         {warnings.length > 0 && (
-          <div className="mt-4 rounded-2xl border border-[#f3e2b4] bg-[#fefaee] px-4 py-3 text-[12px] leading-5 text-[#75561f]">
+          <div className="mt-4 rounded-2xl border border-[#f6d686] bg-[#fefaee] px-4 py-3 text-[12px] leading-5 text-[#7e5e16]">
             <ul className="list-disc space-y-1 pl-4">
               {warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
@@ -681,7 +681,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
             <div className="min-w-0 rounded-[22px] border border-[#e8e1d4] bg-white p-5 shadow-[0_24px_60px_-52px_rgba(35,32,22,0.5)] sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid size-8 place-items-center rounded-lg bg-[#eaf2e2] text-[#4f6e44]" aria-hidden="true">
+                  <span className="grid size-8 place-items-center rounded-lg bg-[#dff5e9] text-[#26a16e]" aria-hidden="true">
                     <UserRound size={15} />
                   </span>
                   <div>
@@ -689,7 +689,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                     <p className="text-[11px] text-neutral-400">Everything here is editable before we write.</p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#eaf2e2] px-2 py-1 text-[10px] font-semibold text-[#4f6a42]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#dff5e9] px-2 py-1 text-[10px] font-semibold text-[#259b66]">
                   <PenLine size={11} /> Editable
                 </span>
               </div>
@@ -735,7 +735,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                         onClick={() => updateField("email", email)}
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition ${
                           form.email === email
-                            ? "border-[#c2d6b2] bg-[#eaf2e2] text-[#4f6238]"
+                            ? "border-[#a0e8c3] bg-[#dff5e9] text-[#1e8f4e]"
                             : "border-[#e8e1d4] bg-white text-neutral-500 hover:border-neutral-300"
                         }`}
                       >
@@ -763,7 +763,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                     target="_blank"
                     rel="noreferrer"
                     aria-label={`Chat with ${form.personName || "this person"} on WhatsApp`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#c2d6b2] bg-[#eaf2e2] px-3.5 py-2 text-[12px] font-semibold text-[#3c5330] transition hover:bg-[#e3eedb]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#a0e8c3] bg-[#dff5e9] px-3.5 py-2 text-[12px] font-semibold text-[#1a794d] transition hover:bg-[#d7f2e4]"
                   >
                     <MessageCircle size={14} /> Chat on WhatsApp
                   </a>
@@ -861,8 +861,8 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
             </div>
 
             <aside className="min-w-0 space-y-5">
-              <div className="rounded-[22px] border border-[#e8e1d4] bg-[#1f331c] p-5 text-white shadow-[0_24px_60px_-45px_rgba(17,16,9,0.7)]">
-                <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c3d8b0]">
+              <div className="rounded-[22px] border border-[#e8e1d4] bg-[#0e412f] p-5 text-white shadow-[0_24px_60px_-45px_rgba(17,16,9,0.7)]">
+                <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9eeac2]">
                   <Building2 size={12} /> Company snapshot
                 </div>
                 <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em]">
@@ -874,14 +874,14 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                       href={form.website}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1.5 break-all text-[#c3d8b0] hover:underline"
+                      className="flex items-center gap-1.5 break-all text-[#9eeac2] hover:underline"
                     >
                       <Globe size={12} /> {form.website.replace(/^https?:\/\//, "")}
                     </a>
                   )}
                   {form.industry && (
                     <p className="flex items-center gap-1.5">
-                      <span className="size-1 rounded-full bg-[#8fae78]" aria-hidden="true" /> {form.industry}
+                      <span className="size-1 rounded-full bg-[#26a665]" aria-hidden="true" /> {form.industry}
                     </p>
                   )}
                   {form.location && (
@@ -897,7 +897,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                           href={formWhatsappUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-semibold text-[#c3d8b0] hover:underline"
+                          className="font-semibold text-[#9eeac2] hover:underline"
                         >
                           · WhatsApp
                         </a>
@@ -909,7 +909,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                       href={form.personLinkedinUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1.5 break-all text-[#c3d8b0] hover:underline"
+                      className="flex items-center gap-1.5 break-all text-[#9eeac2] hover:underline"
                     >
                       <Link2 size={12} /> {form.personName || "LinkedIn profile"}
                     </a>
@@ -956,11 +956,11 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         {draft && result && (
           <div
             ref={draftRef}
-            className="mt-5 scroll-mt-24 overflow-hidden rounded-[24px] border border-[#dfd9cc] bg-white shadow-[0_30px_80px_-42px_rgba(31,51,28,0.45)]"
+            className="mt-5 scroll-mt-24 overflow-hidden rounded-[24px] border border-[#dfd9cc] bg-white shadow-[0_30px_80px_-42px_rgba(14,65,47,0.45)]"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e8e1d4] bg-[#f3efe6] px-5 py-3 sm:px-6">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#1f331c] text-[#c3d8b0]" aria-hidden="true">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#0e412f] text-[#9eeac2]" aria-hidden="true">
                   <Mail size={15} />
                 </span>
                 <div className="min-w-0">
@@ -1063,7 +1063,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
-                  <Sparkles size={12} className="text-[#6f8a52]" /> Polish
+                  <Sparkles size={12} className="text-[#25a75f]" /> Polish
                 </span>
                 <BrandSelect
                   className="field-input field-input-sm qs-compose-select"
@@ -1119,7 +1119,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
               <div className="mt-3 flex flex-col gap-3 border-t border-[#eae4d7] pt-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="max-w-md">
                   {gmailConnected === false ? (
-                    <p className="text-[11px] leading-5 text-[#8a5a20]">
+                    <p className="text-[11px] leading-5 text-[#946916]">
                       Gmail isn't connected yet.{" "}
                       <button
                         type="button"
@@ -1160,7 +1160,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         )}
 
         {models.length === 0 && !error && (
-          <p className="mt-4 text-[11px] text-neutral-400">
+          <p className="mt-4 text-[11px] text-[#163a2a]">
             No AI model is configured yet. Add an OpenAI or Gemini key in the server environment to use quick send.
           </p>
         )}

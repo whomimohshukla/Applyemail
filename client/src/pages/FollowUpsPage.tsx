@@ -242,21 +242,21 @@ function InboxStatusPill({ conversation }: { conversation: InboxConversation }) 
   }
   if (conversation.replied) {
     return (
-      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#fff2ea] px-2 py-0.5 text-[10px] font-semibold text-[#874329] ring-1 ring-inset ring-[#f8cfb8]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#fff2ea] px-2 py-0.5 text-[10px] font-semibold text-[#912718] ring-1 ring-inset ring-[#fab2a4]">
         <Glyph icon={Reply} size={10} /> Replied
       </span>
     );
   }
   if (conversation.followUpState === "scheduled") {
     return (
-      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#fbf2d8] px-2 py-0.5 text-[10px] font-semibold text-[#75591c] ring-1 ring-inset ring-[#f0d48a]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#fceecd] px-2 py-0.5 text-[10px] font-semibold text-[#7e5e13] ring-1 ring-inset ring-[#f8cb5d]">
         <Glyph icon={Clock} size={10} /> Scheduled
       </span>
     );
   }
   if (conversation.followUpState === "sent") {
     return (
-      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#eaf2e2] px-2 py-0.5 text-[10px] font-semibold text-[#435e3a] ring-1 ring-inset ring-[#cfe0bf]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#dff5e9] px-2 py-0.5 text-[10px] font-semibold text-[#218a5f] ring-1 ring-inset ring-[#b1eecd]">
         <Glyph icon={MailCheck} size={10} /> Follow-up sent
       </span>
     );
@@ -276,7 +276,7 @@ function InboxStatusPill({ conversation }: { conversation: InboxConversation }) 
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#f7f4ed] px-2 py-0.5 text-[10px] font-semibold text-[#7d6a4f] ring-1 ring-inset ring-[#eae1d2]">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#f7f4ed] px-2 py-0.5 text-[10px] font-semibold text-[#a77d25] ring-1 ring-inset ring-[#eae1d2]">
       <Glyph icon={Clock} size={10} /> No follow-up
     </span>
   );
@@ -299,7 +299,7 @@ function ConversationRow({
       aria-current={selected ? "true" : undefined}
       className={`group relative w-full border-b border-[#f0eee7] px-4 py-4 text-left transition sm:px-5 ${
         selected
-          ? "bg-[#f2f7ec] shadow-[inset_3px_0_0_0_#74965f]"
+          ? "bg-[#eaf9f0] shadow-[inset_3px_0_0_0_#28a468]"
           : "bg-white hover:bg-[#fcf9f4]"
       }`}
     >
@@ -307,7 +307,7 @@ function ConversationRow({
         {conversation.company ? (
           <CompanyLogo name={companyName ?? conversation.contact.fullName} website={conversation.company.website} size="sm" />
         ) : (
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eaf2e2] text-[11px] font-bold text-[#435e3a]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#dff5e9] text-[11px] font-bold text-[#218a5f]">
             {initialsOf(conversation.contact.fullName)}
           </span>
         )}
@@ -337,7 +337,7 @@ function ConversationRow({
               </span>
             )}
             {conversation.replied && (
-              <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold text-[#a84f2a] opacity-80 transition group-hover:opacity-100">
+              <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold text-[#ad2f1c] opacity-80 transition group-hover:opacity-100">
                 Open to reply
               </span>
             )}
@@ -376,21 +376,21 @@ function MessageCard({
           : "Reply received";
   const typeIcon = isBounce ? Ban : isOriginal ? Send : isFollowUp ? MailCheck : Reply;
   const tone = isBounce
-    ? "border-rose-200 border-l-[3px] border-l-rose-500 bg-rose-50/60 shadow-[0_10px_30px_-26px_rgba(185,28,28,.4)]"
+    ? "border-rose-200 border-l-[3px] border-l-rose-500 bg-rose-50/60 shadow-[0_10px_30px_-26px_rgba(190,20,15,.4)]"
     : isOriginal
       ? "border-[#e8e2d6] bg-white"
       : isFollowUp
-        ? "border-[#cfe0bf] border-l-[3px] border-l-[#8fae78] bg-[#fbfcf8]"
+        ? "border-[#b1eecd] border-l-[3px] border-l-[#26a665] bg-[#fbfcf8]"
         : isInboundReply
-          ? "border-[#f4d1bd] border-l-[3px] border-l-[#ef8556] bg-[#fffaf4] shadow-[0_10px_30px_-26px_rgba(183,91,46,.45)]"
-          : "border-[#cfe0bf] border-l-[3px] border-l-[#74965f] bg-[#f3f7ef]";
+          ? "border-[#f7b5a8] border-l-[3px] border-l-[#f55b43] bg-[#fffaf4] shadow-[0_10px_30px_-26px_rgba(189,53,31,.45)]"
+          : "border-[#b1eecd] border-l-[3px] border-l-[#28a468] bg-[#f3f7ef]";
   const labelTone = isBounce
     ? "bg-rose-100 text-rose-700 ring-rose-200"
     : isOriginal
       ? "bg-[#f3efe7] text-neutral-600 ring-[#e7e2d7]"
       : isInboundReply
-        ? "bg-[#fff2ea] text-[#874329] ring-[#f8cfb8]"
-        : "bg-[#eaf2e2] text-[#435e3a] ring-[#cfe0bf]";
+        ? "bg-[#fff2ea] text-[#912718] ring-[#fab2a4]"
+        : "bg-[#dff5e9] text-[#218a5f] ring-[#b1eecd]";
   const senderName = outgoing
     ? "You"
     : isBounce
@@ -417,7 +417,7 @@ function MessageCard({
                 ? "bg-[#17150f] text-white"
                 : isBounce
                   ? "bg-rose-100 text-rose-700 ring-1 ring-inset ring-rose-200"
-                  : "bg-[#fff2ea] text-[#a64f24] ring-1 ring-inset ring-[#f7d1bc]"
+                  : "bg-[#fff2ea] text-[#ab2c17] ring-1 ring-inset ring-[#f9c3ba]"
             }`}
             aria-hidden="true"
           >
@@ -451,7 +451,7 @@ function MessageCard({
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {item.resumeAttached && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#ebf3e4] px-2 py-0.5 text-[10px] font-medium text-[#435e3a]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e1f6eb] px-2 py-0.5 text-[10px] font-medium text-[#218a5f]">
                 <Glyph icon={Paperclip} size={10} /> {item.resumeFileName || "Resume attached"}
               </span>
             )}
@@ -464,7 +464,7 @@ function MessageCard({
               <button
                 type="button"
                 onClick={() => setExpanded((current) => !current)}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold text-[#4f6e44] transition hover:text-[#17150f]"
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold text-[#26a16e] transition hover:text-[#17150f]"
               >
                 <Glyph icon={expanded ? ChevronUp : ChevronDown} size={13} />
                 {expanded ? "Show less" : "Show full email"}
@@ -526,9 +526,9 @@ function PlannedFollowUpCard({
               bounced
                 ? "bg-rose-100 text-rose-700"
                 : replied
-                  ? "bg-[#f4f0e7] text-[#7d6a4f]"
+                  ? "bg-[#f4f0e7] text-[#a77d25]"
                   : pending
-                    ? "bg-[#fbf2d8] text-[#75591c]"
+                    ? "bg-[#fceecd] text-[#7e5e13]"
                     : "bg-neutral-100 text-neutral-500"
             }`}
             aria-hidden="true"
@@ -560,7 +560,7 @@ function PlannedFollowUpCard({
       )}
       {pending && (
         <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-neutral-500">
-          <ShieldCheck size={13} className="mt-1 shrink-0 text-[#6f8451]" aria-hidden="true" />
+          <ShieldCheck size={13} className="mt-1 shrink-0 text-[#27a55a]" aria-hidden="true" />
           Auto-cancels if they reply before it sends. No resume or links are included in a follow-up.
         </p>
       )}
@@ -625,11 +625,11 @@ function FollowUpStatusBanner({
   if (conversation.replied) {
     const sentBeforeReply = followUp?.status === "SENT";
     return (
-      <div className="rounded-2xl border border-[#f4d1bd] bg-[#fff9f3] p-4 sm:p-5">
+      <div className="rounded-2xl border border-[#f7b5a8] bg-[#fff9f3] p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff2ea] text-[#a84f2a] ring-1 ring-inset ring-[#f7d1bc]"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff2ea] text-[#ad2f1c] ring-1 ring-inset ring-[#f9c3ba]"
               aria-hidden="true"
             >
               <Glyph icon={Reply} size={17} />
@@ -671,11 +671,11 @@ function FollowUpStatusBanner({
   if (pending && followUp) {
     const overdue = new Date(followUp.scheduledFor).getTime() <= Date.now();
     return (
-      <div className="rounded-2xl border border-[#f0d48a] bg-[#fffcf2] p-4 sm:p-5">
+      <div className="rounded-2xl border border-[#f8cb5d] bg-[#fffcf2] p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fbf2d8] text-[#75591c] ring-1 ring-inset ring-[#f0d48a]"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fceecd] text-[#7e5e13] ring-1 ring-inset ring-[#f8cb5d]"
               aria-hidden="true"
             >
               <Glyph icon={CalendarClock} size={17} />
@@ -710,7 +710,7 @@ function FollowUpStatusBanner({
               type="button"
               onClick={onCancel}
               disabled={busy !== null}
-              className="btn-ghost btn-sm !min-h-9 !px-3 max-sm:!min-h-10 max-sm:col-span-2 max-sm:w-full max-sm:justify-center text-[#874329] disabled:opacity-50"
+              className="btn-ghost btn-sm !min-h-9 !px-3 max-sm:!min-h-10 max-sm:col-span-2 max-sm:w-full max-sm:justify-center text-[#912718] disabled:opacity-50"
             >
               <Glyph icon={Ban} size={12} /> {busy === "cancel" ? "Cancelling…" : "Cancel"}
             </button>
@@ -722,11 +722,11 @@ function FollowUpStatusBanner({
 
   if (followUp?.status === "SENT") {
     return (
-      <div className="rounded-2xl border border-[#cfe0bf] bg-[#f6f9f0] p-4 sm:p-5">
+      <div className="rounded-2xl border border-[#b1eecd] bg-[#eefbf3] p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e2] text-[#435e3a] ring-1 ring-inset ring-[#cfe0bf]"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#dff5e9] text-[#218a5f] ring-1 ring-inset ring-[#b1eecd]"
               aria-hidden="true"
             >
               <Glyph icon={MailCheck} size={17} />
@@ -746,11 +746,11 @@ function FollowUpStatusBanner({
   const isCancelled = followUp?.status === "CANCELLED";
   const isSkipped = followUp?.status === "SKIPPED";
   return (
-    <div className="rounded-2xl border border-[#eadcc9] bg-[#fffaf5] p-4 sm:p-5">
+    <div className="rounded-2xl border border-[#f2d396] bg-[#fffaf5] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <span
-            className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff2ea] text-[#874329] ring-1 ring-inset ring-[#f7d1bc]"
+            className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff2ea] text-[#912718] ring-1 ring-inset ring-[#f9c3ba]"
             aria-hidden="true"
           >
             <Glyph icon={Clock} size={17} />
@@ -1204,7 +1204,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       label: "Needs follow-up",
       value: totals.needsFollowUp,
       icon: Clock,
-      iconTone: "bg-[#fff2ea] text-[#874329]",
+      iconTone: "bg-[#fff2ea] text-[#912718]",
       accent: "stat-accent-coral"
     },
     {
@@ -1212,7 +1212,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       label: "Scheduled",
       value: totals.scheduled,
       icon: CalendarClock,
-      iconTone: "bg-[#fbf2d8] text-[#75591c]",
+      iconTone: "bg-[#fceecd] text-[#7e5e13]",
       accent: "stat-accent-cream"
     },
     {
@@ -1220,7 +1220,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       label: "Follow-ups sent",
       value: totals.sent,
       icon: MailCheck,
-      iconTone: "bg-[#eaf2e2] text-[#435e3a]",
+      iconTone: "bg-[#dff5e9] text-[#218a5f]",
       accent: "stat-accent-aqua"
     },
     {
@@ -1228,7 +1228,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       label: "Replied",
       value: totals.replied,
       icon: Reply,
-      iconTone: "bg-[#fff2ea] text-[#a84f2a]",
+      iconTone: "bg-[#fff2ea] text-[#ad2f1c]",
       accent: "stat-accent-green"
     },
     {
@@ -1247,9 +1247,9 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
         <section className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
           <div className="relative overflow-hidden rounded-[28px] border border-[#e5e1d7] bg-white shadow-[0_24px_60px_-44px_rgba(26,24,19,.5)]">
             <div className="flex h-1 w-full" aria-hidden="true">
-              <span className="h-full w-1/2 bg-[#8fae78]" />
-              <span className="h-full w-1/4 bg-[#f6dfa0]" />
-              <span className="h-full w-1/4 bg-[#ef8556]" />
+              <span className="h-full w-1/2 bg-[#26a665]" />
+              <span className="h-full w-1/4 bg-[#fcd571]" />
+              <span className="h-full w-1/4 bg-[#f55b43]" />
             </div>
             <div className="flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:p-8">
               <div className="min-w-0">
@@ -1271,7 +1271,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       key={label}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#e6dfd2] bg-[#fcf9f4] px-2.5 py-1 text-[11px] font-medium text-[#5b574d]"
                     >
-                      <Check size={12} className="text-[#6f8451]" aria-hidden="true" />
+                      <Check size={12} className="text-[#27a55a]" aria-hidden="true" />
                       {label}
                     </span>
                   ))}
@@ -1304,8 +1304,8 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       inbox === null
                         ? "animate-pulse bg-neutral-300"
                         : accountConnected
-                          ? "bg-[#74965f]"
-                          : "bg-[#ef8556]"
+                          ? "bg-[#28a468]"
+                          : "bg-[#f55b43]"
                     }`}
                     aria-hidden="true"
                   />
@@ -1404,7 +1404,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition max-sm:w-full max-sm:justify-between max-sm:gap-1 max-sm:px-3 max-sm:text-[11.5px] ${filterDefinitions.length % 2 === 1 && index === filterDefinitions.length - 1 ? "max-sm:col-span-2" : ""} ${
                       active
                         ? "border-[#17150f] bg-[#17150f] text-white"
-                        : "border-[#dcd5c8] bg-white text-neutral-600 hover:border-[#8fae78] hover:text-neutral-900"
+                        : "border-[#dcd5c8] bg-white text-neutral-600 hover:border-[#26a665] hover:text-neutral-900"
                     }`}
                   >
                     {item.label}
@@ -1494,7 +1494,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                 <div className={`min-w-0 ${selectedId ? "block" : "hidden lg:block"}`}>
                   {!selectedId ? (
                     <div className="flex h-full min-h-[560px] flex-col items-center justify-center bg-[#fdfcfa] px-6 py-12 text-center">
-                      <span className="grid size-16 place-items-center rounded-2xl bg-[#ebf3e4] text-[#4f6e44] ring-1 ring-inset ring-[#cfe0bf]" aria-hidden="true">
+                      <span className="grid size-16 place-items-center rounded-2xl bg-[#e1f6eb] text-[#26a16e] ring-1 ring-inset ring-[#b1eecd]" aria-hidden="true">
                         <Glyph icon={Mail} size={26} />
                       </span>
                       <h2 className="mt-4 font-display text-xl font-semibold tracking-[-0.02em] text-neutral-900">
@@ -1591,7 +1591,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                                 size="xs"
                               />
                             ) : (
-                              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#eaf2e2] text-[10px] font-bold text-[#435e3a]">
+                              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#dff5e9] text-[10px] font-bold text-[#218a5f]">
                                 {initialsOf(activeConversation.contact.fullName)}
                               </span>
                             )}
@@ -1720,10 +1720,10 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                         )}
 
                         {activeConversation.replied && canReplyNow && (
-                          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f4d1bd] bg-[#fff9f3] p-4 sm:p-5">
+                          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f7b5a8] bg-[#fff9f3] p-4 sm:p-5">
                             <div className="flex min-w-0 items-start gap-3">
                               <span
-                                className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff2ea] text-[#a84f2a] ring-1 ring-inset ring-[#f7d1bc]"
+                                className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff2ea] text-[#ad2f1c] ring-1 ring-inset ring-[#f9c3ba]"
                                 aria-hidden="true"
                               >
                                 <Glyph icon={CornerUpLeft} size={16} />
@@ -1837,7 +1837,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
             {composer.loadingDraft ? (
               <div className="grid gap-4">
                 <div className="flex items-center gap-2 text-sm text-neutral-500">
-                  <Sparkles size={15} className="animate-pulse text-[#74965f]" aria-hidden="true" />
+                  <Sparkles size={15} className="animate-pulse text-[#28a468]" aria-hidden="true" />
                   Writing a short follow-up from your original email…
                 </div>
                 <div className="animate-pulse space-y-2">
@@ -1885,7 +1885,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     <span>Follow-up message</span>
                     <span className={`text-[11px] font-medium tabular-nums ${
                       composerBodyStats.words > 50 || composerBodyStats.sentences > 3
-                        ? "text-[#874329]"
+                        ? "text-[#912718]"
                         : "text-neutral-400"
                     }`}>
                       {composerBodyStats.words} words · {composerBodyStats.sentences} {composerBodyStats.sentences === 1 ? "sentence" : "sentences"}
@@ -1921,7 +1921,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                         className={`inline-flex min-h-9 items-center rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                           composer.days === days
                             ? "border-[#17150f] bg-[#17150f] text-white"
-                            : "border-neutral-200 bg-white text-neutral-600 hover:border-[#8fae78] hover:text-neutral-900"
+                            : "border-neutral-200 bg-white text-neutral-600 hover:border-[#26a665] hover:text-neutral-900"
                         }`}
                       >
                         In {days} days
@@ -2006,10 +2006,10 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
         {replyComposer && (
           <div className="grid gap-5">
             {replyComposer.latestReply ? (
-              <div className="rounded-2xl border border-[#f4d1bd] border-l-[3px] border-l-[#ef8556] bg-[#fffaf4] p-4">
+              <div className="rounded-2xl border border-[#f7b5a8] border-l-[3px] border-l-[#f55b43] bg-[#fffaf4] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#fff2ea] text-[10px] font-bold text-[#874329]">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#fff2ea] text-[10px] font-bold text-[#912718]">
                       {initialsOf(replyComposer.latestReply.fromName || replyComposer.conversation.contact.fullName)}
                     </span>
                     <div className="min-w-0">
@@ -2052,7 +2052,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
             {replyComposer.loadingDraft ? (
               <div className="grid gap-4">
                 <div className="flex items-center gap-2 text-sm text-neutral-500">
-                  <Sparkles size={15} className="animate-pulse text-[#74965f]" aria-hidden="true" />
+                  <Sparkles size={15} className="animate-pulse text-[#28a468]" aria-hidden="true" />
                   Drafting a reply from their message and your background…
                 </div>
                 <div className="animate-pulse space-y-2">
@@ -2125,7 +2125,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                 </label>
 
                 <div className="flex items-start gap-2 rounded-xl border border-[#e8e2d6] bg-[#fcf9f4] px-4 py-3 text-[11px] leading-5 text-neutral-500">
-                  <Glyph icon={ShieldCheck} size={14} className="mt-0.5 shrink-0 text-[#6f8451]" />
+                  <Glyph icon={ShieldCheck} size={14} className="mt-0.5 shrink-0 text-[#27a55a]" />
                   <span>
                     Goes to {replyComposer.latestReply?.from || replyComposer.conversation.recipientEmail || "the same thread"} in the same Gmail thread. Your full signature — name, current role, email, phone and links — is appended automatically.
                   </span>

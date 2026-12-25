@@ -1168,7 +1168,7 @@ export function ResearchPage({
                     {profileMessage && (
                       <div className="alert alert-success mt-3" role="status">
                         <span className="flex items-start gap-2">
-                          <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#4f6e44] text-white" aria-hidden="true">
+                          <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#26a16e] text-white" aria-hidden="true">
                             <Glyph icon={Check} size={11} strokeWidth={3} />
                           </span>
                           {profileMessage}
@@ -1277,7 +1277,7 @@ export function ResearchPage({
                           );
                         })}
                       </div>
-                      <span className={`rp-counter ${prompt.length > 2700 ? "text-[#a64221]" : "text-[#8a8375]"}`}>
+                      <span className={`rp-counter ${prompt.length > 2700 ? "text-[#ab2614]" : "text-[#8a8375]"}`}>
                         {prompt.length.toLocaleString()}/3,000
                       </span>
                     </div>
@@ -1360,7 +1360,7 @@ export function ResearchPage({
                         </span>
                         <span className="relative inline-flex shrink-0">
                           <input className="peer sr-only" type="checkbox" checked={remoteFriendly} onChange={(event) => setRemoteFriendly(event.target.checked)} />
-                          <span className="h-6 w-10 rounded-full bg-[#d8d2c5] transition peer-checked:bg-[#4f6e44] peer-focus-visible:ring-4 peer-focus-visible:ring-[#8fae78]/25" aria-hidden="true" />
+                          <span className="h-6 w-10 rounded-full bg-[#d8d2c5] transition peer-checked:bg-[#26a16e] peer-focus-visible:ring-4 peer-focus-visible:ring-[#26a665]/25" aria-hidden="true" />
                           <span className="pointer-events-none absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow-sm transition peer-checked:translate-x-4" aria-hidden="true" />
                         </span>
                       </label>
@@ -1393,7 +1393,7 @@ export function ResearchPage({
                         <p className="rp-review-note mt-3">
                           Structured filters are enforced; your prompt guides the relevance ranking. Confirm when the brief looks right.
                         </p>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#d9e5cf] pt-3">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#c9ebd9] pt-3">
                           <span className="rp-review-note">Changed your mind? Go back and edit — nothing is lost.</span>
                           <button
                             type="button"
@@ -1446,7 +1446,7 @@ export function ResearchPage({
                   {preferencesMessage && (
                     <div className="alert alert-success mt-4" role="status">
                       <span className="flex items-start gap-2">
-                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#4f6e44] text-white" aria-hidden="true">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#26a16e] text-white" aria-hidden="true">
                           <Glyph icon={Check} size={11} strokeWidth={3} />
                         </span>
                         {preferencesMessage}
@@ -1501,7 +1501,7 @@ export function ResearchPage({
                           <span className="rp-spinner" aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="rp-kicker text-[#4f6e44]">Live research</p>
+                          <p className="rp-kicker text-[#26a16e]">Live research</p>
                           <p className="rp-loading-title">Researching real companies…</p>
                           <p className="rp-typewrite" aria-hidden="true">
                             {streamedText}

@@ -44,7 +44,7 @@ export function FlowShowcase({
       footer={
         <>
           <p className="text-xs text-[#857d6e]">
-            Step <span className="font-semibold text-[#3f5b36]">{active + 1}</span> of {DEMO_SLIDES.length}
+            Step <span className="font-semibold text-[#1e855b]">{active + 1}</span> of {DEMO_SLIDES.length}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {onSecondary && (
@@ -73,16 +73,16 @@ export function FlowShowcase({
             <div
               key={slide.eyebrow}
               className={`card-glow animate-in delay-${(index % 5) + 1} relative overflow-hidden p-4 ${
-                isActive ? "!border-[#a8c594] !bg-[#f4f8f0]" : ""
+                isActive ? "!border-[#7bdead] !bg-[#f4f8f0]" : ""
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`grid size-9 shrink-0 place-items-center rounded-xl text-white ${
                     isActive
-                      ? "bg-[#3f5b36] shadow-lg shadow-[#dbe7d1]"
+                      ? "bg-[#1e855b] shadow-lg shadow-[#cbeddb]"
                       : isDone
-                        ? "bg-[#5d7a4d]"
+                        ? "bg-[#28a46a]"
                         : "bg-[#2b2820]"
                   }`}
                 >
@@ -91,9 +91,9 @@ export function FlowShowcase({
                   </svg>
                 </span>
                 {isActive ? (
-                  <span className="whitespace-nowrap rounded-full bg-[#e7f0df] px-2 py-0.5 text-[10px] font-semibold text-[#3f5b36]">You are here</span>
+                  <span className="whitespace-nowrap rounded-full bg-[#dbf4e7] px-2 py-0.5 text-[10px] font-semibold text-[#1e855b]">You are here</span>
                 ) : isDone ? (
-                  <span className="whitespace-nowrap rounded-full bg-[#e7f0df] px-2 py-0.5 text-[10px] font-semibold text-[#3f5b36]">Done</span>
+                  <span className="whitespace-nowrap rounded-full bg-[#dbf4e7] px-2 py-0.5 text-[10px] font-semibold text-[#1e855b]">Done</span>
                 ) : (
                   <span className="whitespace-nowrap rounded-full bg-[#f2eee5] px-2 py-0.5 text-[10px] font-semibold text-[#7a7163]">Step {index + 1}</span>
                 )}
