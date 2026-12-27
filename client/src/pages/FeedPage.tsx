@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, SearchX } from "lucide-react";
 import { Glyph } from "../components/Glyph.js";
 import { useWorkspaceShell } from "../components/WorkspaceShell.js";
@@ -24,6 +24,8 @@ export function FeedPage({ navigate }: { navigate: (path: string) => void }) {
   const queryState = useFeedQuery();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [drawerCompany, setDrawerCompany] = useState<PublicFeedCompany | null>(null);
+  const resultsRef = useRef<HTMLElement | null>(null);
+  const queryKeyRef = useRef("");
 
   const catalog = useFeedCatalog({
     tab: queryState.tab,
@@ -69,6 +71,27 @@ export function FeedPage({ navigate }: { navigate: (path: string) => void }) {
     ? catalog.typeCounts[queryState.companyType] ?? 0
     : totalTypeCount(catalog.typeCounts);
 
+  // When a filter changes while the reader is deep in the stream, glide back
+  // to the top of the results instead of leaving them stranded mid-page.
+  useEffect(() => {
+    const key = `${queryState.tab}|${queryState.companyType ?? "all"}|${queryState.query}`;
+    if (!queryKeyRef.current) {
+      queryKeyRef.current = key;
+      return;
+    }
+    if (queryKeyRef.current === key) return;
+    queryKeyRef.current = key;
+    const node = resultsRef.current;
+    if (!node) return;
+    const appbar = document.querySelector<HTMLElement>(".feed-appbar");
+    const sticky = appbar ? window.getComputedStyle(appbar).position === "sticky" : false;
+    const offset = (sticky && appbar ? appbar.offsetHeight : 0) + 12;
+    const top = Math.max(0, node.getBoundingClientRect().top + window.scrollY - offset);
+    if (window.scrollY <= top + 4) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
+  }, [queryState.companyType, queryState.query, queryState.tab]);
+
   const emptyTitle = queryState.query
     ? `No companies match “${queryState.query}”`
     : "No companies in this view yet";
@@ -84,16 +107,19 @@ export function FeedPage({ navigate }: { navigate: (path: string) => void }) {
         onSearchInputChange={queryState.setSearchInput}
         onClearSearch={queryState.clearSearch}
         refreshing={actions.refreshing}
+        cooldownSeconds={actions.cooldownSeconds}
         loading={catalog.loading}
         onRefresh={() => void actions.refresh()}
         lastRefreshedAt={catalog.lastRefreshedAt}
       />
 
       <div className="feed-layout">
-        <section className="feed-stream" id="feed-results" aria-label="Company feed">
+        <section ref={resultsRef} className="feed-stream" id="feed-results" aria-label="Company feed">
           <FeedHero
             lastRefreshedAt={catalog.lastRefreshedAt}
             typeCounts={catalog.typeCounts}
+            refreshing={actions.refreshing}
+            cooldownSeconds={actions.cooldownSeconds}
           />
 
           <FeedFilterBar

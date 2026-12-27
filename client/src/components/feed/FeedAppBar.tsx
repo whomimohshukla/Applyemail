@@ -2,7 +2,7 @@ import { Menu, RefreshCw, Search, X } from "lucide-react";
 import { Glyph } from "../Glyph.js";
 import { LogoMark, Wordmark } from "../Logo.js";
 import type { FeedTab } from "../../lib/feed-api.js";
-import { FEED_TABS, relativeTime } from "./feed-utils.js";
+import { FEED_TABS, formatCooldown, relativeTime } from "./feed-utils.js";
 
 export function FeedAppBar({
   navigate,
@@ -13,6 +13,7 @@ export function FeedAppBar({
   onSearchInputChange,
   onClearSearch,
   refreshing,
+  cooldownSeconds,
   loading,
   onRefresh,
   lastRefreshedAt
@@ -25,18 +26,29 @@ export function FeedAppBar({
   onSearchInputChange: (value: string) => void;
   onClearSearch: () => void;
   refreshing: boolean;
+  cooldownSeconds: number;
   loading: boolean;
   onRefresh: () => void;
   lastRefreshedAt: string | null;
 }) {
+  const coolingDown = cooldownSeconds > 0 && !refreshing;
+  const busy = refreshing || loading;
   const refreshTitle = refreshing
     ? "Refreshing public sources…"
-    : lastRefreshedAt
-      ? `Refresh from public sources — last checked ${relativeTime(lastRefreshedAt)}`
-      : "Refresh from public sources — runs only when you ask";
+    : coolingDown
+      ? `Next manual refresh available in ${formatCooldown(cooldownSeconds)}`
+      : lastRefreshedAt
+        ? `Refresh from public sources — last checked ${relativeTime(lastRefreshedAt)}`
+        : "Refresh from public sources — runs only when you ask";
+  const refreshLabel = refreshing
+    ? "Refreshing"
+    : coolingDown
+      ? `Wait ${formatCooldown(cooldownSeconds)}`
+      : "Refresh";
 
   return (
     <header className="feed-appbar">
+      <span className={`feed-progress-bar ${busy ? "is-active" : ""}`} aria-hidden="true" />
       <div className="feed-appbar-inner">
         <div className="feed-appbar-left">
           <button
@@ -107,14 +119,14 @@ export function FeedAppBar({
           </div>
           <button
             type="button"
-            className={`feed-refresh-btn ${refreshing ? "is-refreshing" : ""}`}
+            className={`feed-refresh-btn ${refreshing ? "is-refreshing" : ""} ${coolingDown ? "is-cooldown" : ""}`}
             onClick={onRefresh}
-            disabled={loading || refreshing}
-            aria-label={refreshing ? "Refreshing public company sources" : "Refresh public company sources"}
+            disabled={loading || refreshing || coolingDown}
+            aria-label={refreshing ? "Refreshing public company sources" : coolingDown ? `Next refresh available in ${formatCooldown(cooldownSeconds)}` : "Refresh public company sources"}
             title={refreshTitle}
           >
-            <Glyph icon={RefreshCw} size={15} className={loading || refreshing ? "animate-spin" : ""} />
-            <span className="feed-refresh-label">{refreshing ? "Refreshing" : "Refresh"}</span>
+            <Glyph icon={RefreshCw} size={15} className={busy ? "animate-spin" : ""} />
+            <span className="feed-refresh-label">{refreshLabel}</span>
           </button>
         </div>
       </div>

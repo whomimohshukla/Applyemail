@@ -25,12 +25,36 @@ export function useFeedActions(options: {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [clockNow, setClockNow] = useState(() => Date.now());
 
   const refreshRunAbort = useRef<AbortController | null>(null);
   const refreshInFlightRef = useRef(false);
 
   useEffect(() => () => {
     refreshRunAbort.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    setClockNow(Date.now());
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+
+  useEffect(() => {
+    if (cooldownUntil && clockNow >= cooldownUntil) setCooldownUntil(null);
+  }, [clockNow, cooldownUntil]);
+
+  const cooldownSeconds = cooldownUntil
+    ? Math.max(0, Math.ceil((cooldownUntil - clockNow) / 1000))
+    : 0;
+
+  const startCooldown = useCallback((seconds: number) => {
+    if (seconds <= 0) return;
+    const until = Date.now() + seconds * 1000;
+    setCooldownUntil((current) => Math.max(current ?? 0, until));
+    setClockNow(Date.now());
   }, []);
 
   const saveCompany = useCallback(async (company: PublicFeedCompany) => {
@@ -77,7 +101,7 @@ export function useFeedActions(options: {
   }, [onVerified, verifiedIds, verifyingId]);
 
   const refresh = useCallback(async () => {
-    if (refreshInFlightRef.current || refreshing) return;
+    if (refreshInFlightRef.current || refreshing || cooldownSeconds > 0) return;
     const controller = new AbortController();
     refreshRunAbort.current?.abort();
     refreshRunAbort.current = controller;
@@ -85,6 +109,7 @@ export function useFeedActions(options: {
     setRefreshing(true);
     try {
       const outcome = await refreshFeed();
+      if (outcome.retryAfterSeconds > 0) startCooldown(outcome.retryAfterSeconds);
       if (outcome.status === "cooldown") {
         const minutes = Math.max(1, Math.ceil(outcome.retryAfterSeconds / 60));
         toast.info("The feed was refreshed recently.", {
@@ -121,6 +146,9 @@ export function useFeedActions(options: {
       }
       if (controller.signal.aborted) return;
 
+      if (finalStatus?.retryAfterSeconds && finalStatus.retryAfterSeconds > 0) {
+        startCooldown(finalStatus.retryAfterSeconds);
+      }
       onFeedStale();
       if (finalStatus?.state === "completed") {
         const created = finalStatus.result?.createdCompanies ?? 0;
@@ -147,7 +175,7 @@ export function useFeedActions(options: {
       refreshInFlightRef.current = false;
       setRefreshing(false);
     }
-  }, [onFeedStale, refreshing]);
+  }, [cooldownSeconds, onFeedStale, refreshing, startCooldown]);
 
   return {
     savedIds,
@@ -155,6 +183,7 @@ export function useFeedActions(options: {
     savingId,
     verifyingId,
     refreshing,
+    cooldownSeconds,
     saveCompany,
     verifyCompany,
     refresh

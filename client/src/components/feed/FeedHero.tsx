@@ -1,14 +1,18 @@
 import { Building2, Clock3, Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import { Glyph } from "../Glyph.js";
-import { relativeTime, totalTypeCount } from "./feed-utils.js";
+import { formatCooldown, relativeTime, totalTypeCount } from "./feed-utils.js";
 import type { FeedTypeCounts } from "../../lib/feed-api.js";
 
 export function FeedHero({
   lastRefreshedAt,
-  typeCounts
+  typeCounts,
+  refreshing,
+  cooldownSeconds
 }: {
   lastRefreshedAt: string | null;
   typeCounts: FeedTypeCounts;
+  refreshing: boolean;
+  cooldownSeconds: number;
 }) {
   const total = totalTypeCount(typeCounts);
   return (
@@ -36,7 +40,15 @@ export function FeedHero({
               <Glyph icon={Building2} size={12} /> {total} {total === 1 ? "company" : "companies"} in this view
             </span>
           ) : null}
-          {lastRefreshedAt ? (
+          {refreshing ? (
+            <span className="feed-intro-chip is-live" aria-live="polite">
+              <Glyph icon={RefreshCw} size={12} className="animate-spin" /> Refreshing public sources…
+            </span>
+          ) : cooldownSeconds > 0 ? (
+            <span className="feed-intro-chip" title="Refresh runs only when you ask, with a short cooldown to keep hosting free">
+              <Glyph icon={Clock3} size={12} /> Next refresh in {formatCooldown(cooldownSeconds)}
+            </span>
+          ) : lastRefreshedAt ? (
             <span className="feed-intro-chip" title={new Date(lastRefreshedAt).toLocaleString()}>
               <Glyph icon={Clock3} size={12} /> Updated {relativeTime(lastRefreshedAt)}
             </span>

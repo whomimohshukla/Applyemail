@@ -177,6 +177,11 @@ export function totalTypeCount(counts: FeedTypeCounts): number {
   return Object.values(counts).reduce((sum, value) => sum + value, 0);
 }
 
+export function formatCooldown(seconds: number): string {
+  if (seconds >= 60) return `${Math.max(1, Math.ceil(seconds / 60))}m`;
+  return `${Math.max(1, seconds)}s`;
+}
+
 export function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) {
