@@ -1,6 +1,13 @@
 import type { OAuthProvider } from "../config/oauth.js";
 import { prisma } from "../config/database.js";
 
+// Neon's hosted pooler can take several seconds to hand out a freshly opened
+// connection (especially over a slow or lossy link). Prisma's default 2s
+// interactive-transaction wait is too short for that, so sign-in failed with
+// P2028 ("Unable to start a transaction in the given time") whenever the pool
+// was cold. Give connection acquisition and the auth writes room to finish.
+const AUTH_TRANSACTION_OPTIONS = { maxWait: 15_000, timeout: 20_000 } as const;
+
 type OAuthProfile = {
   provider: OAuthProvider;
   providerAccountId: string;
@@ -75,7 +82,7 @@ export const userModel = {
         }
       });
       return { user, created: true };
-    });
+    }, AUTH_TRANSACTION_OPTIONS);
   },
 
   async linkIdentity(userId: string, provider: OAuthProvider, providerAccountId: string) {
@@ -114,6 +121,6 @@ export const userModel = {
       });
 
       return { user, created: !existing };
-    });
+    }, AUTH_TRANSACTION_OPTIONS);
   }
 };
