@@ -11,6 +11,7 @@ import {
   polishOutreachEmail,
   resolveEmailModelId,
   resolveOutreachModelId,
+  resolveRecipientPersona,
   saveContactEmail,
   saveDirectDraft,
   saveContactPhone,
@@ -37,7 +38,8 @@ const discoverSchema = z.object({
 const draftSchema = z.object({
   contactId: z.string().trim().min(1).max(64),
   modelId: z.string().trim().min(1).max(120).optional(),
-  context: z.string().trim().max(1_000).optional().default("")
+  context: z.string().trim().max(1_000).optional().default(""),
+  recipientType: z.string().trim().max(60).optional().default("")
 }).strict();
 
 const emailSchema = z.object({
@@ -54,6 +56,7 @@ const polishSchema = z.object({
   tone: z.enum(["warm", "professional", "concise", "direct"]).default("warm"),
   length: z.enum(["keep", "shorter", "much-shorter"]).default("keep"),
   instructions: z.string().trim().max(1_000).optional().default(""),
+  recipientType: z.string().trim().max(60).optional().default(""),
   modelId: z.string().trim().min(1).max(120).optional()
 }).strict();
 
@@ -98,6 +101,7 @@ const quickDraftSchema = z.object({
   postSummary: z.string().trim().max(800).optional().default(""),
   postText: z.string().trim().max(20_000).optional().default(""),
   evidence: z.array(quickEvidenceSchema).max(8).optional().default([]),
+  recipientType: z.string().trim().max(60).optional().default(""),
   modelId: z.string().trim().min(1).max(120).optional()
 }).strict();
 
@@ -331,9 +335,10 @@ export const draftContactEmail: RequestHandler = async (req, res, next) => {
       leadId: leadId.data,
       contactId: contactId.data,
       modelId,
-      contextNote: input.data.context || undefined
+      contextNote: input.data.context || undefined,
+      recipientType: input.data.recipientType || undefined
     });
-    res.json({ draft, modelId });
+    res.json({ draft, modelId, recipientPersona: resolveRecipientPersona(contact.position, input.data.recipientType) });
   } catch (error) {
     res.status(502).json({
       error: error instanceof Error ? error.message : "Could not write an email for this contact."
@@ -379,9 +384,10 @@ export const polishContactEmail: RequestHandler = async (req, res, next) => {
       followUpBody: input.data.followUpBody,
       tone: input.data.tone,
       length: input.data.length,
-      instructions: input.data.instructions
+      instructions: input.data.instructions,
+      recipientType: input.data.recipientType || undefined
     });
-    res.json({ draft, modelId });
+    res.json({ draft, modelId, recipientPersona: resolveRecipientPersona(contact.position, input.data.recipientType) });
   } catch (error) {
     res.status(502).json({
       error: error instanceof Error ? error.message : "Could not polish this email. Your draft is unchanged — try again."

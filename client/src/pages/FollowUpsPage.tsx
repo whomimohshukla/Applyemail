@@ -45,6 +45,8 @@ import { SendEmailDialog } from "../components/SendEmailDialog";
 import { FullscreenModal } from "../components/FullscreenModal";
 import { Glyph } from "../components/Glyph.js";
 import { LogoMark } from "../components/Logo.js";
+import { WritingSheet } from "../components/StreamingText.js";
+import { useWordStream } from "../hooks/useWordStream.js";
 import { notifyActivityChanged, toast } from "../lib/feedback.js";
 
 type FilterKey = "all" | "needs_follow_up" | "scheduled" | "sent" | "replied" | "bounced" | "cancelled";
@@ -793,6 +795,25 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
   const [bannerBusy, setBannerBusy] = useState<"cancel" | "send_now" | null>(null);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   const [replyComposer, setReplyComposer] = useState<ReplyComposerState | null>(null);
+  // Word-by-word reveal for freshly written follow-ups and replies.
+  const [composerReveal, setComposerReveal] = useState({ key: 0, active: false });
+  const [replyReveal, setReplyReveal] = useState({ key: 0, active: false });
+  const composerBodyStream = useWordStream(composer?.body ?? "", {
+    enabled: composerReveal.active,
+    resetKey: composerReveal.key,
+    msPerWord: 20,
+    minMsPerWord: 12,
+    maxDurationMs: 1800,
+    onComplete: () => setComposerReveal((current) => ({ ...current, active: false }))
+  });
+  const replyBodyStream = useWordStream(replyComposer?.body ?? "", {
+    enabled: replyReveal.active,
+    resetKey: replyReveal.key,
+    msPerWord: 16,
+    minMsPerWord: 9,
+    maxDurationMs: 2400,
+    onComplete: () => setReplyReveal((current) => ({ ...current, active: false }))
+  });
   const threadRequestRef = useRef(0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const inboxRef = useRef<HTMLDivElement | null>(null);
@@ -950,6 +971,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       formError: "",
       saving: null
     });
+    setComposerReveal((current) => ({ ...current, active: false }));
     if (!useExisting) {
       void loadDraftIntoComposer(conversation.id, false);
     }
@@ -967,6 +989,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       : current);
     try {
       const draft = await generateFollowUpDraft(messageId);
+      setComposerReveal((current) => ({ key: current.key + 1, active: true }));
       setComposer((current) => {
         if (!current || current.conversation.id !== messageId) return current;
         return {
@@ -1064,6 +1087,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       formError: "",
       sending: false
     });
+    setReplyReveal((current) => ({ ...current, active: false }));
     void loadReplyDraftIntoComposer(conversation.id, fallbackSubject, false);
   }
 
@@ -1079,6 +1103,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
       : current);
     try {
       const draft = await generateReplyDraft(conversationId);
+      setReplyReveal((current) => ({ key: current.key + 1, active: true }));
       setReplyComposer((current) => {
         if (!current || current.conversation.id !== conversationId) return current;
         return {
@@ -1900,19 +1925,15 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </div>
             )}
 
-            {composer.loadingDraft ? (
-              <div className="grid gap-4">
-                <div className="flex items-center gap-2 text-sm text-neutral-500">
-                  <Sparkles size={15} className="animate-pulse text-[#28a468]" aria-hidden="true" />
-                  Writing a short follow-up from your original email…
-                </div>
-                <div className="animate-pulse space-y-2">
-                  <div className="h-3 w-20 rounded bg-neutral-100" />
-                  <div className="h-11 rounded-xl bg-neutral-100" />
-                  <div className="h-3 w-20 rounded bg-neutral-100" />
-                  <div className="h-36 rounded-xl bg-neutral-100" />
-                </div>
-              </div>
+            {composer.loadingDraft || composer.regenerating ? (
+              <WritingSheet
+                title={composer.regenerating ? "Rewriting your follow-up" : "Writing a short follow-up"}
+                subtitle={`For ${composer.conversation.contact.fullName}${composer.conversation.company?.name ? ` at ${composer.conversation.company.name}` : ""} — plain, human and under 50 words.`}
+                lines={composer.regenerating
+                  ? ["Re-reading your original email…", "Changing the angle and wording…", "Trimming it to a short check-in…"]
+                  : ["Reading your original email…", "Keeping it short and hand-typed…", "Removing links and re-pitching…"]}
+                scribbleLines={5}
+              />
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1922,7 +1943,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                   <button
                     type="button"
                     onClick={() => void loadDraftIntoComposer(composer.conversation.id, true)}
-                    disabled={composer.regenerating || composer.saving !== null}
+                    disabled={composer.regenerating || composer.saving !== null || composerReveal.active}
                     className="btn-ghost btn-sm !min-h-8 !px-2.5 text-xs disabled:opacity-50"
                   >
                     <Glyph icon={Sparkles} size={12} className={composer.regenerating ? "animate-pulse" : ""} />
@@ -1939,7 +1960,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       subject: event.target.value,
                       formError: ""
                     })}
-                    disabled={composer.saving !== null}
+                    disabled={composer.saving !== null || composerReveal.active}
                     maxLength={200}
                     placeholder="Re: your original subject"
                     className="field-input"
@@ -1961,13 +1982,14 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     </span>
                   </span>
                   <textarea
-                    value={composer.body}
+                    value={composerReveal.active ? composerBodyStream.displayed : composer.body}
                     onChange={(event) => setComposer({
                       ...composer,
                       body: event.target.value,
                       formError: ""
                     })}
-                    disabled={composer.saving !== null}
+                    disabled={composer.saving !== null || composerReveal.active}
+                    aria-busy={composerReveal.active}
                     rows={7}
                     maxLength={4000}
                     placeholder={"Hi there,\n\nJust checking if you had a chance to see my note…"}
@@ -2126,19 +2148,15 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
               </div>
             )}
 
-            {replyComposer.loadingDraft ? (
-              <div className="grid gap-4">
-                <div className="flex items-center gap-2 text-sm text-neutral-500">
-                  <Sparkles size={15} className="animate-pulse text-[#28a468]" aria-hidden="true" />
-                  Drafting a reply from their message and your background…
-                </div>
-                <div className="animate-pulse space-y-2">
-                  <div className="h-3 w-20 rounded bg-neutral-100" />
-                  <div className="h-11 rounded-xl bg-neutral-100" />
-                  <div className="h-3 w-24 rounded bg-neutral-100" />
-                  <div className="h-44 rounded-xl bg-neutral-100" />
-                </div>
-              </div>
+            {replyComposer.loadingDraft || replyComposer.regenerating ? (
+              <WritingSheet
+                title={replyComposer.regenerating ? "Rewriting your reply" : "Drafting a reply"}
+                subtitle={`Answering ${replyComposer.conversation.contact.fullName} from their message and your background.`}
+                lines={replyComposer.regenerating
+                  ? ["Reading their reply again…", "Reworking the answer and tone…", "Keeping it concise and human…"]
+                  : ["Reading their reply…", "Matching your background and experience…", "Writing a clear, natural response…"]}
+                scribbleLines={6}
+              />
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2152,7 +2170,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       replyComposer.subject,
                       true
                     )}
-                    disabled={replyComposer.regenerating || replyComposer.sending}
+                    disabled={replyComposer.regenerating || replyComposer.sending || replyReveal.active}
                     className="btn-ghost btn-sm !min-h-8 !px-2.5 text-xs disabled:opacity-50"
                   >
                     <Glyph icon={Sparkles} size={12} className={replyComposer.regenerating ? "animate-pulse" : ""} />
@@ -2169,7 +2187,7 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                       subject: event.target.value,
                       formError: ""
                     })}
-                    disabled={replyComposer.sending}
+                    disabled={replyComposer.sending || replyReveal.active}
                     maxLength={200}
                     placeholder="Re: their reply"
                     className="field-input"
@@ -2184,13 +2202,14 @@ export default function FollowUpsPage({ navigate }: { navigate: (path: string) =
                     </span>
                   </span>
                   <textarea
-                    value={replyComposer.body}
+                    value={replyReveal.active ? replyBodyStream.displayed : replyComposer.body}
                     onChange={(event) => setReplyComposer({
                       ...replyComposer,
                       body: event.target.value,
                       formError: ""
                     })}
-                    disabled={replyComposer.sending}
+                    disabled={replyComposer.sending || replyReveal.active}
+                    aria-busy={replyReveal.active}
                     rows={9}
                     maxLength={8000}
                     placeholder="Hi there, thank you for getting back to me…"

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Send, type LucideIcon } from "lucide-react";
+import { StreamingText } from "./StreamingText.js";
 
 const DEFAULT_STEPS = [
   "Preparing your message",
@@ -345,7 +346,7 @@ export function SendingOverlay({
               className="sending-step mt-3 flex min-h-[20px] items-center justify-center gap-2 text-[12.5px] font-medium text-[#dbf4e6]"
             >
               <span className="sending-step-dot size-1.5 shrink-0 rounded-full bg-[#fcd571]" />
-              {stepLabel}
+              <StreamingText text={stepLabel} active msPerWord={26} maxDurationMs={1000} />
             </p>
           </div>
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Glyph } from "../components/Glyph.js";
+import { StreamingStatus } from "../components/StreamingText.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import { UserAvatar } from "../components/UserAvatar.js";
 import {
@@ -580,8 +581,14 @@ export function SettingsPage({
 
           {loadingGmail ? (
             <div className="flex items-center gap-3 py-3">
-              <span className="size-5 animate-spin rounded-full border-2 border-[#e2dacb] border-t-[#27a56f]" />
-              <span className="text-sm text-[#6b6457]">Loading connection status…</span>
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#e7f5ec] text-[#218a5f]" aria-hidden="true">
+                <span className="size-1.5 animate-pulse rounded-full bg-current" />
+              </span>
+              <StreamingStatus
+                lines={["Checking your Gmail connection…", "Loading your connected account…", "Almost ready…"]}
+                intervalMs={1400}
+                className="text-sm text-[#6b6457]"
+              />
             </div>
           ) : gmailConnected ? (
             <div className="space-y-3">

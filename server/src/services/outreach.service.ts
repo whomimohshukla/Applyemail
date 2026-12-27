@@ -2188,6 +2188,8 @@ async function runReviewPasses(
     employerCities: EmployerCity[];
     /** Usable recipient first name, or null for a generic mailbox (contact@…). */
     firstName?: string | null;
+    /** Detected/selected recipient persona; keeps the ask right for their role. */
+    persona?: RecipientPersona;
     /** "quick" = short human reply to a pasted post; "quick-hiring" = clean structured reply to a hiring post. */
     style?: "standard" | "quick" | "quick-hiring";
     /** Quick style: hard ceiling on words before the sign-off block. */
@@ -2266,6 +2268,17 @@ async function runReviewPasses(
             ? "- RESUME-LED, NOT POST-PARAPHRASE: the role/company context says what they need; the resume proves why this candidate. WHO I AM must give name, current role, current employer and 3-6 role-relevant resume-backed technologies/tools, and MY EXPERIENCE INCLUDES must carry concrete resume evidence (named project/system/technology/outcome from SOURCE OF TRUTH) mapped to this role — while the intro stays a short context note, not a resume dump. Rewrite any paragraph that merely restates the post/company description or lists generic capabilities ('strong full-stack skills', 'experience with modern frameworks') without resume specifics; drop resume areas irrelevant to this role. User-supplied intro-context facts (prior person contacted, automatic reply, referral) are allowed facts — keep them, cleaned up, never delete them as invented."
             : "- RESUME-LED, NOT POST-PARAPHRASE: the email must keep concrete resume evidence (named project/system/technology/outcome from SOURCE OF TRUTH) mapped to the target role/post's ask. Rewrite any sentence that merely restates the post/company description or lists generic capabilities ('strong full-stack skills', 'experience with modern frameworks') without resume specifics; drop resume areas irrelevant to this role.",
         "- COMPANY DOMAIN: the company is defined by the supplied name and its exact domain. Never change the TLD, never name or link a different website for this company, and never borrow facts from a same-name company on another domain. If the source gives a domain, that domain is the only correct one.",
+        options.persona
+          ? `- RECIPIENT PERSONA (${PERSONA_LABEL_BY_ID[options.persona]}): fix the email so the framing, proof and closing ask match who this person actually is — not a generic applicant/HR email. ${recipientPersonaGuidance(options.persona)}${
+              options.persona === "engineer"
+                ? " This recipient is a senior/IC engineer peer, NOT HR or a hiring manager: delete any 'your hiring team', 'reviewing my application' or 'consider me for the role' phrasing and make the ask a request for their perspective or a pointer to the right person; never ask them to hire or interview the candidate."
+                : ""
+            }${
+              options.persona === "founder" || options.persona === "founding_engineer"
+                ? " Emphasize end-to-end ownership and shipped proof of work."
+                : ""
+            } Do not invent facts, links or metrics while doing this.`
+          : "",
         locationReviewLine,
         "- VOICE: first person, natural, no hype, no empty flattery, no repetition, and never repeat the candidate's job title twice in one sentence.",
         "- HUMAN, NOT AI: rewrite anything that sounds like a cover letter, a LinkedIn bio, a marketing page or an AI assistant. No banned phrases (see the writer rules): 'I hope this email finds you well', 'I wanted to reach out' (vague form only — the factual 'I recently reached out to {named person}…' from supplied context is the required routed intro and must be kept), 'I came across', 'excited/passionate', 'leverage', 'synergy', 'robust', 'seamless', 'dynamic', 'proven track record', 'at the intersection of', 'aligns perfectly', 'delve', 'elevate', 'unlock', 'circle back', 'touch base'. Prefer contractions and plain words. Delete any sentence that could be pasted unchanged into an email to a different company.",
@@ -2311,6 +2324,270 @@ export function recipientEmailAngle(position: string | null | undefined): Recipi
   if (/product/i.test(title)) return "product";
   if (/engineer|developer|technical|architect|devops|platform|software/i.test(title)) return "engineering";
   return "generic";
+}
+
+/**
+ * How the email should be angled for this person's actual job. A title is
+ * never assumed to be HR/hiring: a senior engineer is written to as an IC
+ * peer (ask for perspective / a pointer), a founder as a builder who owns
+ * end-to-end outcomes, a founding engineer as a 0->1 peer, and so on.
+ */
+export type RecipientPersona =
+  | "founder"
+  | "founding_engineer"
+  | "engineering_leader"
+  | "engineer"
+  | "recruiter"
+  | "product"
+  | "design"
+  | "operations"
+  | "marketing"
+  | "sales"
+  | "generic";
+
+export type RecipientPersonaSource = "user" | "detected" | "generic";
+
+export type RecipientPersonaResolution = {
+  persona: RecipientPersona;
+  source: RecipientPersonaSource;
+  label: string;
+};
+
+export const RECIPIENT_PERSONA_OPTIONS: Array<{
+  id: RecipientPersona;
+  label: string;
+  description: string;
+}> = [
+  { id: "founder", label: "Founder / executive", description: "Owns the company — leads with end-to-end ownership and what you can help build." },
+  { id: "founding_engineer", label: "Founding engineer", description: "0→1 builder — talks shipping end-to-end from scratch." },
+  { id: "engineering_leader", label: "Engineering leader", description: "Owns the engineering team — talks systems, reliability and delivery." },
+  { id: "engineer", label: "Senior engineer (peer)", description: "Individual contributor, not HR — asks for perspective or a pointer, never to hire you." },
+  { id: "recruiter", label: "Recruiter / HR", description: "Hires for the team — focuses on role fit, availability and process." },
+  { id: "product", label: "Product", description: "Owns the product — focuses on user impact and outcomes." },
+  { id: "design", label: "Design", description: "Owns design and craft — focuses on UX, design systems and user outcomes." },
+  { id: "operations", label: "Operations", description: "Runs workflows and process — focuses on automation, reliability and efficiency." },
+  { id: "marketing", label: "Marketing / growth", description: "Owns growth, brand or content — focuses on reach, conversion and pipeline." },
+  { id: "sales", label: "Sales / customer success", description: "Owns customers and revenue — focuses on adoption, retention and growth." },
+  { id: "generic", label: "General contact", description: "Balanced email that treats the recipient as a general contact." }
+];
+
+const PERSONA_LABEL_BY_ID: Record<RecipientPersona, string> = Object.fromEntries(
+  RECIPIENT_PERSONA_OPTIONS.map((option) => [option.id, option.label])
+) as Record<RecipientPersona, string>;
+
+function normalizeTitleForPersona(position: string | null | undefined): string {
+  return (position ?? "")
+    .toLowerCase()
+    .replace(/[._/•|–—,()]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Deterministic persona detection from the recipient's actual job title. */
+export function detectRecipientPersona(position: string | null | undefined): RecipientPersona {
+  const title = normalizeTitleForPersona(position);
+  if (!title) return "generic";
+
+  // Recruiting / HR / talent / people roles come first so "Technical
+  // Recruiter" or "Head of People" is never mistaken for an engineer.
+  if (/\b(recruit(?:er|ing|ment)?|talent(?:\s+(?:acquisition|partner|lead|manager|team|scout))?|human\s+resources?|\bhr\b|people\s+(?:ops|operations|team|partner|lead|manager|director|chief)|head\s+of\s+(?:people|talent|recruiting)|chief\s+(?:people|human\s+resources)|hiring\s+manager|staffing|sourcer)\b/.test(title)) {
+    return "recruiter";
+  }
+  // Founders and owner-operators.
+  if (/\b(co[\s-]?founder|founder|owner|proprietor|entrepreneur|managing\s+partner|partner|ceo|chief\s+executive|president|chairman|managing\s+director|cfo|chief\s+financial)\b/.test(title)) {
+    return "founder";
+  }
+  // Founding / first / early engineers (0->1 builders) are peers too, but
+  // their ask is specifically about end-to-end zero-to-one shipping.
+  if (/\b(founding|first|early)\s+(?:(?:software|full[\s-]?stack|backend|frontend|front[\s-]?end|back[\s-]?end|ai|ml|platform|data|infrastructure|product)\s+)?(?:engineer|developer|swe|dev|technical\s+staff)\b|\bengineer\s*(?:#\s*)?0?[1-4]\b|\bfounding\s+(?:team|member)\b/.test(title)) {
+    return "founding_engineer";
+  }
+  const engineering = /\b(engineer(?:ing)?|software|developer|programmer|swe|architect|devops|sre|site\s+reliability|platform|infrastructure|technical|technology|cto|chief\s+(?:technology|technical)\s+officer|qa|quality\s+assurance|data\s+scientist|machine\s+learning|\bml\b|\bai\b|backend|back[\s-]?end|frontend|front[\s-]?end|full[\s-]?stack|mobile|ios|android|cloud|security|database)\b/.test(title);
+  const engineeringLeader = /\b(cto|chief\s+(?:technology|technical)|vp|vice\s+president|head|director|manager|lead)\b/.test(title);
+  if (engineering && engineeringLeader) return "engineering_leader";
+  if (engineering) return "engineer";
+  if (/\b(design(?:er|ing)?|ux|ui|user\s+experience|user\s+interface|creative|graphic|illustrat|brand\s+design)\b/.test(title)) {
+    return "design";
+  }
+  if (/\bproduct\b|\bcpo\b|chief\s+product/.test(title)) {
+    return "product";
+  }
+  if (/\b(operations?|ops|revops|revenue\s+operations|business\s+operations|supply\s+chain|logistics|procurement|program\s+manager|project\s+manager|chief\s+of\s+staff|delivery\s+manager|office\s+manager|it\s+operations|warehouse|fulfillment|implementation|support(?:\s+(?:lead|manager|engineer|specialist))?|coo|chief\s+operating)\b/.test(title)) {
+    return "operations";
+  }
+  if (/\b(marketing|growth|content|brand|communications?|seo|demand\s+gen(?:eration)?|social\s+media|community|public\s+relations|cmo|chief\s+marketing)\b/.test(title)) {
+    return "marketing";
+  }
+  if (/\b(sales|business\s+development|account\s+(?:executive|manager|director)|partnerships?|revenue|customer\s+success|bdr|sdr|solutions\s+consultant|commercial)\b/.test(title)) {
+    return "sales";
+  }
+  return "generic";
+}
+
+const PERSONA_OVERRIDE_ALIASES: Record<string, RecipientPersona> = {
+  founder: "founder",
+  "co founder": "founder",
+  cofounder: "founder",
+  ceo: "founder",
+  executive: "founder",
+  owner: "founder",
+  founding_engineer: "founding_engineer",
+  "founding engineer": "founding_engineer",
+  "founding-engineer": "founding_engineer",
+  "first engineer": "founding_engineer",
+  "early engineer": "founding_engineer",
+  engineering_leader: "engineering_leader",
+  "engineering leader": "engineering_leader",
+  "engineering-leader": "engineering_leader",
+  "engineering manager": "engineering_leader",
+  "vp engineering": "engineering_leader",
+  "head of engineering": "engineering_leader",
+  cto: "engineering_leader",
+  engineer: "engineer",
+  "senior engineer": "engineer",
+  "software engineer": "engineer",
+  "individual contributor": "engineer",
+  "ic engineer": "engineer",
+  "senior software engineer": "engineer",
+  peer: "engineer",
+  recruiter: "recruiter",
+  hr: "recruiter",
+  "human resources": "recruiter",
+  "talent": "recruiter",
+  product: "product",
+  "product manager": "product",
+  design: "design",
+  designer: "design",
+  "ux designer": "design",
+  operations: "operations",
+  ops: "operations",
+  marketing: "marketing",
+  growth: "marketing",
+  sales: "sales",
+  "customer success": "sales",
+  generic: "generic",
+  general: "generic",
+  other: "generic"
+};
+
+/** User override -> persona id, or null when unset/auto/unknown. */
+export function normalizeRecipientPersonaOverride(value: string | null | undefined): RecipientPersona | null {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (!raw || raw === "auto" || raw === "detect" || raw === "automatic" || raw === "autodetect") return null;
+  const compact = raw.replace(/\s+/g, " ");
+  if (PERSONA_OVERRIDE_ALIASES[compact]) return PERSONA_OVERRIDE_ALIASES[compact];
+  const underscored = compact.replace(/[\s-]+/g, "_");
+  if (PERSONA_OVERRIDE_ALIASES[underscored]) return PERSONA_OVERRIDE_ALIASES[underscored];
+  // Also accept the visible option labels verbatim ("Founder / executive").
+  for (const option of RECIPIENT_PERSONA_OPTIONS) {
+    if (option.label.toLowerCase() === compact) return option.id;
+  }
+  return null;
+}
+
+export function resolveRecipientPersona(
+  position: string | null | undefined,
+  override?: string | null
+): RecipientPersonaResolution {
+  const overridden = normalizeRecipientPersonaOverride(override);
+  const detected = detectRecipientPersona(position);
+  const persona = overridden ?? detected;
+  const source: RecipientPersonaSource = overridden ? "user" : detected === "generic" ? "generic" : "detected";
+  return { persona, source, label: PERSONA_LABEL_BY_ID[persona] };
+}
+
+type PersonaAngleLines = {
+  intro: string;
+  who: string;
+  experience: string;
+  want: string;
+  proof?: string;
+};
+
+const PERSONA_ANGLE_LINES: Record<RecipientPersona, PersonaAngleLines> = {
+  founder: {
+    intro: "RECIPIENT PERSONA — founder / co-founder / owner: write like a busy builder, not a job applicant. The intro names their product, stage or problem in one clause and ties your proof to what you could own end-to-end; never use HR/application language.",
+    who: "WHO I AM for a founder: lead with end-to-end ownership — what you have taken from idea to shipped product (with outcome), then current role/employer in half a sentence and the 3-5 tools that matter for their problem. Capability before biography.",
+    experience: "EXPERIENCE for a founder: show end-to-end proof — products/features you shipped from zero to production, with users/revenue/reliability or AI outcomes when the resume gives them. Products and outcomes over process words.",
+    want: "WHAT I WANT for a founder: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss what I could help you build.' Offer a brief walkthrough of the most relevant shipped work and make clear you can take work end-to-end.",
+    proof: "PROOF OF WORK for a founder: name one shipped product or end-to-end feature from the resume (what you built, the stack, the outcome) and, when supplied, reference a live product or repository already in the candidate's signature links. Never invent a link."
+  },
+  founding_engineer: {
+    intro: "RECIPIENT PERSONA — founding / early engineer (peer): write engineer-to-engineer. The intro references their zero-to-one product or stack in one clause and your closest hands-on build proof; no HR/application language and do not assume they own hiring.",
+    who: "WHO I AM for a founding engineer: lead with zero-to-one, end-to-end ownership — the products/features you built from scratch, the stack you used and what shipped — then current role/employer in half a sentence. Speak as a peer builder, not a candidate.",
+    experience: "EXPERIENCE for a founding engineer: end-to-end shipping from zero to one — architecture choices, first versions, integrations, production launch and iteration speed. Concrete build stories beat team-leadership language.",
+    want: "WHAT I WANT for a founding engineer: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to swap notes on what you're building and where I could help end-to-end.' If they are not the hiring contact, ask for their perspective or a pointer to the right person — never ask them to hire you.",
+    proof: "PROOF OF WORK for a founding engineer: show one thing you built end-to-end from scratch (first version, stack, outcome) and reference a shipped product or repository only when it is in the supplied resume links."
+  },
+  engineering_leader: {
+    intro: "RECIPIENT PERSONA — engineering leader (VP/Head/Director/Manager/Lead): one clause naming the team, system or delivery challenge you are writing about, then straight to proof. Technical credibility comes from specifics, never adjectives.",
+    who: "WHO I AM for an engineering leader: current role/employer plus the systems and teams you work across and the core stack (languages, data stores, cloud, queues/caches) the resume supports.",
+    experience: "EXPERIENCE for an engineering leader: named systems with concrete technology and outcome — delivery cadence, reliability/uptime, migrations, performance, code quality — depth on the 2-3 areas this team needs, nothing tangential.",
+    want: "WHAT I WANT for an engineering leader: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could contribute to your engineering team.' A short walkthrough of one relevant system or delivery win is a good ask.",
+    proof: "PROOF OF WORK for an engineering leader: one system or delivery outcome with a concrete technology and result (scale, uptime, latency, migration or release cadence) from the resume."
+  },
+  engineer: {
+    intro: "RECIPIENT PERSONA — senior/IC engineer (peer, NOT HR or a hiring manager): write engineer-to-engineer with respect for their craft. The intro names their system, team or stack in one clause and your closest hands-on proof. Never thank them for reviewing your application, never call them a hiring manager or recruiter, and never imply they own hiring.",
+    who: "WHO I AM for an engineer peer: current role/employer plus the systems you build and the core stack the resume supports — concise, technical, peer-level. No application or cover-letter language.",
+    experience: "EXPERIENCE for an engineer peer: concrete systems and technology with outcomes (what you built, scale/reliability/performance), strongest match to their stack first.",
+    want: "WHAT I WANT for an engineer peer (critical): acknowledge they may not be the hiring contact — for example 'I know hiring usually sits elsewhere, so I'm not asking you to hire me — I'd really value your perspective on the team, or a pointer to the right person if someone else owns hiring.' Offer a short technical conversation or walkthrough. NEVER ask them to hire you, never write 'your hiring team', and never treat them as HR or recruiting.",
+    proof: "PROOF OF WORK for an engineer peer: one system or project with a named technology and measurable outcome from the resume; reference a live product or repository only when supplied in the candidate's links."
+  },
+  recruiter: {
+    intro: "RECIPIENT PERSONA — recruiter/HR/talent: make fit and availability scannable in seconds. Intro names the exact role/opportunity first; no story, no flattery.",
+    who: "WHO I AM for HR/recruiting: current role + employer, years of relevant experience, and the core stack/tools the job actually needs — in JD order where the resume supports it.",
+    experience: "EXPERIENCE for HR/recruiting: lead with the requirements-mapped outcomes (what was shipped, with what, and the result), then breadth. Quantify when the resume does.",
+    want: "WHAT I WANT for HR/recruiting: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience aligns with the requirements of the {role}.' One low-pressure ask for a short conversation about fit, availability and next steps in the process.",
+    proof: "PROOF OF WORK for HR/recruiting: 1-2 resume-backed achievements mapped directly to the role's stated requirements, with numbers when the resume gives them."
+  },
+  product: {
+    intro: "RECIPIENT PERSONA — product: lead with the product/user problem your work solved in one clause; product readers care about impact, not stack lists.",
+    who: "WHO I AM for product: current role/employer, the product surface you own (apps, workflows, data, AI features), and the tools behind it that the resume supports.",
+    experience: "EXPERIENCE for product: user- and product-facing outcomes first (adoption, conversion, time saved, quality), then the systems and technology that produced them.",
+    want: "WHAT I WANT for product: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could support your product goals.'",
+    proof: "PROOF OF WORK for product: one shipped product or workflow with a user/business outcome from the resume; link only supplied product or portfolio URLs."
+  },
+  design: {
+    intro: "RECIPIENT PERSONA — design: lead with the user experience or craft problem your work solved in one clause; design readers care about the experience and the outcome, not a stack list.",
+    who: "WHO I AM for design: current role/employer, the surfaces and systems you design or build (web apps, design systems, workflows), and the tools the resume supports.",
+    experience: "EXPERIENCE for design: user-facing craft and outcomes first (flows shipped, usability, accessibility, consistency, conversion/time saved), then the tools and technology behind them.",
+    want: "WHAT I WANT for design: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could contribute to your design and product work.'",
+    proof: "PROOF OF WORK for design: one shipped experience or design system with a concrete user outcome from the resume; reference a portfolio link only when supplied."
+  },
+  operations: {
+    intro: "RECIPIENT PERSONA — operations: lead with the workflow, process or reliability problem your work improved in one clause; operations readers care about measurable operational outcomes.",
+    who: "WHO I AM for operations: current role/employer, the workflows or systems you run or automate, and the tools the resume supports.",
+    experience: "EXPERIENCE for operations: operational outcomes first — automation, time/cost saved, reliability, throughput, fewer manual steps — then the tools and systems that produced them.",
+    want: "WHAT I WANT for operations: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could improve your workflows and operations.'",
+    proof: "PROOF OF WORK for operations: one workflow or system improvement with a concrete operational outcome (time saved, reliability, throughput) from the resume."
+  },
+  marketing: {
+    intro: "RECIPIENT PERSONA — marketing/growth: lead with the audience, channel or conversion problem your work addressed in one clause; marketing readers care about reach and growth outcomes.",
+    who: "WHO I AM for marketing: current role/employer, the channels or product surfaces you work on, and the tools the resume supports.",
+    experience: "EXPERIENCE for marketing: growth and content outcomes first (traffic, conversion, activation, pipeline, engagement), then the tools and technical work behind them.",
+    want: "WHAT I WANT for marketing: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could support your growth and marketing goals.'",
+    proof: "PROOF OF WORK for marketing: one campaign, content or growth project with a concrete outcome from the resume; link only supplied work samples."
+  },
+  sales: {
+    intro: "RECIPIENT PERSONA — sales/customer success: lead with the customer or revenue problem your work addressed in one clause; sales readers care about adoption, retention and revenue outcomes.",
+    who: "WHO I AM for sales/customer success: current role/employer, the customers or product surface you work with, and the tools the resume supports.",
+    experience: "EXPERIENCE for sales/customer success: customer and revenue outcomes first (adoption, retention, expansion, pipeline, satisfaction), then the technical work that enabled them.",
+    want: "WHAT I WANT for sales/customer success: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could help your customers and revenue goals.'",
+    proof: "PROOF OF WORK for sales/customer success: one customer-facing project or outcome with concrete retention/adoption/revenue impact from the resume."
+  },
+  generic: {
+    intro: "RECIPIENT PERSONA — general contact: balanced and appreciative; one clause of context (role, team or supplied company signal), then your proof. No familiarity assumed and never assume they are HR or the hiring manager.",
+    who: "WHO I AM: 'I'm {name}, a {current role} currently working with {current employer}.' Then one sentence: 'I have hands-on experience building and shipping {production applications / the role-relevant work} using {3-6 most relevant technologies/tools from the resume}.'",
+    experience: "EXPERIENCE: keep the sample shape — concrete work areas with technologies and outcomes, strongest and most role-relevant first.",
+    want: "WHAT I WANT: 'I'm particularly interested in the opportunity at {Company} and would appreciate the chance to discuss how my experience could contribute to your team.' If they may not own hiring, offer the option of a pointer to the right person.",
+    proof: "PROOF OF WORK: one resume-backed project, system or outcome that proves the core requirement; reference a live product or repository only when supplied in the candidate's links."
+  }
+};
+
+/** Compact persona rule line reused by writer, Quick Send and reviewer prompts. */
+export function recipientPersonaGuidance(persona: RecipientPersona): string {
+  const lines = PERSONA_ANGLE_LINES[persona];
+  return `${PERSONA_LABEL_BY_ID[persona]} — ${lines.want} ${lines.proof ?? ""}`.trim();
 }
 
 /**
@@ -2404,11 +2681,13 @@ export function buildStandardBodyInstructions(
   usableFirstName: string | null,
   options?: {
     angle?: RecipientEmailAngle;
+    persona?: RecipientPersona;
     contextKind?: EmailContextKind;
     contextNote?: string;
   }
 ): string[] {
-  const angleLines = RECIPIENT_ANGLE_LINES[options?.angle ?? "generic"];
+  const personaLines = options?.persona ? PERSONA_ANGLE_LINES[options.persona] : null;
+  const angleLines: PersonaAngleLines = personaLines ?? RECIPIENT_ANGLE_LINES[options?.angle ?? "generic"];
   return [
     "EMAIL BODY — plain text, no markdown formatting, no placeholders. Write this proven 4-paragraph note in this exact order, warm and human, like the real sample a hiring team already loves:",
     `- Begin with exactly \`${greetingLine}\` on its own line${usableFirstName ? "" : " (the address is a generic mailbox like contact@ — never turn the local-part word into a name)"}.`,
@@ -2417,6 +2696,7 @@ export function buildStandardBodyInstructions(
     "- Do not open with 'I hope this email finds you well', a vague 'I wanted to reach out', or 'I came across'. (Exception: the factual routed form 'I recently reached out to {named person}…' above, when that context is supplied.)",
     `- PART 2 — WHO I AM (exactly 2 sentences): "I'm {candidate's full name}, a {current role} currently working with {current employer, with its descriptor like 'a UK-based PropTech startup' ONLY when the resume supports country/industry}." Then: "I have hands-on experience {doing the core work this role needs — building and shipping production applications, running/designing/delivering/analysing/supporting as the resume fits} using {3-6 technologies, tools or methods from the resume, strongest match to THIS role first}." ${angleLines.who} Never list a technology the resume does not support, and never repeat the job title twice in one sentence.`,
     `- PART 3 — MY EXPERIENCE INCLUDES (one prose paragraph, 2-3 sentences, NO bullets): begin the paragraph with the sentence lead-in "My experience includes" followed by 3-4 concrete gerund phrases separated by commas and a final "and", each phrase naming real resume-backed work mapped to THIS role — the sample shape is: designing backend systems, building data-intensive workflows, integrating AI/LLM-powered features using Claude, Gemini, and OpenAI APIs, and taking features from development to production. Use MAGNITUDES, not abstractions: every phrase needs a concrete noun (system, product, workflow, surface) and, where the resume supports it, a technology or an outcome/metric; add ONE short second sentence only when a quantified resume outcome strengthens this exact match. ${angleLines.experience} Drop every resume area this role does not need — relevance impresses, completeness bores. "My experience includes" is a sentence lead-in inside the paragraph, NEVER a standalone heading line and NEVER followed by a bullet list.`,
+    ...(personaLines?.proof ? [`- ${personaLines.proof}`] : []),
     `- PART 4 — WHAT I WANT (1-2 sentences, final paragraph before the resume note): ${angleLines.want} One clear, low-pressure ask only — never stack two asks, restate interest twice, or write 'I would love to explore opportunities'.`,
     "COMPANY CONTEXT IS OPTIONAL: when the supplied company facts are thin or empty, write the strongest email the role and resume support without company context. Never fill that gap with generic flattery, and never borrow facts or a domain from a same-name company.",
     "- HARD NO: no bullet or numbered lists, no standalone `My experience includes:` heading, no separate ownership/working-style paragraph, no separate remote-work sentence, no self-praise or hype adjectives ('passionate', 'excited', 'leverage', 'robust', 'seamless'), no emojis or markdown.",
@@ -2441,6 +2721,8 @@ export async function generateOutreachEmail(input: {
   sourceNote?: string;
   /** User-supplied intro context (e.g. "I contacted Laura Beatty; her auto-reply asked me to write to you") used for the opening paragraph. */
   contextNote?: string;
+  /** User override for who the recipient is (e.g. "founder", "engineer", "recruiter"). Auto-detected from their title when omitted. */
+  recipientType?: string | null;
   /** "quick" writes a short human reply to a pasted post; "quick-hiring" writes a clean structured application reply to a hiring post. */
   style?: "standard" | "quick" | "quick-hiring";
 }): Promise<EmailDraft> {
@@ -2549,15 +2831,29 @@ export async function generateOutreachEmail(input: {
     ...companyFacts,
     evidence
   };
-  const roleType = /recruit|talent|people|hr/i.test(position)
-    ? "recruiter or people/talent lead"
-    : /founder|ceo|cto|coo|owner|partner/i.test(position)
-      ? "founder or senior executive"
-      : /product/i.test(position)
-        ? "product leader"
-        : /engineer|developer|technical|architect/i.test(position)
-          ? "engineering leader"
-          : "senior decision-maker";
+  const personaResolution = resolveRecipientPersona(position, input.recipientType);
+  const persona = personaResolution.persona;
+  const roleType = persona === "engineer"
+    ? "individual contributor engineer (peer — likely NOT HR or a hiring manager)"
+    : persona === "founding_engineer"
+      ? "founding/early engineer (peer builder, zero-to-one)"
+      : persona === "engineering_leader"
+        ? "engineering leader"
+        : persona === "founder"
+          ? "founder or senior executive"
+          : persona === "recruiter"
+            ? "recruiter / HR / talent"
+            : persona === "product"
+              ? "product leader"
+              : persona === "design"
+                ? "designer / design leader"
+                : persona === "operations"
+                  ? "operations lead"
+                  : persona === "marketing"
+                    ? "marketing / growth lead"
+                    : persona === "sales"
+                      ? "sales / customer success lead"
+                      : "general contact (may not be HR or the hiring manager)";
   const variationSeed = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const userIntent = input.intent?.trim() || research.prompt || "Reach out about a relevant role or conversation.";
   const sourceNoteLine = input.sourceNote?.trim()
@@ -2597,6 +2893,7 @@ export async function generateOutreachEmail(input: {
   const draftContextNote = input.contextNote?.trim() || "";
   const standardBodyInstructions = buildStandardBodyInstructions(greetingLine, thanksLine, usableFirstName, {
     angle: quickStyle ? undefined : recipientEmailAngle(position),
+    persona,
     contextKind: quickStyle ? undefined : classifyEmailContext(draftContextNote, contactReason, userIntent, lead.fitReason ?? ""),
     contextNote: draftContextNote
   });
@@ -2636,7 +2933,12 @@ export async function generateOutreachEmail(input: {
     "Company facts must come only from the supplied company description, fitReason and evidence excerpts. Do not assert funding, headcount, customers, roadmap or recent news unless the evidence states it.",
     "COMPANY IDENTITY: a company is its name AND its exact website domain. Many unrelated companies share a name on different domains/TLDs (for example one on .in and another on .com); they are different companies. Never mention, link or imply a domain other than the supplied company website and the candidate's own links. Never swap one TLD for another, and if the supplied evidence is thin, write from the post and resume instead of guessing a website.",
     quickLocationInstruction,
-    "Adapt to the recipient's role: recruiters care about role fit and availability; founders/CTOs care about what the candidate can build and where they are stuck; product leaders care about product and user impact; engineering leaders care about systems, reliability and delivery. Use the person's actual title and team when supplied; never invent familiarity.",
+    "Adapt to the recipient's actual role and never guess them into HR/hiring: recruiters care about role fit, availability and process; founders/co-founders care about end-to-end ownership and what the candidate can build; founding engineers care about zero-to-one end-to-end shipping; senior/IC engineers are peers, not HR — never ask them to hire, ask for perspective or a pointer to the right hiring contact; engineering leaders care about systems, reliability and delivery; product leaders care about product and user impact; operations care about workflows and automation; marketing and sales care about growth, adoption and revenue.",
+    `RECIPIENT PERSONA (${personaResolution.label}, ${personaResolution.source === "user" ? "user-selected" : "detected from their title"}): ${recipientPersonaGuidance(persona)} Use the person's actual title and team when supplied; never invent familiarity, never address a non-HR person as HR/recruiting, and never imply an IC engineer owns hiring.`,
+    persona === "engineer"
+      ? "CRITICAL PEER RULE: this recipient is an individual contributor/senior engineer, NOT a recruiter or hiring manager. Do NOT write 'your hiring team', do NOT thank them for reviewing the application, and do NOT ask them to hire, interview or consider you. Ask for their perspective on the team or a pointer to the person who owns hiring."
+      : "",
+    "PROOF OF WORK: back the core claim with one concrete resume-backed artifact — shipped product, named system, measurable outcome or live link already supplied in the candidate's profile/signature. Never invent metrics, links or proof.",
     "",
     ...(hiringStyle ? quickHiringBodyInstructions : quickStyle ? quickBodyInstructions : standardBodyInstructions),
     "",
@@ -2670,6 +2972,7 @@ export async function generateOutreachEmail(input: {
       greeting: greetingLine,
       position,
       roleType,
+      recipientPersona: personaResolution,
       reason: contactReason,
       socials: {
         portfolio: contactSocials.websiteUrl ?? null,
@@ -2707,8 +3010,14 @@ export async function generateOutreachEmail(input: {
       greeting: greetingLine,
       position,
       roleType,
+      recipientPersona: personaResolution,
       reason: contactReason
     })}`,
+    `RECIPIENT PERSONA RULE (${personaResolution.label}): ${recipientPersonaGuidance(persona)}${
+      persona === "engineer"
+        ? " This person is a peer/IC engineer, NOT HR or a hiring manager — never ask them to hire you and never write 'your hiring team'; ask for perspective or a pointer."
+        : ""
+    }`,
     `User's search intent: ${userIntent}`,
     ...(sourceNoteLine ? [sourceNoteLine] : []),
     ...(draftContextNote
@@ -2719,6 +3028,7 @@ export async function generateOutreachEmail(input: {
     mode: "draft",
     employerCities,
     firstName: usableFirstName,
+    persona,
     style: hiringStyle ? "quick-hiring" : quickStyle ? "quick" : "standard",
     maxBodyWords: quickStyle ? undefined : 280,
     maxContentWords: hiringStyle ? 190 : quickStyle ? 140 : undefined,
@@ -2883,6 +3193,8 @@ export async function polishOutreachEmail(input: {
   length: PolishLength;
   /** Optional user-written changes to apply during polish. */
   instructions?: string;
+  /** Optional persona override; auto-detected from the contact's title when omitted. */
+  recipientType?: string | null;
 }): Promise<{ subject: string; body: string; followUpSubject: string; followUpBody: string }> {
   const [lead, contact, resume] = await Promise.all([
     prisma.companyLead.findFirst({ where: { id: input.leadId, userId: input.userId } }),
@@ -2917,6 +3229,7 @@ export async function polishOutreachEmail(input: {
     recipientDomain && leadDomain && recipientDomain !== leadDomain && emailDomain === recipientDomain
   );
 
+  const polishPersona = resolveRecipientPersona(contact.position, input.recipientType);
   const customInstructions = normalizePolishInstructions(input.instructions);
   const customInstructionsBlock = polishInstructionsPrompt(customInstructions);
   const customEditsClosing = /\b(?:remove|delete|drop|omit|skip|without|don'?t include|no)\b[^.\n]{0,80}\b(?:resume|thanks|thank you)\b/i.test(customInstructions);
@@ -2942,6 +3255,11 @@ export async function polishOutreachEmail(input: {
     "- The greeting with the recipient's first name and the full sign-off (name + headline).",
     "- The company-specific hook and the closing ask.",
     "Never invent new employers, metrics, technologies, mutual connections or company facts. If the original has no metric, do not add one.",
+    `RECIPIENT PERSONA (${polishPersona.label}): ${recipientPersonaGuidance(polishPersona.persona)}${
+      polishPersona.persona === "engineer"
+        ? " One allowed correction: this recipient is a senior/IC engineer peer, NOT HR or a hiring manager. If the original treats them as HR/hiring (for example 'your hiring team', 'review my application' or asking them to hire/consider the candidate), fix the ask to a peer-appropriate ask for their perspective or a pointer to the right person unless the user's requested changes say otherwise."
+        : " Keep the ask and proof-of-work framing appropriate for this persona."
+    }`,
     locationRule,
     "One mandatory correction (not a fact change): if the current draft says the candidate is based in, lives in, located in or from an employer city listed in the LOCATION RULE, replace that with a simple statement that the candidate works remotely. The candidate works remotely — an employer's city is never the candidate's home.",
     "",
@@ -2951,7 +3269,7 @@ export async function polishOutreachEmail(input: {
     `Rewrite the follow-up to this exact style (shortening a long follow-up is required, not a substance change):\n${FOLLOW_UP_STYLE_RULES}\nKeep its subject as a reply to the main subject (\`Re: …\`), under 8 words, with no generic "following up" phrase.\nImprove the subject if it is vague, generic, or themed around the candidate's current industry instead of this company's industry — rewrite it as 3-8 calm, specific words about this company/person and the role being pursued. No clickbait, exclamation marks or emoji.`,
     "Return JSON with subject, body, followUpSubject and followUpBody. Leave coverLetter empty.",
     "",
-    `Recipient: ${recipientDisplayName} (${contact.position ?? "senior team member"})${companyNameForPrompt ? ` at ${companyNameForPrompt}` : ""}. Greeting: ${greetingLine}`,
+    `Recipient: ${recipientDisplayName} (${contact.position ?? "senior team member"})${companyNameForPrompt ? ` at ${companyNameForPrompt}` : ""}. Persona: ${polishPersona.label} (${polishPersona.source}). Greeting: ${greetingLine}`,
     `Current subject: ${input.subject}`,
     `Current body:\n${input.body}`,
     `Current follow-up subject: ${input.followUpSubject ?? ""}`,
@@ -2974,6 +3292,7 @@ export async function polishOutreachEmail(input: {
     mode: "polish",
     employerCities,
     firstName: usableFirstName,
+    persona: polishPersona.persona,
     maxBodyWords: customMayLengthen ? undefined : reviewMaxBodyWords,
     polishInstructions: customInstructions,
     current: {
@@ -2984,7 +3303,12 @@ export async function polishOutreachEmail(input: {
       followUpBody: draft.followUpBody?.trim() || (input.followUpBody ?? "")
     },
     sourceOfTruth: [
-      `Recipient: ${recipientDisplayName} (${contact.position ?? "senior team member"})${companyNameForPrompt ? ` at ${companyNameForPrompt}` : ""}. Greeting: ${greetingLine}`,
+      `Recipient: ${recipientDisplayName} (${contact.position ?? "senior team member"})${companyNameForPrompt ? ` at ${companyNameForPrompt}` : ""}. Persona: ${polishPersona.label} (${polishPersona.source}). Greeting: ${greetingLine}`,
+      `RECIPIENT PERSONA RULE (${polishPersona.label}): ${recipientPersonaGuidance(polishPersona.persona)}${
+        polishPersona.persona === "engineer"
+          ? " This recipient is a peer/IC engineer, NOT HR or a hiring manager: correct any hiring-manager assumption to a request for their perspective or a pointer to the right person."
+          : ""
+      }`,
       `ORIGINAL subject (preserve in substance unless the user requested a subject change): ${input.subject}`,
       `ORIGINAL body (preserve every fact, link line and the sign-off unless the user requested a change; wording/flow and the mandatory remote-work location correction may change):\n${input.body}`,
       `ORIGINAL follow-up subject: ${input.followUpSubject ?? ""}`,
@@ -3636,19 +3960,24 @@ export async function getCompanyOutreachDetail(userId: string, leadId: string) {
       : null;
 
   // Never send real email or phone data to a free account. The client hides
-  // these fields anyway, but this is the server-side guarantee.
-  const contacts = premium
-    ? lead.contacts
-    : lead.contacts.map((contact) => ({
-        ...contact,
-        email: null,
-        emailVerified: false,
-        emailSource: "locked",
-        phoneNumber: null,
-        confidence: null,
-        sourceData: null,
-        emailLocked: true
-      }));
+  // these fields anyway, but this is the server-side guarantee. Every contact
+  // also carries its title-detected persona so the UI can show who the email
+  // is being written for and let the user override it.
+  const contacts = lead.contacts.map((contact) => ({
+    ...(premium
+      ? contact
+      : {
+          ...contact,
+          email: null,
+          emailVerified: false,
+          emailSource: "locked",
+          phoneNumber: null,
+          confidence: null,
+          sourceData: null,
+          emailLocked: true
+        }),
+    recipientPersona: resolveRecipientPersona(contact.position, null)
+  }));
 
   const safeMessages = premium
     ? messages

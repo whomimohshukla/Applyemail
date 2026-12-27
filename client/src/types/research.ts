@@ -158,6 +158,7 @@ export type OutreachContact = {
   sourceProvider: string;
   sourceData?: Record<string, unknown> | null;
   emailLocked?: boolean;
+  recipientPersona?: import("../lib/recipient-personas.js").RecipientPersonaInfo;
   createdAt: string;
 };
 

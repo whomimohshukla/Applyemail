@@ -3,6 +3,9 @@ import { Glyph } from "../components/Glyph.js";
 import { BrandSelect } from "../components/BrandSelect.js";
 import { SendEmailDialog } from "../components/SendEmailDialog.js";
 import { SendingOverlay } from "../components/SendingOverlay.js";
+import { WritingOverlay, WritingSheet } from "../components/StreamingText.js";
+import { useWordStream } from "../hooks/useWordStream.js";
+import { RECIPIENT_PERSONA_OPTIONS, personaInfoFor } from "../lib/recipient-personas.js";
 import { toast } from "../lib/feedback.js";
 import { request, uploadFile } from "../lib/api.js";
 import { getEmailAccount } from "../lib/integrations-api.js";
@@ -115,6 +118,10 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
   const [result, setResult] = useState<QuickDraftResult | null>(null);
   const [draft, setDraft] = useState<EmailDraft | null>(null);
   const [showFollowUp, setShowFollowUp] = useState(false);
+  // Optional persona override; empty = auto-detect from the person's role.
+  const [recipientType, setRecipientType] = useState("");
+  // Word-by-word reveal when the generated or polished draft arrives.
+  const [draftReveal, setDraftReveal] = useState({ key: 0, active: false });
 
   const [polishing, setPolishing] = useState(false);
   const [tone, setTone] = useState<Tone>("warm");
@@ -183,6 +190,26 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
   }, []);
 
   const draftWords = useMemo(() => (draft ? wordCount(draft.body) : 0), [draft]);
+  const draftBodyStream = useWordStream(draft?.body ?? "", {
+    enabled: draftReveal.active && Boolean(draft),
+    resetKey: draftReveal.key,
+    msPerWord: 9,
+    minMsPerWord: 5,
+    maxDurationMs: 2400,
+    onComplete: () => setDraftReveal((current) => ({ ...current, active: false }))
+  });
+  const draftSubjectStream = useWordStream(draft?.subject ?? "", {
+    enabled: draftReveal.active && Boolean(draft) && !polishing,
+    resetKey: draftReveal.key,
+    msPerWord: 16,
+    minMsPerWord: 8,
+    maxDurationMs: 900
+  });
+  const quickPersona = personaInfoFor(
+    form?.personPosition ?? result?.contact.position ?? null,
+    recipientType,
+    result?.contact.recipientPersona
+  );
 
   // Auto-save: whatever is written here is persisted as this person's
   // server draft (debounced, flushed on Start over) so leaving/discarding
@@ -252,6 +279,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setPolishInstructions("");
     setNotice("");
     setShowFollowUp(false);
+    setDraftReveal((current) => ({ ...current, active: false }));
   }
 
   function clearAll() {
@@ -285,6 +313,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setPolishInstructions("");
     setNotice("");
     setShowFollowUp(false);
+    setDraftReveal((current) => ({ ...current, active: false }));
     setLastSent({ name, email });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -342,6 +371,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setDrafting(true);
     setError("");
     setNotice("");
+    setDraftReveal((current) => ({ ...current, active: false }));
     try {
       // A rewrite after fixing the recipient address should update the same
       // contact instead of creating a second one with the corrected email.
@@ -370,10 +400,12 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         postSummary: form.postSummary,
         postText,
         evidence: analysis?.evidence ?? [],
+        ...(recipientType ? { recipientType } : {}),
         modelId: modelId || undefined
       });
       setResult(created);
       setDraft(created.draft);
+      setDraftReveal((current) => ({ key: current.key + 1, active: true }));
       setPolishSnapshot(null);
       setPolishInstructions("");
       toast.success("Email ready to review.");
@@ -395,6 +427,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
     setPolishing(true);
     setError("");
     setNotice("");
+    setDraftReveal((current) => ({ ...current, active: false }));
     setPolishSnapshot(draft);
     const requestedChanges = polishInstructions.trim();
     try {
@@ -410,10 +443,12 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
             tone,
             length,
             instructions: requestedChanges || undefined,
+            ...(recipientType ? { recipientType } : {}),
             modelId: modelId || undefined
           })
         }
       );
+      setDraftReveal((current) => ({ key: current.key + 1, active: true }));
       setDraft((current) => current ? {
         ...current,
         subject: response.draft.subject,
@@ -715,6 +750,36 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                 </Field>
               </div>
 
+              <div className="mt-3 flex flex-wrap items-end justify-between gap-3 rounded-xl border border-[#d9ebe0] bg-[#f7fbf8] px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#4d7a64]">Writing for</p>
+                  <p className="mt-0.5 text-[12px] font-semibold text-neutral-900">
+                    {quickPersona.label}
+                    <span className="ml-2 text-[11px] font-normal text-neutral-500">
+                      {recipientType
+                        ? "you chose this"
+                        : quickPersona.source === "generic"
+                          ? "auto — add their role to tailor it"
+                          : "auto-detected from their role"}
+                    </span>
+                  </p>
+                </div>
+                <label className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-500">
+                  <span className="hidden sm:inline">Adjust role</span>
+                  <select
+                    aria-label="Who the email is written for"
+                    value={recipientType}
+                    onChange={(event) => setRecipientType(event.target.value)}
+                    className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-[11px] font-medium text-neutral-800 outline-none transition focus:border-[#26a665] focus:ring-2 focus:ring-[#26a665]/20"
+                  >
+                    <option value="">Auto — {quickPersona.label}</option>
+                    {RECIPIENT_PERSONA_OPTIONS.map((option) => (
+                      <option key={option.id} value={option.id}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
               <div className="mt-3">
                 <Field label="Recipient email" required hint="sending address">
                   <input
@@ -975,6 +1040,9 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                 <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-neutral-500 ring-1 ring-[#e3ded2]">
                   {draftWords} words
                 </span>
+                <span className="hidden rounded-full bg-[#e7f5ec] px-2.5 py-1 text-[10px] font-semibold text-[#1d7552] ring-1 ring-[#b1eecd] sm:inline-flex">
+                  {quickPersona.label}
+                </span>
               </div>
             </div>
 
@@ -998,22 +1066,49 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
               <input
                 id="quick-send-subject"
                 className="min-w-0 flex-1 border-0 bg-transparent px-1 py-2.5 text-[15px] font-medium text-neutral-900 outline-none placeholder:font-normal placeholder:text-neutral-300"
-                value={draft.subject}
+                value={draftReveal.active ? draftSubjectStream.displayed : draft.subject}
                 onChange={(event) => setDraft((current) => current ? { ...current, subject: event.target.value } : current)}
                 placeholder="Subject"
                 maxLength={200}
+                disabled={draftReveal.active}
+                aria-busy={draftReveal.active}
               />
             </div>
 
-            <div className="px-5 py-4 sm:px-6 sm:py-5">
+            <div className="relative px-5 py-4 sm:px-6 sm:py-5">
               <label htmlFor="quick-send-body" className="sr-only">Message</label>
               <textarea
                 id="quick-send-body"
                 ref={bodyRef}
-                value={draft.body}
+                value={draftReveal.active ? draftBodyStream.displayed : draft.body}
                 onChange={(event) => setDraft((current) => current ? { ...current, body: event.target.value } : current)}
                 className="block min-h-[420px] w-full resize-y overflow-y-auto border-0 bg-transparent p-0 text-[14.5px] leading-[1.85] text-neutral-800 outline-none focus:ring-0"
+                disabled={draftReveal.active}
+                aria-busy={draftReveal.active}
               />
+              {draftReveal.active && (
+                <p className="pointer-events-none absolute right-6 top-2 inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1d7552]" role="status" aria-live="polite">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#26a16e]" aria-hidden="true" />
+                  Writing word by word
+                </p>
+              )}
+              {polishing && (
+                <div className="absolute inset-0 z-10 grid place-items-center bg-white/85 p-4 backdrop-blur-[3px]">
+                  <WritingSheet
+                    className="w-full max-w-md"
+                    title="Polishing your email"
+                    subtitle={polishInstructions.trim()
+                      ? "Your requested changes are applied while facts, links and sign-off stay protected."
+                      : "Your facts, links and sign-off stay exactly as they are — only the wording improves."}
+                    lines={[
+                      "Reading your draft closely…",
+                      polishInstructions.trim() ? "Applying your requested changes…" : "Polishing tone, flow and clarity…",
+                      "Checking facts, links, length and sign-off…"
+                    ]}
+                    scribbleLines={5}
+                  />
+                </div>
+              )}
             </div>
 
             {showFollowUp && (
@@ -1051,7 +1146,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                   type="text"
                   value={polishInstructions}
                   onChange={(event) => setPolishInstructions(event.target.value)}
-                  disabled={polishing}
+                  disabled={polishing || draftReveal.active}
                   maxLength={1000}
                   placeholder="Optional — e.g. shorter intro, focus on backend work, softer ask"
                   className="field-input field-input-sm min-w-0 flex-1 !text-[12px]"
@@ -1087,7 +1182,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
                   type="button"
                   className="btn-ghost btn-sm"
                   onClick={() => void handlePolish()}
-                  disabled={polishing}
+                  disabled={polishing || draftReveal.active}
                 >
                   {polishing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
                   {polishing ? "Polishing…" : "Polish"}
@@ -1182,19 +1277,23 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
         footnote="Emails and phone numbers are copied exactly from the post — never guessed."
       />
 
-      <SendingOverlay
+      <WritingOverlay
         open={drafting}
         eyebrow="WRITING DRAFT"
-        icon={PenLine}
         title={form?.personName ? `Writing ${form.personName}'s email` : "Writing your email"}
-        subtitle={`Using the post and your resume${form?.companyName ? ` for ${form.companyName}` : ""}. This usually takes a few seconds.`}
+        subtitle={`Using the post and your resume${form?.companyName ? ` for ${form.companyName}` : ""} · writing for ${quickPersona.label}.`}
+        lines={[
+          "Reading the post and your resume…",
+          "Finding the strongest overlap and proof of work…",
+          `Writing a personal note for ${quickPersona.label}…`,
+          "Shaping the ask and your follow-up…"
+        ]}
         steps={[
           "Reading the post and your resume",
           "Finding the strongest overlap",
           "Writing a personal note",
           "Checking the details"
         ]}
-        stepIntervalMs={1500}
         footnote="Nothing sends yet — you'll review every word before the email leaves."
       />
 

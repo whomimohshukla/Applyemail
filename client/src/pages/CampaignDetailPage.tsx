@@ -19,6 +19,9 @@ import { FullscreenModal } from '../components/FullscreenModal.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
 import { SendEmailDialog } from '../components/SendEmailDialog.js';
 import { SendingOverlay } from '../components/SendingOverlay.js';
+import { WritingSheet } from '../components/StreamingText.js';
+import { useWordStream } from '../hooks/useWordStream.js';
+import { RECIPIENT_PERSONA_OPTIONS, personaInfoFor } from '../lib/recipient-personas.js';
 import {
   ArrowLeft,
   Clock,
@@ -136,6 +139,26 @@ export default function CampaignDetailPage({
   const lastSavedCampaignSig = useRef("");
   const [writingEmail, setWritingEmail] = useState(false);
   const [emailError, setEmailError] = useState('');
+  const [recipientPersonaOverride, setRecipientPersonaOverride] = useState('');
+  const [draftReveal, setDraftReveal] = useState({ key: 0, active: false });
+  const draftBodyStream = useWordStream(draftBody, {
+    enabled: draftReveal.active,
+    resetKey: draftReveal.key,
+    msPerWord: 9,
+    minMsPerWord: 5,
+    maxDurationMs: 2400,
+    onComplete: () => setDraftReveal((current) => ({ ...current, active: false }))
+  });
+  const draftSubjectStream = useWordStream(draftSubject, {
+    enabled: draftReveal.active,
+    resetKey: draftReveal.key,
+    msPerWord: 16,
+    minMsPerWord: 8,
+    maxDurationMs: 900
+  });
+  const recipientPersona = recipient
+    ? personaInfoFor(recipient.contact.position, recipientPersonaOverride, null)
+    : null;
 
   useEffect(() => {
     if (campaignId) void loadCampaign();
@@ -222,6 +245,8 @@ export default function CampaignDetailPage({
       (message?.metadata?.followUp as { body?: string } | null | undefined)?.body ??
         message?.followUps?.[0]?.body ??
         (campaign.followUpEnabled ? message?.metadata?.followUp?.body ?? '' : '');
+    setRecipientPersonaOverride('');
+    setDraftReveal((current) => ({ ...current, active: false }));
     setDraftSubject(initialSubject);
     setDraftBody(initialBody);
     setDraftFollowUp(initialFollowUp);
@@ -296,11 +321,18 @@ export default function CampaignDetailPage({
     if (!campaign || !recipient) return;
     setWritingEmail(true);
     setEmailError('');
+    setDraftReveal((current) => ({ ...current, active: false }));
     try {
-      const result = await generateRecipientMessage(campaign.id, recipient.contact.id);
+      const result = await generateRecipientMessage(
+        campaign.id,
+        recipient.contact.id,
+        undefined,
+        recipientPersonaOverride || undefined
+      );
       setDraftSubject(result.draft.subject);
       setDraftBody(result.draft.body);
       setDraftFollowUp(result.draft.followUpBody ?? '');
+      setDraftReveal((current) => ({ key: current.key + 1, active: true }));
       const refreshed = await getCampaign(campaign.id);
       setCampaign(refreshed.campaign);
       setStats(refreshed.stats);
@@ -689,10 +721,66 @@ export default function CampaignDetailPage({
       >
         {recipient && (
           <div className="grid gap-4">
+            {writingEmail ? (
+              <WritingSheet
+                title={`Writing an email for ${recipient.contact.fullName}`}
+                subtitle={`${recipientPersona?.label ?? 'General contact'}${company ? ` · ${company.name}` : ''} · tailored from the campaign and your resume.`}
+                lines={[
+                  'Reading the campaign and your resume…',
+                  `Tailoring the angle for ${recipient.contact.fullName} (${recipientPersona?.label ?? 'general contact'})…`,
+                  'Drafting the message and follow-up…',
+                  'Checking facts, links and sign-off…'
+                ]}
+                steps={[
+                  'Reading the campaign brief',
+                  'Matching the recipient’s role',
+                  'Writing the email',
+                  'Writing the follow-up'
+                ]}
+                scribbleLines={7}
+              />
+            ) : (
+            <>
             {emailError && (
               <div className="alert alert-error" role="alert">
                 {emailError}
               </div>
+            )}
+
+            {!writingEmail && recipientEditable && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d9ebe0] bg-[#f7fbf8] px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#4d7a64]">Writing for</p>
+                  <p className="mt-0.5 text-xs font-semibold text-neutral-900">
+                    {recipientPersona?.label}
+                    <span className="ml-2 font-normal text-neutral-500">
+                      {recipientPersonaOverride ? 'you chose this' : recipientPersona?.source === 'generic' ? 'balanced email' : 'auto-detected from their title'}
+                    </span>
+                  </p>
+                </div>
+                <label className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-500">
+                  <span className="hidden sm:inline">Adjust role</span>
+                  <select
+                    aria-label="Recipient type the email is written for"
+                    value={recipientPersonaOverride}
+                    disabled={writingEmail || savingEmail}
+                    onChange={(event) => setRecipientPersonaOverride(event.target.value)}
+                    className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-[11px] font-medium text-neutral-800 outline-none transition focus:border-[#26a665] focus:ring-2 focus:ring-[#26a665]/20 disabled:opacity-50"
+                  >
+                    <option value="">Auto — {recipientPersona?.label}</option>
+                    {RECIPIENT_PERSONA_OPTIONS.map((option) => (
+                      <option key={option.id} value={option.id}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+
+            {draftReveal.active && !writingEmail && (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1d7552]" role="status" aria-live="polite">
+                <span className="size-1.5 animate-pulse rounded-full bg-[#26a16e]" aria-hidden="true" />
+                Writing the email word by word…
+              </p>
             )}
 
             {recipientEditable && emailsOf(recipient.contact).length > 1 && (
@@ -731,9 +819,10 @@ export default function CampaignDetailPage({
                 <input
                   id="recipient-subject"
                   className="field-input"
-                  value={draftSubject}
+                  value={draftReveal.active ? draftSubjectStream.displayed : draftSubject}
                   onChange={(event) => setDraftSubject(event.target.value)}
                   maxLength={200}
+                  disabled={draftReveal.active}
                 />
               ) : (
                 <p className="rounded-xl border border-neutral-200 bg-[#fcf9f4] px-3.5 py-2.5 text-sm font-semibold text-neutral-900">
@@ -755,9 +844,11 @@ export default function CampaignDetailPage({
                 <textarea
                   id="recipient-body"
                   className="min-h-72 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 text-sm leading-6 text-neutral-800 outline-none transition focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
-                  value={draftBody}
+                  value={draftReveal.active ? draftBodyStream.displayed : draftBody}
                   onChange={(event) => setDraftBody(event.target.value)}
                   maxLength={12000}
+                  disabled={draftReveal.active}
+                  aria-busy={draftReveal.active}
                 />
               ) : (
                 <div className="whitespace-pre-wrap break-words rounded-xl border border-neutral-200 bg-[#fcf9f4] p-4 text-sm leading-7 text-neutral-800 [overflow-wrap:anywhere]">
@@ -796,6 +887,8 @@ export default function CampaignDetailPage({
                   <p className="mt-2 whitespace-pre-wrap text-neutral-700">{recipientFollowUp.body}</p>
                 )}
               </div>
+            )}
+            </>
             )}
           </div>
         )}

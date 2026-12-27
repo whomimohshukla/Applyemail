@@ -34,6 +34,9 @@ import { BrandCheckbox, BrandSwitch } from "../components/BrandControls.js";
 import { BrandSelect } from "../components/BrandSelect.js";
 import { GmailIcon } from "../components/Icons.js";
 import { PromptEditor } from "../components/PromptEditor.js";
+import { WritingSheet } from "../components/StreamingText.js";
+import { useWordStream } from "../hooks/useWordStream.js";
+import { RECIPIENT_PERSONA_OPTIONS, personaInfoFor } from "../lib/recipient-personas.js";
 import type { ResumeRecord } from "../types/research.js";
 import type { User as AppUser } from "../types/user.js";
 
@@ -134,6 +137,8 @@ export default function CampaignCreatePage({
   const [primarySavingId, setPrimarySavingId] = useState("");
   const [generating, setGenerating] = useState(false);
   const [generationNote, setGenerationNote] = useState("");
+  const [recipientPersonaOverride, setRecipientPersonaOverride] = useState("");
+  const [templateReveal, setTemplateReveal] = useState({ key: 0, active: false });
   const [gmailConnected, setGmailConnected] = useState(false);
   const [gmailAddress, setGmailAddress] = useState("");
   const [user, setUser] = useState<AppUser | null>(null);
@@ -147,6 +152,21 @@ export default function CampaignCreatePage({
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const autoKey = useRef("");
   const autoValues = useRef({ subject: "", body: "" });
+  const subjectStream = useWordStream(subject, {
+    enabled: templateReveal.active,
+    resetKey: templateReveal.key,
+    msPerWord: 16,
+    minMsPerWord: 8,
+    maxDurationMs: 900
+  });
+  const templateBodyStream = useWordStream(templateBody, {
+    enabled: templateReveal.active,
+    resetKey: templateReveal.key,
+    msPerWord: 8,
+    minMsPerWord: 4,
+    maxDurationMs: 2400,
+    onComplete: () => setTemplateReveal((current) => ({ ...current, active: false }))
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -217,6 +237,9 @@ export default function CampaignCreatePage({
     [contacts, selectedContactIds, selectedCompanyId]
   );
   const primary = selectedContacts[0] ?? null;
+  const templatePersona = primary
+    ? personaInfoFor(primary.position ?? null, recipientPersonaOverride, null)
+    : null;
   const companyName = selectedCompany?.name ?? "";
   const companyWebsite = selectedCompany?.website ?? null;
 
@@ -424,13 +447,16 @@ export default function CampaignCreatePage({
     }
 
     setGenerating(true);
+    setTemplateReveal((current) => ({ ...current, active: false }));
     try {
       const result = await generateCampaignTemplate({
         leadId: selectedCompanyId,
-        contactId: primary.id
+        contactId: primary.id,
+        ...(recipientPersonaOverride ? { recipientType: recipientPersonaOverride } : {})
       });
       setSubject(result.draft.subject);
       setTemplateBody(result.draft.body);
+      setTemplateReveal((current) => ({ key: current.key + 1, active: true }));
       if (result.draft.followUpBody?.trim()) {
         setFollowUpTemplate(result.draft.followUpBody);
         setFollowUpEnabled(true);
@@ -516,12 +542,13 @@ export default function CampaignCreatePage({
   if (loading) {
     return (
       <main className="workspace-ui app-aurora min-h-screen pb-24 text-neutral-900 sm:pb-0">
-        <div className="mx-auto grid max-w-6xl gap-4 px-4 py-10 sm:px-6">
-          <div className="h-8 w-56 animate-pulse rounded-lg bg-neutral-200" />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="h-96 animate-pulse rounded-2xl border border-neutral-200 bg-white" />
-            <div className="h-96 animate-pulse rounded-2xl border border-neutral-200 bg-white" />
-          </div>
+        <div className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
+          <WritingSheet
+            title="Setting up your campaign builder"
+            subtitle="Loading your contacts, Gmail connection and resume."
+            lines={["Reading your saved contacts…", "Checking your Gmail connection…", "Loading your resume and profile…"]}
+            scribbleLines={7}
+          />
         </div>
       </main>
     );
@@ -887,6 +914,68 @@ export default function CampaignCreatePage({
                 </div>
               </div>
 
+              {!isBulk && primary && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d9ebe0] bg-[#f7fbf8] px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#4d7a64]">Writing for</p>
+                    <p className="mt-0.5 text-[12px] font-semibold text-neutral-900">
+                      {templatePersona?.label}
+                      <span className="ml-2 text-[11px] font-normal text-neutral-500">
+                        {recipientPersonaOverride
+                          ? "you chose this"
+                          : templatePersona?.source === "generic"
+                            ? "balanced email"
+                            : "auto-detected from their title"}
+                      </span>
+                    </p>
+                  </div>
+                  <label className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-500">
+                    <span className="hidden sm:inline">Adjust role</span>
+                    <select
+                      aria-label="Recipient type the email is written for"
+                      value={recipientPersonaOverride}
+                      disabled={generating}
+                      onChange={(event) => setRecipientPersonaOverride(event.target.value)}
+                      className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-[11px] font-medium text-neutral-800 outline-none transition focus:border-[#26a665] focus:ring-2 focus:ring-[#26a665]/20 disabled:opacity-50"
+                    >
+                      <option value="">Auto — {templatePersona?.label}</option>
+                      {RECIPIENT_PERSONA_OPTIONS.map((option) => (
+                        <option key={option.id} value={option.id}>{option.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              {generating && (
+                <div className="mt-3">
+                  <WritingSheet
+                    title="Writing your campaign email"
+                    subtitle={`For ${primary ? `${primary.fullName}${companyName ? ` at ${companyName}` : ""}` : "your first recipient"} · ${templatePersona?.label ?? "general contact"}`}
+                    lines={[
+                      "Reading the company and your resume…",
+                      `Tailoring the angle for ${primary?.fullName.split(/\s+/)[0] ?? "the recipient"} (${templatePersona?.label ?? "general contact"})…`,
+                      "Drafting the message and follow-up…",
+                      "Turning their name into reusable variables…"
+                    ]}
+                    steps={[
+                      "Reading the company and resume",
+                      "Matching the recipient's role",
+                      "Writing the message",
+                      "Adding the follow-up"
+                    ]}
+                    scribbleLines={7}
+                  />
+                </div>
+              )}
+
+              {templateReveal.active && !generating && (
+                <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1d7552]" role="status" aria-live="polite">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#26a16e]" aria-hidden="true" />
+                  Writing your campaign email word by word…
+                </p>
+              )}
+
               {generationNote && (
                 <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#b1eecd] bg-[#f3f7ef] px-3 py-2 text-[11px] leading-5 text-[#197740]">
                   <Glyph icon={Sparkles} size={13} className="mt-0.5 shrink-0" />
@@ -921,10 +1010,11 @@ export default function CampaignCreatePage({
                 <input
                   ref={subjectRef}
                   className="field-input"
-                  value={subject}
+                  value={templateReveal.active ? subjectStream.displayed : subject}
                   onChange={(event) => setSubject(event.target.value)}
                   placeholder="Quick question about {{companyName}}"
                   maxLength={200}
+                  disabled={generating || templateReveal.active}
                 />
               </label>
 
@@ -943,10 +1033,12 @@ export default function CampaignCreatePage({
                   ref={bodyRef}
                   aria-label="Email body"
                   className="min-h-64 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3.5 text-sm leading-6 text-neutral-800 outline-none transition [field-sizing:content] focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
-                  value={templateBody}
+                  value={templateReveal.active ? templateBodyStream.displayed : templateBody}
                   onChange={(event) => setTemplateBody(event.target.value)}
                   placeholder="Hi {{firstName}}, …"
                   maxLength={12000}
+                  disabled={generating || templateReveal.active}
+                  aria-busy={templateReveal.active}
                 />
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] text-neutral-400">
@@ -1026,6 +1118,7 @@ export default function CampaignCreatePage({
                     className="min-h-24 w-full rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-5 outline-none focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
                     value={followUpTemplate}
                     onChange={(event) => setFollowUpTemplate(event.target.value)}
+                    disabled={generating}
                     placeholder={"Hi {{firstName}},\n\nJust checking you saw my note — no rush at all. Is there anything else I can do on my end?\n\nBest,\n{{myName}}"}
                     maxLength={4000}
                   />

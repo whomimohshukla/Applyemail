@@ -47,6 +47,7 @@ export type QuickDraftRequest = {
   postSummary?: string;
   postText?: string;
   evidence?: QuickPostEvidence[];
+  recipientType?: string;
   modelId?: string;
 };
 
@@ -68,6 +69,7 @@ export type QuickDraftResult = {
     email: string | null;
     linkedinUrl: string | null;
     phoneNumber: string | null;
+    recipientPersona?: import("./recipient-personas.js").RecipientPersonaInfo;
   };
   draft: EmailDraft;
   modelId: string;

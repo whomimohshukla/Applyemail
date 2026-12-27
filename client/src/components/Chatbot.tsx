@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Send, X } from "lucide-react";
 import { LogoMark } from "./Logo.js";
 import { Glyph } from "./Glyph.js";
+import { StreamingStatus, StreamingText } from "./StreamingText.js";
 
 type Tab = "demo" | "chat";
 
@@ -215,6 +216,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
+  const [streamingId, setStreamingId] = useState<number | null>(null);
   const [unread, setUnread] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -263,7 +265,13 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
     const nextMessages: Message[] = [...messages, { id, from: "user", text: value }];
     setMessages(nextMessages);
     setInput("");
+    setStreamingId(null);
     setTyping(true);
+    const appendReply = (reply: string) => {
+      const replyId = nextId.current++;
+      setStreamingId(replyId);
+      setMessages((current) => [...current, { id: replyId, from: "bot", text: reply }]);
+    };
     try {
       const response = await fetch("/api/v1/assistant/chat", {
         method: "POST",
@@ -278,10 +286,10 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
       });
       const data = await response.json().catch(() => null) as { reply?: string } | null;
       if (!response.ok || !data?.reply) throw new Error("offline");
-      setMessages((current) => [...current, { id: nextId.current++, from: "bot", text: data.reply! }]);
+      appendReply(data.reply);
     } catch {
       // Keep the guide useful even when the AI endpoint is unreachable.
-      setMessages((current) => [...current, { id: nextId.current++, from: "bot", text: answerFor(value) }]);
+      appendReply(answerFor(value));
     } finally {
       setTyping(false);
     }
@@ -390,12 +398,27 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
               <div ref={scrollRef} aria-live="polite" className="flex min-h-[180px] flex-1 flex-col gap-2.5 overflow-y-auto p-3.5">
                 {messages.map((message) => (
                   <div key={message.id} className={`chat-bubble ${message.from === "bot" ? "chat-bubble-bot" : "chat-bubble-user"}`}>
-                    {message.text}
+                    {message.from === "bot" && message.id === streamingId ? (
+                      <StreamingText
+                        text={message.text}
+                        active
+                        msPerWord={22}
+                        maxDurationMs={3600}
+                        onComplete={() => {
+                          setStreamingId(null);
+                          scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+                        }}
+                      />
+                    ) : message.text}
                   </div>
                 ))}
                 {typing && (
                   <div className="chat-bubble chat-bubble-bot">
-                    <span className="chat-typing"><span /><span /><span /></span>
+                    <StreamingStatus
+                      lines={["Reading your question…", "Checking the ApplyEmail flow…", "Writing a clear answer…"]}
+                      intervalMs={1400}
+                      className="text-[12px] leading-5 text-neutral-600"
+                    />
                   </div>
                 )}
               </div>

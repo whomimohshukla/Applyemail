@@ -47,10 +47,12 @@ const campaignTemplateSchema = z.object({
   leadId: z.string().trim().min(1).max(64),
   contactId: z.string().trim().min(1).max(64),
   modelId: z.string().trim().min(1).max(120).optional(),
+  recipientType: z.string().trim().max(60).optional().default(""),
 }).strict();
 
 const recipientDraftSchema = z.object({
   modelId: z.string().trim().min(1).max(120).optional(),
+  recipientType: z.string().trim().max(60).optional().default(""),
 }).strict();
 
 const recipientMessageSchema = z.object({
@@ -565,7 +567,8 @@ export const generateCampaignRecipient: RequestHandler = async (req, res, next) 
       userId,
       campaignId: String(req.params.campaignId),
       contactId: String(req.params.contactId),
-      modelId: body.modelId
+      modelId: body.modelId,
+      recipientType: body.recipientType || undefined
     });
     res.json(result);
   } catch (error) {

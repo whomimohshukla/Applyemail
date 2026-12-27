@@ -14,7 +14,7 @@ import {
   registrableDomain,
   verifyCompanyWebsite
 } from "./website-verify.service.js";
-import { generateOutreachEmail, recipientFirstName, resolveEmailModelId, resolveOutreachModelId } from "./outreach.service.js";
+import { generateOutreachEmail, recipientFirstName, resolveEmailModelId, resolveOutreachModelId, resolveRecipientPersona } from "./outreach.service.js";
 
 /**
  * Quick send: the user pastes the text of a job post, a LinkedIn post or a
@@ -100,6 +100,8 @@ export type QuickDraftInput = {
   postSummary?: string;
   postText?: string;
   evidence?: QuickPostEvidence[];
+  /** Optional persona override; auto-detected from the person's title when empty. */
+  recipientType?: string;
   modelId?: string;
 };
 
@@ -693,6 +695,7 @@ export async function createQuickOutreachDraft(input: QuickDraftInput) {
     input.postText?.trim() ? `Original post (use only its stated facts):\n${input.postText.trim().slice(0, 2_500)}` : ""
   ].filter(Boolean).join("\n");
 
+  const recipientPersona = resolveRecipientPersona(contact.position, input.recipientType);
   const draft = await generateOutreachEmail({
     userId: input.userId,
     leadId: lead.id,
@@ -700,6 +703,7 @@ export async function createQuickOutreachDraft(input: QuickDraftInput) {
     modelId,
     intent,
     sourceNote: input.postText?.trim().slice(0, 3_000) || undefined,
+    recipientType: input.recipientType || undefined,
     style: hiringPost ? "quick-hiring" : "quick"
   });
 
@@ -720,7 +724,8 @@ export async function createQuickOutreachDraft(input: QuickDraftInput) {
       position: contact.position,
       email: contact.email,
       linkedinUrl: contact.linkedinUrl,
-      phoneNumber: contact.phoneNumber
+      phoneNumber: contact.phoneNumber,
+      recipientPersona
     },
     draft,
     modelId

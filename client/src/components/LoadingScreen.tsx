@@ -1,4 +1,5 @@
 import { LogoMark, Wordmark } from "./Logo.js";
+import { StreamingText } from "./StreamingText.js";
 
 /**
  * Full-page brand loader used while the app boots or a route chunk loads.
@@ -39,7 +40,7 @@ export function LoadingScreen({
         </div>
 
         <p className="mt-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#163a2a]">
-          {caption}
+          <StreamingText text={caption} active msPerWord={42} maxDurationMs={1400} />
         </p>
 
         <div className="mt-6 h-1.5 w-44 overflow-hidden rounded-full bg-[#e6dfd2]">

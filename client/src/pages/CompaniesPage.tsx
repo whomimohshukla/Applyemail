@@ -7,6 +7,9 @@ import { BrandSelect } from "../components/BrandSelect.js";
 import { PersonModal, type ContactOutDetails } from "../components/PersonModal.js";
 import { SendEmailDialog } from "../components/SendEmailDialog.js";
 import { SendingOverlay } from "../components/SendingOverlay.js";
+import { WritingSheet } from "../components/StreamingText.js";
+import { useWordStream } from "../hooks/useWordStream.js";
+import { RECIPIENT_PERSONA_OPTIONS, personaInfoFor } from "../lib/recipient-personas.js";
 import { emailsOf, otherEmailsOf } from "../lib/contact-emails.js";
 import {
   apolloCompanySearchUrl,
@@ -433,6 +436,14 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   const [draftStage, setDraftStage] = useState(0);
   const [polishStage, setPolishStage] = useState(0);
   const [findingStage, setFindingStage] = useState(0);
+  // Role/persona the email is being written for. Empty = auto-detect from
+  // the recipient's actual title (server-side detection is the source of truth).
+  const [recipientPersonaOverride, setRecipientPersonaOverride] = useState("");
+  // Word-by-word reveal when a fresh draft or polish arrives so the email
+  // visibly writes itself into the editor instead of popping in.
+  const [draftRevealKey, setDraftRevealKey] = useState(0);
+  const [draftRevealing, setDraftRevealing] = useState(false);
+  const [polishRevealing, setPolishRevealing] = useState(false);
   const [copiedField, setCopiedField] = useState("");
   const [contactOutKey, setContactOutKey] = useState("");
   const [savingContactOutKey, setSavingContactOutKey] = useState(false);
@@ -688,6 +699,29 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   }
 
   const selectedContact = detail?.contacts.find((contact) => contact.id === selectedContactId) ?? null;
+
+  // Stream the body/subject word-by-word while a fresh draft arrives.
+  const bodyStream = useWordStream(draft?.body ?? "", {
+    enabled: draftRevealing,
+    resetKey: draftRevealKey,
+    msPerWord: 8,
+    minMsPerWord: 5,
+    maxDurationMs: 2000,
+    onComplete: () => {
+      setDraftRevealing(false);
+      setPolishRevealing(false);
+    }
+  });
+  const subjectStream = useWordStream(draft?.subject ?? "", {
+    enabled: draftRevealing && !polishing,
+    resetKey: draftRevealKey,
+    msPerWord: 14,
+    minMsPerWord: 8,
+    maxDurationMs: 800
+  });
+  const selectedPersona = selectedContact
+    ? personaInfoFor(selectedContact.position, recipientPersonaOverride, selectedContact.recipientPersona)
+    : null;
   const contactSourceData = getContactSourceData(selectedContact);
   const contactOutSource = contactSourceData?.contactOut ?? null;
 
@@ -803,6 +837,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setPolishError("");
     setPolishNotice("");
     setPolishSnapshot(null);
+    setPolishRevealing(false);
     setPolishInstructions(""); setDraftContext("");
     setSendNotice("");
     try {
@@ -810,11 +845,18 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         `/research/leads/${encodeURIComponent(selectedLeadId)}/contacts/${encodeURIComponent(contact.id)}/draft`,
         {
           method: "POST",
-          body: JSON.stringify({ contactId: contact.id, modelId: detail?.modelId ?? undefined, ...(introContext ? { context: introContext } : {}) })
+          body: JSON.stringify({
+            contactId: contact.id,
+            modelId: detail?.modelId ?? undefined,
+            ...(introContext ? { context: introContext } : {}),
+            ...(recipientPersonaOverride ? { recipientType: recipientPersonaOverride } : {})
+          })
         }
       );
       if (draftRequest.current === requestId) {
         setDraft(result.draft);
+        setDraftRevealKey((key) => key + 1);
+        setDraftRevealing(true);
         // When the user chose "Send email" (or just found the address),
         // hand the finished draft straight to the Review & send step so the
         // Send email action is visible instead of leaving them on the
@@ -950,6 +992,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setPolishNotice("");
     setComposerError("");
     setFollowUpOpen(false);
+    setRecipientPersonaOverride("");
+    setDraftRevealing(false);
+    setPolishRevealing(false);
   }
 
   function selectContact(contact: OutreachContact, options: { scroll?: boolean } = {}) {
@@ -973,6 +1018,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     setPolishNotice("");
     setFollowUpOpen(false);
     setDraftView("edit");
+    setRecipientPersonaOverride("");
+    setDraftRevealing(false);
+    setPolishRevealing(false);
     // Reopening a person (Open draft / Send email / return from Gmail OAuth)
     // always starts from the full saved address list so a stale selection
     // can never leave the Send email action disabled.
@@ -1049,11 +1097,15 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             tone: polishTone,
             length: polishLength,
             instructions: requestedChanges || undefined,
-            modelId: detail?.modelId ?? undefined
+            modelId: detail?.modelId ?? undefined,
+            ...(recipientPersonaOverride ? { recipientType: recipientPersonaOverride } : {})
           })
         }
       );
       setPolishSnapshot(snapshot);
+      setDraftRevealKey((key) => key + 1);
+      setDraftRevealing(true);
+      setPolishRevealing(true);
       setDraft((current) => current ? {
         ...current,
         subject: result.draft.subject,
@@ -1080,6 +1132,8 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
   function undoPolish() {
     if (!polishSnapshot) return;
+    setDraftRevealKey((key) => key + 1);
+    setDraftRevealing(true);
     setDraft(polishSnapshot);
     setPolishSnapshot(null);
     setPolishNotice("Restored your pre-polish version.");
@@ -2810,39 +2864,24 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                           {composerStep === 2 && (
                             <div className="grid flex-1 content-start gap-3" aria-label="Step 2: draft and polish">
                               {drafting ? (
-                                <div className="surface-shimmer rounded-2xl border border-[#b1eecd] bg-[#f4f8f0] p-5" role="status" aria-live="polite">
-                                  <div className="flex items-center gap-3">
-                                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#26a16e] text-white">
-                                      <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                                    </span>
-                                    <div>
-                                      <p className="text-sm font-semibold text-neutral-900">Writing a personalized email for {selectedContact.firstName}</p>
-                                      <p className="text-xs text-neutral-500">This usually takes 10–20 seconds. Your resume does the talking.</p>
-                                    </div>
-                                  </div>
-                                  <ol className="mt-4 grid gap-2">
-                                    {[
-                                      "Reading your resume",
-                                      `Researching ${detail.lead.name}`,
-                                      `Writing for ${selectedContact.firstName}'s role`,
-                                      "Adding your follow-up"
-                                    ].map((label, index) => (
-                                      <li key={label} className={`flex items-center gap-2.5 text-xs font-medium transition ${index < draftStage ? "text-[#1d7552]" : index === draftStage ? "text-neutral-900" : "text-neutral-400"}`}>
-                                        <span className={`grid size-5 shrink-0 place-items-center rounded-full ${index < draftStage ? "bg-[#26a16e] text-white" : index === draftStage ? "border-2 border-[#26a665] border-t-transparent animate-spin" : "border border-neutral-300"}`}>
-                                          {index < draftStage && <Glyph icon={Check} size={11} strokeWidth={3} />}
-                                        </span>
-                                        {label}
-                                      </li>
-                                    ))}
-                                  </ol>
-                                  <div className="mt-4 grid gap-2" aria-hidden="true">
-                                    <div className="h-9 animate-pulse rounded-lg bg-white" />
-                                    <div className="h-3 w-11/12 animate-pulse rounded bg-white" />
-                                    <div className="h-3 w-full animate-pulse rounded bg-white" />
-                                    <div className="h-3 w-9/12 animate-pulse rounded bg-white" />
-                                    <div className="h-3 w-10/12 animate-pulse rounded bg-white" />
-                                  </div>
-                                </div>
+                                <WritingSheet
+                                  title={`Writing a personalized email for ${selectedContact.firstName}`}
+                                  subtitle={`${selectedPersona?.label ?? "Detected role"} · from your resume and ${detail.lead.name}'s research`}
+                                  lines={[
+                                    "Reading your resume and strongest proof of work…",
+                                    `Researching ${detail.lead.name} and the team…`,
+                                    `Writing for ${selectedContact.firstName} as ${selectedPersona?.label ?? "a general contact"}…`,
+                                    "Shaping the ask and drafting your follow-up…"
+                                  ]}
+                                  steps={[
+                                    "Reading your resume",
+                                    `Researching ${detail.lead.name}`,
+                                    `Writing for ${selectedContact.firstName}'s role`,
+                                    "Adding your follow-up"
+                                  ]}
+                                  activeStep={draftStage}
+                                  scribbleLines={7}
+                                />
                               ) : !composerHasEmail ? (
                                 <div className="rounded-2xl border border-dashed border-neutral-300 bg-[#fffdfa] px-5 py-10 text-center">
                                   <p className="text-sm font-semibold text-neutral-800">An email address comes first</p>
@@ -2861,6 +2900,49 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                 </div>
                               ) : (
                                 <>
+                                  {/* Who this email is written for */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d9ebe0] bg-[#f7fbf8] px-3.5 py-2.5">
+                                    <div className="min-w-0">
+                                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#4d7a64]">Writing for</p>
+                                      <p className="mt-0.5 text-xs font-semibold text-neutral-900">
+                                        {selectedPersona?.label}
+                                        <span className="ml-2 font-normal text-neutral-500">
+                                          {recipientPersonaOverride
+                                            ? "you chose this"
+                                            : selectedPersona?.source === "generic"
+                                              ? "no clear title — balanced email"
+                                              : "auto-detected from their title"}
+                                        </span>
+                                      </p>
+                                    </div>
+                                    <label className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-500">
+                                      <span className="hidden sm:inline">Adjust role</span>
+                                      <select
+                                        aria-label="Recipient type the email is written for"
+                                        value={recipientPersonaOverride}
+                                        disabled={polishing || drafting}
+                                        onChange={(event) => setRecipientPersonaOverride(event.target.value)}
+                                        className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-[11px] font-medium text-neutral-800 outline-none transition focus:border-[#26a665] focus:ring-2 focus:ring-[#26a665]/20 disabled:opacity-50"
+                                      >
+                                        <option value="">Auto — {selectedContact.recipientPersona?.label ?? personaInfoFor(selectedContact.position, "", null).label}</option>
+                                        {RECIPIENT_PERSONA_OPTIONS.map((option) => (
+                                          <option key={option.id} value={option.id}>{option.label}</option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                  </div>
+                                  {recipientPersonaOverride && recipientPersonaOverride !== (selectedContact.recipientPersona?.persona ?? personaInfoFor(selectedContact.position, "", null).persona) && (
+                                    <p className="rounded-xl border border-[#f0d9a8] bg-[#fff8e8] px-3 py-2 text-[11px] leading-5 text-[#7a5410]">
+                                      Re-write or polish the draft below to apply the “{selectedPersona?.label}” angle.
+                                    </p>
+                                  )}
+                                  {draftRevealing && (
+                                    <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1d7552]" role="status" aria-live="polite">
+                                      <span className="size-1.5 animate-pulse rounded-full bg-[#26a16e]" aria-hidden="true" />
+                                      Writing your draft word by word…
+                                    </p>
+                                  )}
+
                                   {/* Toolbar */}
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="inline-flex rounded-full border border-neutral-200 bg-[#f0ece3] p-1" role="tablist" aria-label="Editor view">
@@ -2919,7 +3001,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                           <p className="flex min-w-0 gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">To</span><span className="min-w-0 flex-1 break-all font-medium text-neutral-800">{selectedSendEmails.join(" · ") || selectedContact.email}</span></p>
                                           <p className="flex min-w-0 gap-2"><span className="w-12 shrink-0 font-semibold text-neutral-400">Subject</span><span className="min-w-0 flex-1 break-words font-semibold text-neutral-900">{draft.subject || "—"}</span></p>
                                         </div>
-                                        <p className="max-h-96 overflow-y-auto whitespace-pre-wrap px-4 py-3.5 text-sm leading-6 text-neutral-800">{draft.body}</p>
+                                        <p className="max-h-96 overflow-y-auto whitespace-pre-wrap px-4 py-3.5 text-sm leading-6 text-neutral-800">
+                                          {bodyStream.displayed}
+                                          {draftRevealing && <span className="stream-caret" aria-hidden="true" />}
+                                        </p>
                                         <p className="flex flex-wrap items-center gap-1.5 border-t border-neutral-100 bg-[#fcf9f4] px-4 py-2 text-[10px] text-neutral-500">
                                           <Glyph icon={Paperclip} size={11} /> Resume attached automatically
                                         </p>
@@ -2934,11 +3019,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                           <input
                                             id="composer-subject"
                                             className="w-full border-0 bg-transparent px-4 py-2.5 text-sm font-medium text-neutral-900 outline-none placeholder:text-neutral-400"
-                                            value={draft.subject}
+                                            value={draftRevealing ? subjectStream.displayed : draft.subject}
                                             onChange={(event) => setDraft({ ...draft, subject: event.target.value })}
                                             maxLength={200}
                                             placeholder="Subject line"
-                                            disabled={polishing}
+                                            disabled={polishing || draftRevealing}
                                           />
                                         </div>
                                         <div className="rounded-2xl border border-neutral-200 bg-white shadow-sm transition focus-within:border-[#26a665] focus-within:ring-4 focus-within:ring-[#26a665]/15">
@@ -2949,41 +3034,32 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                                           <textarea
                                             id="composer-body"
                                             className="min-h-56 w-full resize-y border-0 bg-transparent px-4 py-3 text-sm leading-6 text-neutral-800 outline-none [field-sizing:content]"
-                                            value={draft.body}
+                                            value={draftRevealing ? bodyStream.displayed : draft.body}
                                             onChange={(event) => setDraft({ ...draft, body: event.target.value })}
                                             maxLength={10000}
                                             placeholder="Write your message"
-                                            disabled={polishing}
+                                            disabled={polishing || draftRevealing}
+                                            aria-busy={draftRevealing}
                                           />
                                         </div>
                                       </div>
                                     )}
 
-                                    {polishing && (
-                                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/80 p-6 text-center backdrop-blur-[2px]" role="status" aria-live="polite">
-                                        <span className="grid size-12 place-items-center rounded-2xl bg-[#26a16e] text-white shadow-lg">
-                                          <Glyph icon={Wand2} size={20} />
-                                        </span>
-                                        <div className="w-full max-w-xs">
-                                          <div className="workspace-progress h-1.5 rounded-full" aria-hidden="true" />
-                                        </div>
-                                        <p className="text-sm font-semibold text-neutral-900">
-                                          {[
-                                            "Reading your draft…",
-                                            polishInstructions.trim() ? "Applying your requested changes…" : "Polishing tone & flow…",
-                                            "Reviewing facts, location & length…"
-                                          ][polishStage]}
-                                        </p>
-                                        <p className="max-w-xs text-xs leading-5 text-neutral-500">
-                                          {polishInstructions.trim()
+                                    {(polishing || polishRevealing) && (
+                                      <div className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto rounded-2xl bg-white/85 p-4 backdrop-blur-[3px]">
+                                        <WritingSheet
+                                          className="w-full max-w-md"
+                                          title={polishing ? "Polishing your email" : "Writing the polished draft"}
+                                          subtitle={polishInstructions.trim()
                                             ? "Your requested changes are applied while facts, links and sign-off stay protected."
                                             : "Your facts, links and sign-off stay exactly as they are — only the wording improves."}
-                                        </p>
-                                        <span className="inline-flex items-center gap-1" aria-hidden="true">
-                                          {[0, 1, 2].map((dot) => (
-                                            <span key={dot} className="size-1.5 animate-bounce rounded-full bg-[#26a16e]" style={{ animationDelay: `${dot * 150}ms` }} />
-                                          ))}
-                                        </span>
+                                          lines={[
+                                            "Reading your draft closely…",
+                                            polishInstructions.trim() ? "Applying your requested changes…" : "Polishing tone, flow and clarity…",
+                                            "Checking facts, links, length and sign-off…"
+                                          ]}
+                                          scribbleLines={6}
+                                        />
                                       </div>
                                     )}
                                   </div>

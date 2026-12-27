@@ -645,6 +645,7 @@ export async function generateCampaignTemplate(input: {
   leadId: string;
   contactId: string;
   modelId?: string | null;
+  recipientType?: string | null;
 }) {
   const [lead, contact] = await Promise.all([
     prisma.companyLead.findFirst({
@@ -664,7 +665,8 @@ export async function generateCampaignTemplate(input: {
     userId: input.userId,
     leadId: input.leadId,
     contactId: input.contactId,
-    modelId
+    modelId,
+    recipientType: input.recipientType || undefined
   });
 
   const firstName = contact.firstName?.trim() || contact.fullName.trim().split(/\s+/)[0] || "";
@@ -756,6 +758,7 @@ export async function generateRecipientDraft(input: {
   campaignId: string;
   contactId: string;
   modelId?: string | null;
+  recipientType?: string | null;
 }) {
   const campaignContact = await prisma.campaignContact.findFirst({
     where: {
@@ -780,7 +783,8 @@ export async function generateRecipientDraft(input: {
     userId: input.userId,
     leadId,
     contactId: input.contactId,
-    modelId
+    modelId,
+    recipientType: input.recipientType || undefined
   });
 
   const followUpBody = draft.followUpBody?.trim() ?? "";

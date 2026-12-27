@@ -310,6 +310,7 @@ export async function generateCampaignTemplate(input: {
   leadId: string;
   contactId: string;
   modelId?: string;
+  recipientType?: string;
 }): Promise<{ modelId: string; companyName: string; draft: CampaignTemplateDraft }> {
   const response = await fetch(`${API_BASE}/campaigns/draft-template`, {
     method: 'POST',
@@ -329,7 +330,8 @@ export async function generateCampaignTemplate(input: {
 export async function generateRecipientMessage(
   campaignId: string,
   contactId: string,
-  modelId?: string
+  modelId?: string,
+  recipientType?: string
 ): Promise<{ modelId: string; draft: CampaignTemplateDraft }> {
   const response = await fetch(
     `${API_BASE}/campaigns/${campaignId}/contacts/${contactId}/message/generate`,
@@ -337,7 +339,7 @@ export async function generateRecipientMessage(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ modelId }),
+      body: JSON.stringify({ modelId, ...(recipientType ? { recipientType } : {}) }),
     }
   );
 
