@@ -13068,6 +13068,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
@@ -14535,6 +14536,153 @@ body {
   line-height: 1.55;
 }
 
+/* ── Feed motion, scrollbars, focus and refresh polish ── */
+.feed-page {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.feed-stream {
+  scroll-margin-top: 80px;
+}
+
+.feed-page button,
+.feed-page a,
+.feed-page summary {
+  touch-action: manipulation;
+}
+
+.feed-page button:focus-visible,
+.feed-page a:focus-visible,
+.feed-page summary:focus-visible,
+.feed-drawer button:focus-visible,
+.feed-drawer a:focus-visible {
+  outline: 2px solid #26a665;
+  outline-offset: 2px;
+}
+
+.feed-appbar {
+  isolation: isolate;
+}
+
+.feed-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, #26a665, #e2ae36, #f55b43, #26a665);
+  background-size: 200% 100%;
+  transition: opacity 180ms ease;
+}
+
+.feed-progress-bar.is-active {
+  opacity: 1;
+  animation: feed-progress-slide 1.4s linear infinite;
+}
+
+@keyframes feed-progress-slide {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+.feed-refresh-btn.is-refreshing {
+  border-color: #a0e8c3;
+  background: #effaf3;
+  color: #176849;
+  opacity: 1;
+  cursor: progress;
+}
+
+.feed-refresh-btn.is-cooldown {
+  border-color: #e6dfd2;
+  background: #faf7f0;
+  color: #7a7264;
+  opacity: 1;
+  cursor: default;
+}
+
+.feed-intro-chip.is-live {
+  border-color: rgba(185, 240, 211, 0.55);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.feed-post {
+  animation: feed-card-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.feed-skeleton-logo,
+.feed-skeleton-pill,
+.feed-skeleton-line,
+.feed-skeleton-block,
+.feed-skeleton-bar {
+  background: linear-gradient(100deg, #ece6da 20%, #f8f4ec 42%, #ece6da 64%);
+  background-size: 220% 100%;
+  animation: feed-shimmer 1.45s ease-in-out infinite;
+}
+
+@keyframes feed-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+.feed-drawer-body {
+  scrollbar-width: thin;
+  scrollbar-color: #c2b7a4 #fffdfa;
+  overscroll-behavior: contain;
+}
+
+.feed-drawer-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.feed-drawer-body::-webkit-scrollbar-track {
+  background: #fffdfa;
+}
+
+.feed-drawer-body::-webkit-scrollbar-thumb {
+  border: 2px solid #fffdfa;
+  border-radius: 999px;
+  background: #c9bfae;
+}
+
+.feed-drawer-body::-webkit-scrollbar-thumb:hover {
+  background: #9c9384;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.feed-page) {
+    scroll-behavior: smooth;
+  }
+}
+
+html:has(.feed-page) {
+  scrollbar-gutter: stable;
+  scrollbar-color: #c2b7a4 #f6f2e9;
+  scrollbar-width: thin;
+}
+
+html:has(.feed-page)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html:has(.feed-page)::-webkit-scrollbar-track {
+  background: #f6f2e9;
+}
+
+html:has(.feed-page)::-webkit-scrollbar-thumb {
+  border: 2px solid #f6f2e9;
+  border-radius: 999px;
+  background: #c2b7a4;
+}
+
+html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
+  background: #9c9384;
+}
+
 .workspace-ui .feed-page button:not(:disabled):hover,
 .workspace-ui .feed-page a[href]:hover,
 .feed-drawer button:not(:disabled):hover,
@@ -14585,7 +14733,7 @@ body {
 
 @media (max-width: 680px) {
   .feed-appbar {
-    position: static;
+    position: relative;
   }
 
   .feed-appbar-inner {
@@ -14608,15 +14756,23 @@ body {
 
   .feed-tabs {
     order: 3;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
     overflow: visible;
     border-radius: 16px;
     padding: 4px;
   }
 
   .feed-tab {
-    flex: 1 1 auto;
-    padding: 0 8px;
+    min-width: 0;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 11.5px;
+  }
+
+  .feed-intro-chip {
+    white-space: normal;
   }
 
   .feed-refresh-btn {
@@ -14636,6 +14792,13 @@ body {
   }
 
   .feed-intro {
+    /* Keep the playful accents near the right edge so they never sit behind
+       the status chips on narrow screens. */
+    background:
+      radial-gradient(circle at 94% 8%, rgba(245, 91, 67, 0.9) 0 10%, transparent 10.5%),
+      radial-gradient(circle at 106% 88%, rgba(226, 174, 54, 0.85) 0 14%, transparent 14.5%),
+      radial-gradient(circle at 88% 98%, rgba(143, 224, 182, 0.6) 0 6%, transparent 6.5%),
+      linear-gradient(135deg, #0c382a 0%, #14563f 45%, #1d7355 76%, #278a62 100%);
     padding: 20px 18px;
     border-radius: 20px;
   }
@@ -14720,6 +14883,150 @@ body {
   }
 }
 
+@media (max-width: 680px) {
+  .feed-appbar-inner {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+
+  .feed-menu-btn,
+  .feed-refresh-btn {
+    height: 44px;
+    min-width: 44px;
+  }
+
+  .feed-refresh-btn {
+    padding: 0 13px;
+    font-size: 12.5px;
+  }
+
+  .feed-search-input {
+    height: 44px;
+    /* 16px avoids automatic zoom when focusing inputs on iOS. */
+    font-size: 16px;
+  }
+
+  .feed-search-clear {
+    width: 30px;
+    height: 30px;
+    right: 5px;
+  }
+
+  .feed-tab {
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .feed-layout {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .feed-type-chip {
+    height: auto;
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 11.5px;
+  }
+
+  .feed-filter-reset {
+    height: 36px;
+  }
+
+  .feed-rail-disclosure > summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+
+  .feed-action-btn {
+    min-height: 42px;
+    font-size: 11px;
+  }
+
+  .feed-detail-btn {
+    min-height: 44px;
+  }
+
+  .feed-drawer-head {
+    padding-top: max(15px, env(safe-area-inset-top));
+  }
+
+  .feed-drawer-body {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .feed-tab {
+    gap: 2px;
+    padding: 0 2px;
+    font-size: 10.5px;
+  }
+}
+
+@media (max-width: 335px) {
+  .feed-tab svg {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .feed-post-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .feed-action-btn {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 8px;
+  }
+
+  .feed-intro-title {
+    font-size: 27px;
+  }
+
+  .feed-intro-chips {
+    gap: 6px;
+  }
+
+  .feed-filters-head {
+    align-items: center;
+  }
+
+  .feed-filters-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .feed-filters-title p {
+    display: none;
+  }
+
+  .feed-post-head {
+    gap: 9px;
+  }
+
+  .feed-post-sub {
+    font-size: 11px;
+  }
+
+  .feed-type-badge,
+  .feed-meta-chip,
+  .feed-verified-badge.is-compact {
+    font-size: 10px;
+  }
+}
+
+@media (hover: none) {
+  .feed-post:hover {
+    transform: none;
+    border-color: #e6dfd2;
+    box-shadow: 0 1px 0 rgba(23, 21, 15, 0.03), 0 20px 42px -38px rgba(23, 21, 15, 0.45);
+  }
+}
+
 @media (max-width: 400px) {
   .feed-action-btn {
     font-size: 10px;
@@ -14742,12 +15049,18 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html:has(.feed-page) {
+    scroll-behavior: auto;
+  }
+
   .feed-post,
   .feed-post:hover,
   .feed-skeleton-logo,
   .feed-skeleton-pill,
   .feed-skeleton-line,
   .feed-skeleton-block,
+  .feed-skeleton-bar,
+  .feed-progress-bar,
   .feed-drawer,
   .feed-live-dot {
     animation: none;
