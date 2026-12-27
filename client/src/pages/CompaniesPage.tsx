@@ -23,6 +23,7 @@ import {
   ArrowRight,
   ArrowUpDown,
   Ban,
+  Bookmark,
   Briefcase,
   Building2,
   Calendar,
@@ -383,6 +384,8 @@ function ContactAvatar({ contact, size = "md" }: { contact: OutreachContact; siz
 export function CompaniesPage({ navigate }: { navigate: (path: string) => void }) {
   const [leads, setLeads] = useState<CompanyLead[]>([]);
   const [query, setQuery] = useState("");
+  const [feedQuery, setFeedQuery] = useState("");
+  const [showAllFeed, setShowAllFeed] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [sortBy, setSortBy] = useState<SortOption>("match");
   const [page, setPage] = useState(1);
@@ -634,9 +637,42 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLeadId, personViewId, composerEditor]);
 
+  // Feed bookmarks are kept out of the researched company list, metrics and
+  // filters. Older payloads (or a stale cache) may omit origin; treat those
+  // as researched so nothing disappears unexpectedly.
+  const researchedLeads = useMemo(
+    () => leads.filter((lead) => lead.origin !== "FEED"),
+    [leads]
+  );
+  const feedLeads = useMemo(
+    () => leads.filter((lead) => lead.origin === "FEED"),
+    [leads]
+  );
+  const filteredFeedLeads = useMemo(() => {
+    const normalizedQuery = feedQuery.trim().toLowerCase();
+    return feedLeads.filter((lead) => {
+      if (!normalizedQuery) return true;
+      const intel = lead.enrichment ?? null;
+      return [
+        lead.name,
+        lead.industry ?? "",
+        lead.location ?? "",
+        lead.website ?? "",
+        lead.description ?? "",
+        intel?.fundingStage ?? "",
+        intel?.fundingTotal ?? "",
+        intel?.hiringSignals ?? "",
+        ...(intel?.technologies ?? []),
+        ...(intel?.matchReasons ?? [])
+      ].some((value) => value.toLowerCase().includes(normalizedQuery));
+    });
+  }, [feedLeads, feedQuery]);
+  const FEED_PREVIEW_COUNT = 6;
+  const visibleFeedLeads = showAllFeed ? filteredFeedLeads : filteredFeedLeads.slice(0, FEED_PREVIEW_COUNT);
+
   const filteredLeads = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    const results = leads.filter((lead) => {
+    const results = researchedLeads.filter((lead) => {
       const matchesStatus = statusFilter === "ALL" || lead.status === statusFilter;
       const intel = lead.enrichment ?? null;
       const matchesQuery = !normalizedQuery || [
@@ -667,7 +703,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
         || b.timesFound - a.timesFound
         || a.name.localeCompare(b.name);
     });
-  }, [leads, query, statusFilter, sortBy]);
+  }, [researchedLeads, query, statusFilter, sortBy]);
 
   const COMPANIES_PER_PAGE = 10;
   const pageCount = Math.max(1, Math.ceil(filteredLeads.length / COMPANIES_PER_PAGE));
@@ -1383,8 +1419,8 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
     }
   }
 
-  const strongFitCount = leads.filter((lead) => (lead.score ?? 0) >= 80).length;
-  const contactedCount = leads.filter((lead) => lead.status === "CONTACTED").length;
+  const strongFitCount = researchedLeads.filter((lead) => (lead.score ?? 0) >= 80).length;
+  const contactedCount = researchedLeads.filter((lead) => lead.status === "CONTACTED").length;
   const activeFilters = Boolean(query.trim() || statusFilter !== "ALL" || sortBy !== "match");
   const statusFilterCards: Array<{
     key: StatusFilter;
@@ -1397,10 +1433,10 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
   }> = [
     {
       key: "ALL",
-      label: "All companies",
-      caption: "Full list",
+      label: "All researched",
+      caption: "Resume-matched list",
       icon: Building2,
-      count: leads.length,
+      count: researchedLeads.length,
       accent: "border-[#d9d2c2] bg-[linear-gradient(145deg,#ffffff,#f4efe5)] text-[#144a33] ring-[#ecc361]/50",
       bar: "from-[#218a5f] via-[#2aa26a] to-[#26a665]"
     },
@@ -1409,7 +1445,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
       label: statusNames[status],
       caption: status === "NEW" ? "Not reviewed yet" : status === "WATCHING" ? "Keep an eye on" : status === "CONTACTED" ? "Outreach sent" : "Hidden for now",
       icon: statusIcons[status],
-      count: leads.filter((lead) => lead.status === status).length,
+      count: researchedLeads.filter((lead) => lead.status === status).length,
       accent: statusCardStyle(status),
       bar: statusAccentBar(status)
     }))
@@ -1429,7 +1465,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
               <p className="page-subtitle">Open a company to find its senior people from public sources. On Starter and Pro, get verified work emails, write a personalized email from your resume, send it, and schedule the follow-up — all in one place.</p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd9cc] bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#218a5f] shadow-sm backdrop-blur">
-                  <Glyph icon={Building2} size={12} /> {leads.length} {leads.length === 1 ? "company" : "companies"} tracked
+                  <Glyph icon={Building2} size={12} /> {researchedLeads.length} researched {researchedLeads.length === 1 ? "company" : "companies"}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f2ccc4] bg-[#fff8f2]/90 px-3 py-1 text-[11px] font-semibold text-[#9e200f] shadow-sm backdrop-blur">
                   <Glyph icon={Sparkles} size={12} /> {strongFitCount} strong {strongFitCount === 1 ? "fit" : "fits"}
@@ -1437,6 +1473,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd9cc] bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#5c584c] shadow-sm backdrop-blur">
                   <Glyph icon={Send} size={12} /> {contactedCount} contacted
                 </span>
+                {feedLeads.length > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd9cc] bg-[#fffaf0]/90 px-3 py-1 text-[11px] font-semibold text-[#7e6119] shadow-sm backdrop-blur">
+                    <Glyph icon={Bookmark} size={12} /> {feedLeads.length} saved from Feed
+                  </span>
+                )}
               </div>
             </div>
             <button
@@ -1540,7 +1581,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                 className="h-12 w-full rounded-2xl border border-[#e4ded2] bg-white pl-10 pr-10 text-sm shadow-[0_8px_18px_-16px_rgba(14,65,47,.5)] outline-none transition placeholder:text-neutral-400 focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15 max-sm:!h-11"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name, industry"
+                placeholder="Search researched companies"
               />
               {query && (
                 <button
@@ -1655,14 +1696,16 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             <span className="empty-icon" aria-hidden="true">
               <Glyph icon={SearchX} size={22} />
             </span>
-            <h2 className="empty-title">{leads.length ? "No matching companies" : "Your company list is ready"}</h2>
+            <h2 className="empty-title">{researchedLeads.length ? "No matching companies" : "Your researched company list is ready"}</h2>
             <p className="empty-copy">
-              {leads.length
+              {researchedLeads.length
                 ? "Try another search or status filter."
-                : "Run a search from the Research page. Matches are saved here so you can find people and send outreach."}
+                : feedLeads.length
+                  ? "Run a search from the Research page. Resume-matched companies are saved here, separate from the companies you saved from the Feed."
+                  : "Run a search from the Research page. Matches are saved here so you can find people and send outreach."}
             </p>
-            {!leads.length && <button type="button" className="btn-primary btn-sm mt-5 max-sm:w-full max-sm:justify-center" onClick={() => navigate("/workspace")}><Glyph icon={Search} size={15} /> Start company research</button>}
-            {leads.length > 0 && (query.trim() || statusFilter !== "ALL") && (
+            {!researchedLeads.length && <button type="button" className="btn-primary btn-sm mt-5 max-sm:w-full max-sm:justify-center" onClick={() => navigate("/workspace")}><Glyph icon={Search} size={15} /> Start company research</button>}
+            {researchedLeads.length > 0 && (query.trim() || statusFilter !== "ALL") && (
               <button
                 type="button"
                 className="btn-ghost btn-sm mt-5 max-sm:w-full max-sm:justify-center"
@@ -1858,6 +1901,153 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
             </button>
           </nav>
         )}
+
+        {!loading && feedLeads.length > 0 && (
+          <section
+            id="saved-from-feed"
+            aria-labelledby="saved-from-feed-title"
+            className="mt-12 scroll-mt-24 rounded-[28px] border border-[#e4ded2] bg-[linear-gradient(160deg,#fffdf8,#fbf7ee)] p-5 shadow-[0_24px_60px_-46px_rgba(14,65,47,.45)] sm:p-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#fceecd] text-[#a78020] shadow-sm">
+                  <Glyph icon={Bookmark} size={19} />
+                </span>
+                <div className="min-w-0">
+                  <p className="eyebrow">Public Feed bookmarks</p>
+                  <h2 id="saved-from-feed-title" className="mt-1 flex flex-wrap items-center gap-2 font-display text-xl font-semibold tracking-[-.03em] text-neutral-900">
+                    Saved from Feed
+                    <span className="rounded-full border border-[#ecd9a8] bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#7e6119]">{feedLeads.length}</span>
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">
+                    Companies you bookmarked from the public Feed. They stay separate from your AI resume-researched companies and never affect fit or outreach stats.
+                  </p>
+                </div>
+              </div>
+              <span className="relative w-64 max-sm:w-full">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true">
+                  <Glyph icon={Search} size={15} />
+                </span>
+                <label className="sr-only" htmlFor="feed-company-search">Search saved feed companies</label>
+                <input
+                  id="feed-company-search"
+                  className="h-10 w-full rounded-xl border border-[#e4ded2] bg-white pl-9 pr-9 text-xs shadow-sm outline-none transition placeholder:text-neutral-400 focus:border-[#26a665] focus:ring-4 focus:ring-[#26a665]/15"
+                  value={feedQuery}
+                  onChange={(event) => {
+                    setFeedQuery(event.target.value);
+                    setShowAllFeed(false);
+                  }}
+                  placeholder="Search saved from Feed"
+                />
+                {feedQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setFeedQuery("")}
+                    aria-label="Clear saved from Feed search"
+                    className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                  >
+                    <Glyph icon={X} size={12} />
+                  </button>
+                )}
+              </span>
+            </div>
+
+            {filteredFeedLeads.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-[#e4ded2] bg-white/70 px-4 py-6 text-center text-xs text-neutral-500">
+                No saved feed companies match “{feedQuery.trim()}”.
+              </p>
+            ) : (
+              <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+                {visibleFeedLeads.map((lead) => {
+                  const intel = lead.enrichment ?? null;
+                  return (
+                    <li key={lead.id} className="company-card group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e7e1d5] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
+                      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${statusAccentBar(lead.status)}`} />
+                      <div className="flex flex-1 flex-col gap-3 p-4 pt-5">
+                        <div className="flex items-start gap-3">
+                          <span className="company-logo-shell shrink-0">
+                            <CompanyLogo name={lead.name} website={lead.website} logoUrl={intel?.logoUrl ?? null} size="md" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="break-words text-[15px] font-semibold leading-tight tracking-[-0.01em] text-neutral-900">{lead.name}</h3>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {lead.industry && (
+                                <span className="inline-flex items-center gap-1 rounded-lg border border-[#ebe5d9] bg-[#faf7f1] px-1.5 py-0.5 text-[9px] font-medium text-[#5c584c]">
+                                  <Glyph icon={Briefcase} size={10} /> {lead.industry}
+                                </span>
+                              )}
+                              {lead.location && (
+                                <span className="inline-flex items-center gap-1 rounded-lg border border-[#ebe5d9] bg-[#faf7f1] px-1.5 py-0.5 text-[9px] font-medium text-[#5c584c]">
+                                  <Glyph icon={MapPin} size={10} /> {lead.location}
+                                </span>
+                              )}
+                              {lead.remoteFriendly === true && (
+                                <span className="rounded-full border border-[#b1eecd] bg-[#e3f8ec] px-1.5 py-0.5 text-[9px] font-semibold text-[#218a5f]">Remote</span>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle(lead.status)}`}>{statusNames[lead.status]}</span>
+                        </div>
+                        {lead.description && <p className="line-clamp-2 text-[12px] leading-5 text-neutral-600">{lead.description}</p>}
+                        {lead.website && (
+                          <a className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-500 transition hover:text-[#218a5f] hover:underline hover:decoration-[#8fe4b9] hover:underline-offset-4" href={lead.website} target="_blank" rel="noreferrer">
+                            <Glyph icon={Link2} size={11} />
+                            <span className="truncate">{companyHost(lead.website)}</span>
+                            <Glyph icon={ExternalLink} size={9} className="company-card-arrow" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ece6da] bg-[linear-gradient(180deg,#fdfbf7,#f8f3ea)] px-4 py-2.5">
+                        <BrandSelect
+                          aria-label={`Status for ${lead.name}`}
+                          className="field-input field-input-sm !w-auto !min-h-9 cursor-pointer font-semibold"
+                          value={lead.status}
+                          disabled={savingIds.has(lead.id)}
+                          onChange={(next) => {
+                            if (isStatus(next)) void changeStatus(lead, next);
+                          }}
+                          options={statuses.map((status) => ({ value: status, label: statusNames[status] }))}
+                          menuMinWidth={184}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void openLead(lead.id)}
+                          disabled={openingLeadId === lead.id}
+                          aria-busy={openingLeadId === lead.id}
+                          aria-label={openingLeadId === lead.id ? `Opening ${lead.name}…` : `Find people and email at ${lead.name}`}
+                          className="btn-primary btn-sm shadow-[0_10px_24px_-12px_rgba(26,24,19,.7)] transition active:scale-[.97]"
+                        >
+                          {openingLeadId === lead.id ? (
+                            <>
+                              <span className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                              Opening…
+                            </>
+                          ) : (
+                            <>
+                              <Glyph icon={Users} size={13} /> Find people &amp; email <Glyph icon={ArrowRight} size={12} className="company-card-arrow" />
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {filteredFeedLeads.length > FEED_PREVIEW_COUNT && (
+              <div className="mt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllFeed((current) => !current)}
+                  className="btn-ghost btn-sm"
+                >
+                  {showAllFeed ? "Show fewer" : `Show all ${filteredFeedLeads.length}`}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
       </section>
 
       {selectedLeadId && createPortal(
@@ -1886,6 +2076,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                     <h2 className="truncate font-display text-lg font-semibold tracking-[-.035em]">{detail?.lead.name ?? selectedLead?.name ?? "Loading company…"}</h2>
                     {detail && detail.lead.score !== null && (
                       <span className="rounded-md border border-[#b1eecd] bg-white px-2 py-0.5 text-[11px] font-bold text-neutral-800 max-sm:hidden">{detail.lead.score}<span className="font-medium text-neutral-500"> /100 fit</span></span>
+                    )}
+                    {detail?.lead.origin === "FEED" && (
+                      <span className="hidden items-center gap-1 rounded-full border border-[#ecd9a8] bg-[#fffaf0] px-2 py-0.5 text-[10px] font-medium text-[#7e6119] sm:inline-flex">
+                        <Glyph icon={Bookmark} size={10} /> Saved from Feed
+                      </span>
                     )}
                     {detail && (
                       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium max-sm:hidden ${statusStyle(detail.lead.status)}`}>{statusNames[detail.lead.status]}</span>
@@ -1989,6 +2184,11 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
+                        {detail.lead.origin === "FEED" && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#ecd9a8] bg-[#fffaf0] px-2.5 py-1 text-[10px] font-medium text-[#7e6119]">
+                            <Glyph icon={Bookmark} size={10} /> Saved from Feed
+                          </span>
+                        )}
                         <span className={`rounded-full border px-2.5 py-1 text-[10px] font-medium ${statusStyle(detail.lead.status)}`}>{statusNames[detail.lead.status]}</span>
                         {detail.lead.score !== null && <span className="rounded-full border border-[#b1eecd] bg-white px-2.5 py-1 text-[11px] font-bold text-neutral-800">{detail.lead.score}<span className="font-medium text-neutral-500"> /100 fit</span></span>}
                         {detail.lead.website && (
@@ -2034,7 +2234,9 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
                               ["Stage", detailIntel?.fundingStage],
                               ["Raised", detailIntel?.fundingTotal],
                               ["Y Combinator", detailIntel?.ycBatch ? `YC ${detailIntel.ycBatch}` : null],
-                              ["Found", detail.lead.timesFound > 1 ? `${detail.lead.timesFound}× across searches` : "First search"]
+                              ["Found", detail.lead.origin === "FEED"
+                                ? "Saved from Feed"
+                                : detail.lead.timesFound > 1 ? `${detail.lead.timesFound}× across searches` : "First search"]
                             ].filter(([, value]) => Boolean(value)).map(([label, value]) => (
                               <div key={label as string} className="flex items-start justify-between gap-3">
                                 <dt className="text-neutral-500">{label}</dt>

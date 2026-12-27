@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Bell,
@@ -10,6 +10,7 @@ import {
   Inbox,
   LogOut,
   Menu,
+  Newspaper,
   PlayCircle,
   Send,
   Settings,
@@ -33,6 +34,21 @@ import type { User } from "../types/user.js";
 
 type Navigate = (path: string, state?: any) => void;
 
+type WorkspaceShellContextValue = {
+  openNavigation: () => void;
+  user: User;
+};
+
+const WorkspaceShellContext = createContext<WorkspaceShellContextValue | null>(null);
+
+/**
+ * Lets the fullscreen Company Feed open the workspace navigation drawer
+ * without permanently pinning the sidebar beside the feed.
+ */
+export function useWorkspaceShell() {
+  return useContext(WorkspaceShellContext);
+}
+
 const MIN_SIDEBAR_WIDTH = 220;
 const MAX_SIDEBAR_WIDTH = 360;
 const DEFAULT_SIDEBAR_WIDTH = 280;
@@ -47,6 +63,7 @@ function clampSidebarWidth(value: number) {
 }
 
 const navItems: Array<{ label: string; path: string; icon: LucideIcon; match: (path: string) => boolean; badge?: "followUps" }> = [
+  { label: "Company Feed", path: "/feed", icon: Newspaper, match: (path) => path === "/feed" },
   { label: "Research", path: "/workspace", icon: Sparkles, match: (path) => path === "/workspace" || path === "/" },
   { label: "Lead Finder", path: "/lead-finder", icon: Telescope, match: (path) => path === "/lead-finder" },
   { label: "Quick send", path: "/quick-send", icon: ClipboardPaste, match: (path) => path === "/quick-send" },
@@ -292,7 +309,7 @@ function SidebarContent({
       <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
         {showBrand && (
           <div className="mx-4 mt-4">
-            <BrandLockup onClick={() => navigateTo("/workspace")} />
+            <BrandLockup onClick={() => navigateTo("/feed")} />
           </div>
         )}
 
@@ -730,6 +747,7 @@ export function WorkspaceShell({
     markActivitySeen();
   }, [pathname, activity?.generatedAt]);
 
+  const feedFullscreen = pathname === "/feed";
   const shared = {
     user,
     pathname,
@@ -744,12 +762,14 @@ export function WorkspaceShell({
   };
 
   return (
+    <WorkspaceShellContext.Provider value={{ openNavigation: () => setMobileOpen(true), user }}>
     <div
-      className="workspace-shell-root"
+      className={`workspace-shell-root${feedFullscreen ? " is-feed-fullscreen" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
       <a href="#main-content" className="skip-link workspace-skip">Skip to content</a>
 
+      {!feedFullscreen && (
       <aside className="app-sidebar hidden lg:flex" style={{ width: sidebarWidth }} aria-label="Workspace sidebar">
         <SidebarContent {...shared} />
         <button
@@ -767,7 +787,9 @@ export function WorkspaceShell({
           <span className="sidebar-resizer-grip" aria-hidden="true" />
         </button>
       </aside>
+      )}
 
+      {!feedFullscreen && (
       <header className="workspace-mobile-header fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-[#e6dfd2]/80 bg-[#f7f5f0]/94 px-3 backdrop-blur-xl lg:hidden">
         <button
           ref={hamburgerRef}
@@ -783,7 +805,7 @@ export function WorkspaceShell({
             <span className="site-burger-line" />
           </span>
         </button>
-        <button type="button" onClick={() => go("/workspace")} className="mobile-brand-link inline-flex min-h-11 min-w-0 items-center gap-2 text-neutral-900">
+        <button type="button" onClick={() => go("/feed")} className="mobile-brand-link inline-flex min-h-11 min-w-0 items-center gap-2 text-neutral-900">
           <LogoMark size={30} className="shrink-0" />
           <Wordmark className="mobile-brand-wordmark whitespace-nowrap text-[19px]" />
           <span className="sr-only">Home</span>
@@ -876,12 +898,21 @@ export function WorkspaceShell({
           </div>
         </div>
       </header>
+      )}
 
-      <div className="workspace-content min-h-screen pt-16 lg:pt-0">{children}</div>
+      <div className={feedFullscreen
+        ? "workspace-content min-h-screen is-feed-fullscreen"
+        : "workspace-content min-h-screen pt-16 lg:pt-0"}>{children}</div>
 
       {mobileOpen && createPortal(
-        <div className="sidebar-backdrop fixed inset-0 z-[90] lg:hidden">
-          <div className="sidebar-backdrop-bg absolute inset-0 bg-[#0e412f]/72 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+        <div className={`sidebar-backdrop fixed inset-0 z-[90]${feedFullscreen ? "" : " lg:hidden"}`}>
+          <div
+            className={feedFullscreen
+              ? "sidebar-backdrop-bg absolute inset-0 bg-[#0e412f]/65"
+              : "sidebar-backdrop-bg absolute inset-0 bg-[#0e412f]/72 backdrop-blur-sm"}
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
           <div
             ref={drawerRef}
             role="dialog"
@@ -899,7 +930,7 @@ export function WorkspaceShell({
             className="sidebar-drawer absolute inset-y-0 left-0 flex w-[min(320px,86vw)] flex-col bg-[#0e412f] text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
-              <BrandLockup small onClick={() => { setMobileOpen(false); go("/workspace"); }} />
+              <BrandLockup small onClick={() => { setMobileOpen(false); go("/feed"); }} />
               <button
                 ref={closeRef}
                 type="button"
@@ -937,5 +968,6 @@ export function WorkspaceShell({
         onCancel={() => setSignOutOpen(false)}
       />
     </div>
+    </WorkspaceShellContext.Provider>
   );
 }

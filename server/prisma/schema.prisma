@@ -26,6 +26,10 @@ model User {
   apiCredits          ApiCredit[]
   creditTransactions  CreditTransaction[]
   subscription        Subscription?
+  // Opt-out from contributing researched companies to the shared public feed.
+  // Private workspace data is never exposed regardless of this setting.
+  publicFeedOptOut    Boolean              @default(false)
+  companyVerifications CompanyVerification[]
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 }
@@ -147,6 +151,15 @@ enum CompanyLeadStatus {
   DISMISSED
 }
 
+// How a company entered the user's workspace. Feeds saves are kept separate
+// from AI resume-researched companies so they never skew fit/outreach stats.
+// A feed-saved company can later be upgraded to RESEARCH when a research run
+// or lead-finder flow saves the same company.
+enum CompanyLeadOrigin {
+  RESEARCH
+  FEED
+}
+
 model CompanyLead {
   id                String                @id @default(cuid())
   userId            String
@@ -163,6 +176,7 @@ model CompanyLead {
   score             Int?
   evidence          Json?
   enrichment        Json?
+  origin            CompanyLeadOrigin     @default(RESEARCH)
   status            CompanyLeadStatus     @default(NEW)
   timesFound        Int                   @default(1)
   firstSeenAt       DateTime              @default(now())
@@ -172,9 +186,15 @@ model CompanyLead {
   identities        CompanyLeadIdentity[]
   researchCompanies ResearchCompany[]
   contacts          Contact[]
+  // Optional link to the canonical public company shown in the shared feed.
+  // This is a private link only; public responses never include user fields.
+  publicCompanyId   String?
+  publicCompany     PublicCompany?        @relation(fields: [publicCompanyId], references: [id], onDelete: SetNull)
 
   @@unique([userId, normalizedKey])
   @@index([userId, status, updatedAt])
+  @@index([userId, origin])
+  @@index([publicCompanyId])
 }
 
 model CompanyLeadIdentity {
@@ -438,4 +458,125 @@ model UserSession {
 
   @@index([expire], map: "IDX_session_expire")
   @@map("user_sessions")
+}
+
+// ---------------------------------------------------------------------------
+// Public Company Feed
+//
+// These tables are the ONLY source for shared feed reads. They contain public
+// company facts and public source links; they never store resumes, prompts,
+// fit scores, contacts, emails, campaigns, or other user workspace data.
+// ---------------------------------------------------------------------------
+
+enum PublicCompanyStatus {
+  PUBLIC
+  HIDDEN
+  MERGED
+}
+
+enum PublicSignalType {
+  HIRING
+  SEED_FUNDING
+  REMOTE
+  NEW_COMPANY
+  EXPANSION
+}
+
+enum PublicSourceKind {
+  YC
+  JOBS_FEED
+  CAREERS_PAGE
+  SEC_EDGAR
+  FUNDING_NEWS
+  RESEARCHED
+  WEB_SEARCH
+  COMPANY_SITE
+}
+
+enum CompanyVerificationType {
+  COMPANY_INFO
+  HIRING
+  FUNDING
+}
+
+model PublicCompany {
+  id             String                @id @default(cuid())
+  slug           String                @unique
+  name           String
+  normalizedName String
+  domain         String?               @unique
+  website        String?
+  logoUrl        String?
+  description    String?               @db.Text
+  industry       String?
+  location       String?
+  teamSize       Int?
+  remoteFriendly Boolean               @default(false)
+  status         PublicCompanyStatus    @default(PUBLIC)
+  sourceCount    Int                   @default(0)
+  lastVerifiedAt DateTime?
+  lastSignalAt   DateTime?
+  newestAt       DateTime              @default(now())
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  signals        PublicCompanySignal[]
+  sources        PublicCompanySource[]
+  verifications  CompanyVerification[]
+  leads          CompanyLead[]
+
+  @@index([status, newestAt])
+  @@index([status, industry])
+  @@index([status, remoteFriendly])
+  @@index([normalizedName])
+}
+
+model PublicCompanySignal {
+  id              String           @id @default(cuid())
+  publicCompanyId String
+  publicCompany   PublicCompany    @relation(fields: [publicCompanyId], references: [id], onDelete: Cascade)
+  type            PublicSignalType
+  title           String
+  summary         String?          @db.Text
+  sourceUrl       String           @db.Text
+  sourceName      String?
+  observedAt      DateTime         @default(now())
+  expiresAt       DateTime?
+  confidence      Int              @default(80)
+  dedupeKey       String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([publicCompanyId, dedupeKey])
+  @@index([type, expiresAt])
+  @@index([publicCompanyId, observedAt])
+}
+
+model PublicCompanySource {
+  id              String           @id @default(cuid())
+  publicCompanyId String
+  publicCompany   PublicCompany    @relation(fields: [publicCompanyId], references: [id], onDelete: Cascade)
+  kind            PublicSourceKind
+  name            String
+  url             String           @db.Text
+  sourceKey       String
+  lastCheckedAt   DateTime         @default(now())
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([publicCompanyId, sourceKey])
+  @@index([kind, lastCheckedAt])
+}
+
+model CompanyVerification {
+  id              String                  @id @default(cuid())
+  publicCompanyId String
+  publicCompany   PublicCompany           @relation(fields: [publicCompanyId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            CompanyVerificationType @default(COMPANY_INFO)
+  createdAt       DateTime                @default(now())
+
+  @@unique([publicCompanyId, userId, type])
+  @@index([publicCompanyId, createdAt])
+  @@index([userId])
 }

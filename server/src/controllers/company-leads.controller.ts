@@ -15,7 +15,7 @@ export const getCompanyLeads: RequestHandler = async (req, res, next) => {
     // cached per user and version-bumped whenever leads change (new runs,
     // status edits, outreach). The select also drops server-only columns
     // (userId, normalizedKey) that the client never renders.
-    const payload = await cachedVersioned("leads", userId, "list", 300, async () => {
+    const payload = await cachedVersioned("leads", userId, "list-v2", 300, async () => {
       const leads = await prisma.companyLead.findMany({
         where: { userId },
         orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
@@ -33,24 +33,33 @@ export const getCompanyLeads: RequestHandler = async (req, res, next) => {
           score: true,
           evidence: true,
           enrichment: true,
+          origin: true,
           status: true,
           timesFound: true,
           firstSeenAt: true,
           lastSeenAt: true,
           createdAt: true,
-          updatedAt: true
+          updatedAt: true,
+          publicCompanyId: true,
+          publicCompany: { select: { id: true, slug: true } }
         }
       });
       // Older searches could save the same company name under a few different
       // domains. Show one card per normalised name so the list never feels
-      // repetitive.
-      const seenNames = new Set<string>();
+      // repetitive, preferring the AI-researched record over a feed bookmark.
+      const preferredByName = new Map<string, (typeof leads)[number]>();
+      for (const lead of leads) {
+        const key = normalizeCompanyName(lead.name);
+        if (!key) continue;
+        const current = preferredByName.get(key);
+        if (!current || (current.origin !== "RESEARCH" && lead.origin === "RESEARCH")) {
+          preferredByName.set(key, lead);
+        }
+      }
       const uniqueLeads = leads.filter((lead) => {
         const key = normalizeCompanyName(lead.name);
         if (!key) return true;
-        if (seenNames.has(key)) return false;
-        seenNames.add(key);
-        return true;
+        return preferredByName.get(key) === lead;
       });
       return { leads: uniqueLeads };
     });

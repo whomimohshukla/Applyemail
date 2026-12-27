@@ -27,6 +27,7 @@ const PRIVATE_PAGE_TITLES: Array<[prefix: string, title: string]> = [
   ["/settings", "Account settings — ApplyEmail"],
   ["/billing", "Billing — ApplyEmail"],
   ["/companies", "Companies — ApplyEmail"],
+  ["/feed", "Company Feed — ApplyEmail"],
   ["/lead-finder", "Lead Finder — ApplyEmail"],
   ["/quick-send", "Quick Send — ApplyEmail"],
   ["/campaigns", "Campaigns — ApplyEmail"],

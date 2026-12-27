@@ -46,6 +46,7 @@ and rate limits, BullMQ background jobs, and a companion Expo React Native app.
 | Account and profile | ✅ Implemented | Display name and profile photo, sign-in methods, billing, Gmail integration, optional personal ContactOut key, and delete-account flow in Settings. |
 | Resume intelligence | ✅ Implemented | Upload a PDF or DOCX (up to 8 MB), extract a compact profile (headline, skills, roles, projects, achievements, contact details), review and edit the extracted profile, download the stored resume file, save default search preferences. |
 | Company research | ✅ Implemented | LangChain research agent using live web search plus OpenAI/Google Gemini models. Returns evidence-backed companies with fit score, fit explanation, hiring signals, team/location details, and source links. Supports industry, location, max team size, and remote-friendly filters. Searches aim for 10+ companies but return fewer rather than inventing results. |
+| Company Feed | ✅ Implemented | Full-screen, infinite-scroll shared feed of real companies with tabs (All, Hiring, Funding, Remote), company-type filters, and one search box. A bounded agent pipeline (Source Scout → Extractor → Verifier → Privacy Sanitizer → Publisher) runs only when a signed-in user requests a refresh, pulling YC, Remotive, Arbeitnow, SEC EDGAR Form D, careers-page `JobPosting` JSON-LD, and opted-in researched-company public facts. Discovered companies are stored once, cached in Redis, and shared with every account for fast, low-cost reuse. Privacy-safe "Verified by 5+ people" counts are rounded/anonymous with a Settings opt-out. See [`server/src/feed-agents/README.md`](server/src/feed-agents/README.md). |
 | Research history and leads | ✅ Implemented | Per-user company database deduplicates companies by normalized domain and aliases; repeated discoveries are marked as seen. Track each lead as `new`, `watching`, `contacted`, or `dismissed`. Failed and interrupted research attempts remain visible in history. |
 | Lead Finder | ✅ Implemented | Paste a LinkedIn person/company URL, a company website, a person name, or a company name. Resolves the real company, gathers public evidence, and ranks the best-fit people to contact. Research works on every plan; saving contacts uses the normal contact pipeline. |
 | People and contacts | ✅ Implemented | Discover named founders, executives, recruiters, and senior team members from public sources. Starter/Pro unlock verified work emails and phone numbers via ContactOut (platform-managed access, with an optional personal key fallback). Contacts directory supports search, enrichment, primary-email selection, and LinkedIn lookup. |
@@ -77,13 +78,14 @@ and rate limits, BullMQ background jobs, and a companion Expo React Native app.
   - `/lead-finder` — Lead Finder: paste a link or name, verify company, rank contacts, save
   - `/quick-send` — Quick Send: paste a post, review extracted details, draft, send or chat on WhatsApp
   - `/companies` — saved companies, filters, company detail, people discovery, email/phone lookup, drafts, send
+  - `/feed` — Company Feed: infinite-scroll public companies, hiring/funding/remote signals, Save to Companies, anonymous Verify
   - `/campaigns` and `/campaigns/:id` — campaign builder, bulk recipient mode, per-recipient drafts, controls, stats
   - `/follow-ups` — sent threads, Gmail replies, reply drafts, follow-up scheduling/cancellation
   - `/sent` — sent outreach history
   - `/records` — All details register with CSV/PDF/DOCX exports
   - `/contacts` — searchable people directory
   - `/billing` — plans, usage, checkout, cancel/switch
-  - `/settings` — profile, sign-in methods, Gmail, ContactOut key, plan, delete account
+  - `/settings` — profile, sign-in methods, Gmail, ContactOut key, Company Feed privacy opt-out, plan, delete account
   - `/login` and `/signup` — passwordless email, Google, and LinkedIn sign-in
 
 ## Architecture
@@ -96,7 +98,7 @@ flowchart LR
     API[Express API<br/>Zod validation · sessions · rate limits]
     PG[(PostgreSQL<br/>Prisma)]
     REDIS[(Redis<br/>cache · sessions · rate limits · queues)]
-    WORKER[BullMQ workers<br/>email + campaigns]
+    WORKER[BullMQ workers<br/>email + campaigns + feed agents]
     AI[OpenAI / Google Gemini]
     SEARCH[Tavily / TinyFish / Steel]
     GMAIL[Gmail API]
@@ -127,7 +129,8 @@ flowchart LR
 3. **Research** fetches a resume profile and prompt, runs live web search, asks the configured model for evidence-backed companies, normalizes/deduplicates results against the user's company leads, stores the run and companies, and returns sources and scores.
 4. **Outreach** discovers contacts, optionally enriches verified email/phone through ContactOut on premium plans, generates editable drafts, and sends plain-text emails via the user's connected Gmail with the resume attached.
 5. **Jobs and follow-ups** run in BullMQ workers started with the API process. Scheduled emails are processed periodically; follow-ups run once and are skipped/cancelled when Gmail shows a reply.
-6. **Redis** is the fast path for sessions, response caches, OTP challenges, OAuth state, rate-limit counters, and pending billing orders; PostgreSQL remains authoritative and sessions fall back to Postgres if Redis is unavailable.
+6. **Company Feed agents** run only when a signed-in user requests a refresh (no automatic scheduler or boot scrape; any legacy repeatable job is removed on startup). Source Scout adapters fetch public company/job/funding data (rotating YC directory pages, Remotive, Arbeitnow, SEC EDGAR Form D, careers pages) with timeouts, Extractor normalizes it with Zod, Verifier gates confidence/provenance, Privacy Sanitizer strips PII/unsafe URLs, and Publisher writes only to the public feed tables (`PublicCompany*`) and rotates the feed cache version. The catalog is served from a single versioned Redis cache; when empty it is seeded from opted-in researched-company public facts so new accounts immediately see existing companies. Signed-in users land on the fullscreen `/feed` after login and can filter by company type, Save a public company to their private Companies workspace, or add an anonymous verification; counts are rounded/anonymous and never expose personal data.
+7. **Redis** is the fast path for sessions, response caches, OTP challenges, OAuth state, rate-limit counters, and pending billing orders; PostgreSQL remains authoritative and sessions fall back to Postgres if Redis is unavailable.
 
 ## Tech stack
 
@@ -165,12 +168,15 @@ Applyemail/
 │   └── src/
 │       ├── config/               # env validation, Prisma, Redis, sessions, OAuth
 │       ├── controllers/          # HTTP handlers for each domain
+│       ├── feed-agents/          # Company Feed agents: source-scout/ (adapters),
+│       │                         # extractor/, verifier/, privacy-sanitizer/, publisher/
 │       ├── middleware/           # auth, premium plan gate, origin guard, Redis rate limits
 │       ├── models/               # user and auth/cache helpers
 │       ├── routes/               # /api/v1 routers
 │       ├── services/             # research, search, outreach, quick send, campaigns,
 │       │                         # follow-ups, Gmail, ContactOut, billing, records, exports
-│       └── workers/              # BullMQ campaign/follow-up scheduler
+│       ├── scripts/              # feed:refresh and feed:backfill CLIs
+│       └── workers/              # BullMQ campaign/follow-up + public feed schedulers
 ├── mobile-expo/                  # Expo React Native app (separate README)
 ├── deploy/                       # EC2 setup, nginx config, PM2 ecosystem, remote deploy script
 ├── marketing/                    # product-tour videos and poster images
@@ -239,6 +245,7 @@ Enable features by adding keys:
 | Verified emails and phone numbers | `CONTACTOUT_API_KEY` for platform access, or a personal key saved in Settings |
 | Paid plans | `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` (otherwise checkout runs in demo/test mode) |
 | Admin unlimited access | `ADMIN_EMAILS=you@example.com,other@example.com` |
+| Company Feed agents | Optional: `FEED_ENABLED=true` (default), `FEED_USER_AGENT`, `FEED_SEC_USER_AGENT`, `FEED_YC_PAGES=2`, `FEED_REMOTIVE_LIMIT=50`, `FEED_ARBEITNOW_LIMIT=30`, `FEED_SEC_LIMIT=10`, `FEED_CAREERS_URLS` |
 
 Register these OAuth callback URLs in the provider consoles:
 
@@ -307,6 +314,10 @@ is the source of truth.
 | `ADMIN_EMAILS` | Optional | Comma-separated emails with unlimited searches and admin access |
 | `PREMIUM_PRICE_USD` | Optional | Legacy price setting present in the env schema; current plan prices come from the plan catalogue |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | Reserved | Present in `.env.example`; checkout currently uses Razorpay or demo mode |
+| `FEED_ENABLED` | Optional | Set `false` to disable the repeatable public feed worker (default `true`) |
+| `FEED_USER_AGENT` / `FEED_SEC_USER_AGENT` | Optional | Descriptive bot User-Agent for public source requests; SEC accepts its own contact-bearing value |
+| `FEED_YC_PAGES`, `FEED_REMOTIVE_LIMIT`, `FEED_ARBEITNOW_LIMIT`, `FEED_SEC_LIMIT` | Optional | Per-refresh source caps (defaults: 2 pages, 50, 30, 10; `0` disables a job feed) |
+| `FEED_CAREERS_URLS` | Optional | Comma-separated public career page URLs publishing `JobPosting` JSON-LD |
 
 Production startup refuses to boot if `SESSION_SECRET` is weak or
 `CLIENT_URL`/`API_URL` are not HTTPS public URLs.
@@ -332,6 +343,8 @@ Production startup refuses to boot if `SESSION_SECRET` is weak or
 | `npm run start --workspace server` | Run compiled API |
 | `npm run db:generate --workspace server` | Generate Prisma client |
 | `npm run db:migrate --workspace server` | `prisma migrate dev` for schema work |
+| `npm run feed:refresh --workspace server` | Run one bounded Source Scout → Publisher refresh (supports `--sources=`, `--careers=`, `--enrich=0`, etc.) |
+| `npm run feed:backfill --workspace server` | Backfill public companies from opted-in researched `CompanyLead` rows (supports `--limit=`) |
 
 ### Web client (`client/`)
 
@@ -357,7 +370,8 @@ signed session cookie replayed by the mobile app). JSON bodies are limited to
 | --- | --- |
 | `GET /health` | Public health check |
 | `/auth` | `GET /me`, `POST /logout`, `POST /email/code`, `POST /email/verify`, `GET /providers`, `GET /:provider`, `GET /:provider/callback` |
-| `/users` | `PATCH /me` profile update, `DELETE /me` account deletion |
+| `/users` | `PATCH /me` profile update, `DELETE /me` account deletion, `GET/PATCH /me/feed-preferences` public feed opt-out |
+| `/feed` | Public `GET /` (cursor-paginated feed: `tab=latest\|hiring\|funding\|new\|remote`, `q`, `cursor`, `limit`) and `GET /companies/:idOrSlug`; signed-in `POST /companies/:idOrSlug/save` and `POST /companies/:idOrSlug/verify` |
 | `/research` | Configured `GET /models`; `GET/POST/PATCH /resume`, `GET /resume/file`, `GET/PUT /preferences`, `POST /run`, `GET /runs`, `GET /runs/:runId` |
 | `/research` leads and outreach | `GET /leads`, `GET/PATCH /leads/:leadId`, `POST /leads/:leadId/discover`, contact email/phone/draft/save/polish/send, `POST /follow-ups/:followUpId/cancel` |
 | `/research` quick/lead/records | `POST /quick/analyze`, `POST /quick/draft`, `POST /lead-finder/discover`, `POST /lead-finder/save`, `GET /records`, `GET /records/export?format=csv\|pdf\|doc` |
@@ -473,6 +487,17 @@ and secrets before deploying.
 - **Prompt and external-content caution:** external pages and search snippets
   are untrusted evidence. Do not paste secrets into prompts or connected
   accounts, and verify important claims before outreach.
+- **Public Company Feed privacy:** public feed reads use dedicated
+  `PublicCompany*` tables containing only public company facts and source
+  links. User workspace data (users, emails, resumes, prompts, fit scores,
+  contacts, campaigns) is never joined into public feed responses. The Privacy
+  Sanitizer strips email addresses, phone-like sequences, embedded
+  links/HTML, private/unsafe URLs, and tracking parameters before write.
+  Community verification counts are unique per user+company+type, never return
+  raw totals, are thresholded at 3 unique users and rounded (`3+`, `5+`,
+  `10+`, `25+`, `50+`, `100+`), and are removed if the user opts out in
+  Settings. Only the hot first feed page (without search/cursor) and company
+  details are cached in Redis to keep memory bounded.
 
 ## Verification and known limits
 
@@ -519,6 +544,7 @@ and secrets before deploying.
 - [mobile-expo/README.md](mobile-expo/README.md) — Expo app tabs, auth flow, Quick Send/WhatsApp rules, Gmail deep link, EAS builds, store checklist, troubleshooting.
 - [ApplyEmail-Project-Explanation.pdf](ApplyEmail-Project-Explanation.pdf) — product explanation slide deck.
 - [server/.env.example](server/.env.example) — annotated server configuration template.
+- [server/src/feed-agents/README.md](server/src/feed-agents/README.md) — Company Feed architecture, every agent folder, source adapters, privacy/verification rules, caching, API, and operations. Per-agent READMEs live in each subfolder (`source-scout/`, `extractor/`, `verifier/`, `privacy-sanitizer/`, `publisher/`).
 
 ---
 

@@ -224,9 +224,9 @@ const features = [
     icon: Building2,
     kicker: "Discover",
     title: "Public Company Feed",
-    copy: "A continuously refreshed stream of real companies pulled from YC, Remotive, Arbeitnow, SEC EDGAR Form D and careers-page job postings. Browse everything, filter by Hiring, Funding or Remote, and search any company.",
+    copy: "A shared stream of real companies stored from YC, Remotive, Arbeitnow, SEC EDGAR Form D and careers-page job postings. Browse everything, filter by company type, Hiring, Funding or Remote, and search any company.",
     points: [
-      "Auto-refreshes every 30 minutes",
+      "Refreshes only when you ask — stored companies load instantly",
       "Infinite scroll — save any company to your workspace",
       "Anonymous, rounded “verified by people” counts"
     ]
@@ -441,7 +441,7 @@ const faqs = [
   },
   {
     q: "What is the public Company Feed?",
-    a: "A shared feed of real companies pulled from public sources — YC, Remotive, Arbeitnow, SEC EDGAR Form D and careers-page job postings — refreshed every 30 minutes. Filter by All, Hiring, Funding or Remote, search any company, save it to your workspace, or add an anonymous verification. Verification counts only appear in rounded ranges and never show your name; you can opt out in Settings."
+    a: "A shared feed of real companies stored from public sources — YC, Remotive, Arbeitnow, SEC EDGAR Form D and careers-page job postings — and refreshed only when you ask, so stored companies load instantly. Filter by company type, All, Hiring, Funding or Remote, search any company, save it to your workspace, or add an anonymous verification. Verification counts only appear in rounded ranges and never show your name; you can opt out in Settings."
   },
   {
     q: "Where do the companies and people come from?",
@@ -1128,7 +1128,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
               <p className="lp-compare-label lp-compare-label-light">The ApplyEmail loop</p>
               <ul className="lp-compare-list lp-compare-list-light">
                 {[
-                  "A live public Company Feed, refreshed every 30 min",
+                  "A shared public Company Feed — stored and refreshed when you ask",
                   "Companies matched to your resume, with sources",
                   "Verified work emails for decision-makers",
                   "Persona-aware drafts grounded in your work",

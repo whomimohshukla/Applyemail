@@ -1,12 +1,50 @@
 import { z } from "zod";
 import type { RequestHandler } from "express";
 import { userModel } from "../models/user.model.js";
-import { sessionPool } from "../config/database.js";
-import { cacheDel } from "../services/cache.service.js";
+import { prisma, sessionPool } from "../config/database.js";
+import { bumpCacheVersion, cacheDel } from "../services/cache.service.js";
 
 const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(80)
 }).strict();
+
+const feedPreferenceSchema = z.object({
+  publicFeedOptOut: z.boolean()
+}).strict();
+
+export const getFeedPreferences: RequestHandler = async (req, res, next) => {
+  try {
+    const preference = await userModel.getPublicFeedPreference(req.session.userId!);
+    if (!preference) {
+      res.status(404).json({ error: "Account not found." });
+      return;
+    }
+    res.json({ publicFeedOptOut: preference.publicFeedOptOut });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateFeedPreferences: RequestHandler = async (req, res, next) => {
+  try {
+    const parsed = feedPreferenceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "publicFeedOptOut must be true or false." });
+      return;
+    }
+    const userId = req.session.userId!;
+    const preference = await userModel.setPublicFeedOptOut(userId, parsed.data.publicFeedOptOut);
+    if (parsed.data.publicFeedOptOut) {
+      // Opting out removes this user's existing anonymous verifications so
+      // their contribution no longer affects public counts.
+      await prisma.companyVerification.deleteMany({ where: { userId } });
+    }
+    await bumpCacheVersion("feed", "global");
+    res.json({ publicFeedOptOut: preference.publicFeedOptOut });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const updateProfile: RequestHandler = async (req, res, next) => {
   try {

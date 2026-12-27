@@ -1,4 +1,4 @@
-import type { CompanyLeadStatus, Prisma } from "@prisma/client";
+import type { CompanyLeadOrigin, CompanyLeadStatus, Prisma } from "@prisma/client";
 import { companyDomain, companyIdentityKey, companyIdentityKeys, normalizeCompanyName } from "./company-identity.service.js";
 import { isDirectoryHost } from "./website-verify.service.js";
 
@@ -38,6 +38,12 @@ type LeadDetails = {
   score?: number | null;
   evidence?: Prisma.InputJsonValue;
   enrichment?: Prisma.InputJsonValue;
+  /**
+   * Where this lead came from. Defaults to RESEARCH so every research,
+   * lead-finder and quick-send path keeps its existing behaviour. Feed saves
+   * pass FEED; those never downgrade an existing researched lead.
+   */
+  origin?: CompanyLeadOrigin;
 };
 
 type Transaction = Prisma.TransactionClient;
@@ -75,6 +81,7 @@ export async function findOrCreateCompanyLead(
       return !incomingDomain || !savedDomain || incomingDomain === savedDomain || savedNameHasAliases;
     });
 
+  const incomingOrigin: CompanyLeadOrigin = details.origin ?? "RESEARCH";
   const updateData = {
     lastSeenAt: new Date(),
     timesFound: { increment: 1 },
@@ -92,10 +99,28 @@ export async function findOrCreateCompanyLead(
     } : {}),
     ...(details.evidence !== undefined ? { evidence: details.evidence } : {}),
     ...(details.enrichment !== undefined ? { enrichment: details.enrichment } : {}),
+    // A feed bookmark never overwrites an existing researched lead, and a
+    // research save promotes a previously feed-saved company to RESEARCH.
+    ...(match && match.companyLead.origin !== "RESEARCH" ? { origin: "RESEARCH" as const } : {}),
     ...(status ? { status } : {})
   };
 
   if (match) {
+    // Saving an already-known company from the Feed should not mutate its
+    // research counters, fit details or origin. It only records the identity
+    // keys and (in the caller) links the canonical public company id.
+    if (incomingOrigin === "FEED") {
+      const missingKeys = keys.filter((key) =>
+        !matches.some((identity) => identity.companyLeadId === match.companyLeadId && identity.normalizedValue === key)
+      );
+      if (missingKeys.length > 0) {
+        await transaction.companyLeadIdentity.createMany({
+          data: missingKeys.map((normalizedValue) => ({ userId, companyLeadId: match.companyLeadId, normalizedValue })),
+          skipDuplicates: true
+        });
+      }
+      return { lead: match.companyLead, seenBefore: true };
+    }
     const lead = await transaction.companyLead.update({
       where: { id: match.companyLeadId },
       data: updateData
@@ -125,6 +150,7 @@ export async function findOrCreateCompanyLead(
       remoteFriendly: details.remoteFriendly ?? null,
       fitReason: details.fitReason ?? null,
       score: details.score ?? null,
+      origin: incomingOrigin,
       ...(details.evidence !== undefined ? { evidence: details.evidence } : {}),
       ...(details.enrichment !== undefined ? { enrichment: details.enrichment } : {}),
       ...(status ? { status } : {}),

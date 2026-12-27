@@ -12,6 +12,7 @@ import {
   CreditCard,
   Fingerprint,
   FlaskConical,
+  Globe2,
   KeyRound,
   LogOut,
   Mail,
@@ -25,6 +26,7 @@ import { ContactOutLab } from "../components/ContactOutLab.js";
 import { getEmailAccount, getApiKey, getGmailAuthUrl, disconnectEmail, setApiKey } from "../lib/integrations-api.js";
 import { GoogleIcon, LinkedInIcon } from "../components/Icons.js";
 import { linkAuthUrl, request } from "../lib/api.js";
+import { getFeedPreferences, updateFeedPreferences } from "../lib/feed-api.js";
 import { toast } from "../lib/feedback.js";
 import {
   clearStoredAvatar,
@@ -71,8 +73,8 @@ const accountErrorMessages: Record<string, string> = {
   signin_expired: "That connection attempt expired. Please start again."
 };
 
-const baseSectionIds = ["profile", "sign-in", "billing", "gmail", "contactout", "danger"];
-const adminSectionIds = ["profile", "sign-in", "billing", "gmail", "contactout", "lab", "danger"];
+const baseSectionIds = ["profile", "sign-in", "billing", "gmail", "contactout", "feed", "danger"];
+const adminSectionIds = ["profile", "sign-in", "billing", "gmail", "contactout", "lab", "feed", "danger"];
 
 /** Square-crop and resize an uploaded photo so it fits comfortably in local storage. */
 function resizeAvatarFile(file: File, size = 256): Promise<string> {
@@ -141,6 +143,8 @@ export function SettingsPage({
   const [loadingGmail, setLoadingGmail] = useState(true);
   const [gmailNotice, setGmailNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [gmailOauth, setGmailOauth] = useState<{ clientId: string | null; redirectUri: string } | null>(null);
+  const [feedOptOut, setFeedOptOut] = useState<boolean | null>(null);
+  const [savingFeedPref, setSavingFeedPref] = useState(false);
   const [oauthOpen, setOAuthOpen] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 640px)").matches);
 
   const [contactOutKey, setContactOutKey] = useState("");
@@ -165,6 +169,14 @@ export function SettingsPage({
     void request<{ providers: { google: boolean; linkedin: boolean } }>("/auth/providers")
       .then((result) => setProvidersAvailable(result.providers))
       .catch(() => setProvidersAvailable(null));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getFeedPreferences()
+      .then((result) => { if (!cancelled) setFeedOptOut(result.publicFeedOptOut); })
+      .catch(() => { if (!cancelled) setFeedOptOut(false); });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -303,6 +315,27 @@ export function SettingsPage({
       console.error("Failed to load integrations:", error);
     } finally {
       setLoadingGmail(false);
+    }
+  }
+
+  async function handleFeedContributionChange(contribute: boolean) {
+    if (savingFeedPref) return;
+    setSavingFeedPref(true);
+    try {
+      const result = await updateFeedPreferences(!contribute);
+      setFeedOptOut(result.publicFeedOptOut);
+      toast.success(
+        result.publicFeedOptOut
+          ? "Company Feed contribution turned off."
+          : "Company Feed contribution turned on.",
+        result.publicFeedOptOut
+          ? { description: "Your existing anonymous verifications were removed from public counts." }
+          : undefined
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update Company Feed privacy.");
+    } finally {
+      setSavingFeedPref(false);
     }
   }
 
@@ -752,6 +785,42 @@ export function SettingsPage({
           render: <ContactOutLab hasSavedKey={Boolean(contactOutKey.trim())} />
         }]
       : []),
+    {
+      id: "feed",
+      icon: <Glyph icon={Globe2} size={19} />,
+      title: "Company Feed privacy",
+      description: "Control whether public company facts from your workspace can appear in the shared Company Feed.",
+      render: (
+        <div className="settings-action-row flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 max-w-xl">
+            <p className="text-[12.5px] font-semibold text-[#2b2820]">
+              Contribute researched companies to the public feed
+            </p>
+            <p className="mt-0.5 text-[11px] leading-5 text-[#857d6e]">
+              When on, public company facts — name, website, description, industry, location, team size and remote-friendly status — can be shown in the shared Company Feed.
+              Contacts, emails, resumes, prompts, fit scores and outreach are never shared.
+              Turning this off removes your existing anonymous verifications from public counts.
+            </p>
+            <p className="mt-1.5 text-[11px] font-medium text-[#5f574a]" aria-live="polite">
+              {feedOptOut === null
+                ? "Loading your preference…"
+                : feedOptOut
+                  ? "Off — your workspace does not contribute to the public feed."
+                  : "On — public company facts from your research can appear in the feed."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={feedOptOut === false}
+            aria-label="Contribute public company facts to the Company Feed"
+            disabled={feedOptOut === null || savingFeedPref}
+            onClick={() => void handleFeedContributionChange(feedOptOut === true)}
+            className="settings-feed-switch"
+          />
+        </div>
+      )
+    },
     {
       id: "danger",
       icon: <Glyph icon={Trash2} size={19} />,

@@ -15,6 +15,7 @@ import { campaignsRouter } from "./routes/campaigns.routes.js";
 import { integrationsRouter } from "./routes/integrations.routes.js";
 import { billingRouter } from "./routes/billing.routes.js";
 import { assistantRouter } from "./routes/assistant.routes.js";
+import { feedRouter } from "./routes/feed.routes.js";
 
 const app = express();
 
@@ -114,6 +115,7 @@ app.use("/api/v1/campaigns", campaignsRouter);
 app.use("/api/v1/integrations", integrationsRouter);
 app.use("/api/v1/billing", billingRouter);
 app.use("/api/v1/assistant", assistantRouter);
+app.use("/api/v1/feed", feedRouter);
 app.use((_req, res) => {
   res.status(404).json({ error: "Route not found" });
 });

@@ -24,6 +24,7 @@ const ResearchPage = lazy(() => named(import("./pages/ResearchPage.js"), "Resear
 const LeadFinderPage = lazy(() => named(import("./pages/LeadFinderPage.js"), "LeadFinderPage"));
 const QuickSendPage = lazy(() => named(import("./pages/QuickSendPage.js"), "QuickSendPage"));
 const CompaniesPage = lazy(() => named(import("./pages/CompaniesPage.js"), "CompaniesPage"));
+const FeedPage = lazy(() => named(import("./pages/FeedPage.js"), "FeedPage"));
 const ContactsPage = lazy(() => import("./pages/ContactsPage.js"));
 const CampaignsPage = lazy(() => import("./pages/CampaignsPage.js"));
 const CampaignCreatePage = lazy(() => import("./pages/CampaignCreatePage.js"));
@@ -232,8 +233,8 @@ export default function App() {
 
   // Signed-in users should never land on the sign-in screens.
   useEffect(() => {
-    if (user && (pathname === "/login" || pathname === "/signup")) {
-      navigate("/workspace");
+    if (user && (pathname === "/login" || pathname === "/signup" || pathname === "/")) {
+      navigate("/feed");
     }
   }, [user, pathname]);
 
@@ -315,7 +316,7 @@ export default function App() {
           summary={billing}
           onComplete={(next) => {
             setBilling(next);
-            navigate("/workspace");
+            navigate("/feed");
           }}
           onSignOut={() => void signOut()}
         />
@@ -330,6 +331,7 @@ export default function App() {
         pathname === "/workspace" ||
         pathname === "/settings" ||
         pathname === "/companies" ||
+        pathname === "/feed" ||
         pathname === "/lead-finder" ||
         pathname === "/quick-send" ||
         pathname === "/billing" ||
@@ -354,7 +356,7 @@ export default function App() {
                   ? `Welcome to ApplyEmail, ${authenticatedUser.name.split(" ")[0]}.`
                   : "You're signed in."
               );
-              navigate("/workspace");
+              navigate("/feed");
             }}
             navigate={navigate}
           />
@@ -424,6 +426,10 @@ export default function App() {
 
     if (pathname === "/companies") {
       return <CompaniesPage key={`${pathname}${search}`} navigate={navigate} />;
+    }
+
+    if (pathname === "/feed") {
+      return <FeedPage navigate={navigate} />;
     }
 
     if (pathname === "/lead-finder") {

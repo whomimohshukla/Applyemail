@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --import tsx --test test/*.test.ts",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "feed:backfill": "tsx src/scripts/feed-backfill.ts",
+    "feed:refresh": "tsx src/scripts/feed-refresh.ts"
   },
   "dependencies": {
     "@langchain/core": "^1.5.2",

@@ -34,6 +34,21 @@ export const userModel = {
     return prisma.user.update({ where: { id }, data: { name } });
   },
 
+  getPublicFeedPreference(id: string) {
+    return prisma.user.findUnique({
+      where: { id },
+      select: { publicFeedOptOut: true }
+    });
+  },
+
+  setPublicFeedOptOut(id: string, publicFeedOptOut: boolean) {
+    return prisma.user.update({
+      where: { id },
+      data: { publicFeedOptOut },
+      select: { publicFeedOptOut: true }
+    });
+  },
+
   delete(id: string) {
     return prisma.user.delete({ where: { id } });
   },

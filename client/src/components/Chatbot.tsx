@@ -307,7 +307,7 @@ export function Chatbot({ signedIn = false }: { signedIn?: boolean }) {
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#26a665]/50" aria-hidden="true" />
             <div className="pointer-events-none absolute -right-10 -top-16 size-32 rounded-full border border-[#26a665]/20" aria-hidden="true" />
             <div className="relative flex items-center gap-3">
-              <LogoMark size={36} tone="light" className="shadow-lg" />
+              <LogoMark size={36} tone="light" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold leading-tight">Ava · ApplyEmail guide</p>
                 <p className="flex items-center gap-1.5 text-[11px] text-white/55">

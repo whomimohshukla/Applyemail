@@ -41,7 +41,19 @@ const envSchema = z.object({
   SMTP_REQUIRE_TLS: z.enum(["true", "false"]).optional().transform((value) =>
     value === undefined ? undefined : value === "true"
   ),
-  SMTP_FROM: z.string().optional()
+  SMTP_FROM: z.string().optional(),
+  // Public Company Feed on-demand refresh. Every feed key is optional so the
+  // existing deployment continues to boot unchanged. There is no automatic
+  // schedule; refreshes only run when a user requests one.
+  FEED_ENABLED: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
+  FEED_REFRESH_COOLDOWN_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  FEED_USER_AGENT: z.string().trim().min(8).max(240).default("ApplyEmailBot/1.0 (+https://applyemail.vercel.app)"),
+  FEED_SEC_USER_AGENT: z.string().trim().min(8).max(240).optional(),
+  FEED_YC_PAGES: z.coerce.number().int().min(1).max(25).default(6),
+  FEED_REMOTIVE_LIMIT: z.coerce.number().int().min(0).max(100).default(100),
+  FEED_ARBEITNOW_LIMIT: z.coerce.number().int().min(0).max(100).default(100),
+  FEED_SEC_LIMIT: z.coerce.number().int().min(0).max(40).default(20),
+  FEED_CAREERS_URLS: z.string().trim().max(4000).optional()
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -103,6 +103,10 @@ export type CompanyLead = {
   score: number | null;
   evidence: EvidenceSource[] | null;
   enrichment?: CompanyEnrichment | null;
+  /** RESEARCH = resume/prompt research; FEED = saved from the public Feed. */
+  origin?: "RESEARCH" | "FEED";
+  publicCompanyId?: string | null;
+  publicCompany?: { id: string; slug: string } | null;
   status: CompanyLeadStatus;
   timesFound: number;
   firstSeenAt: string;

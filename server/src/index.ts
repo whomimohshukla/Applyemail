@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { prisma, sessionPool, startDatabaseKeepAlive, stopDatabaseKeepAlive, warmDatabase } from "./config/database.js";
 import { closeEmailQueue, startEmailWorker } from "./services/email-queue.service.js";
 import { startCampaignWorker, stopCampaignWorker } from "./workers/campaign.worker.js";
+import { startFeedWorker, stopFeedWorker } from "./workers/feed.worker.js";
 
 // On networks where the IPv6 route is broken (common on home/ISP setups),
 // Node's Happy Eyeballs (autoSelectFamily) keeps trying the dead IPv6
@@ -26,6 +27,7 @@ async function shutdown() {
   await Promise.all([
     closeEmailQueue(),
     stopCampaignWorker(),
+    stopFeedWorker(),
     prisma.$disconnect(),
     sessionPool.end()
   ]);
@@ -52,6 +54,7 @@ void Promise.all([/*startEmailWorker(), startCampaignWorker()*/])
       setTimeout(() => {
         startEmailWorker().catch(err => console.error("Email worker failed:", err));
         startCampaignWorker().catch(err => console.error("Campaign worker failed:", err));
+        startFeedWorker().catch(err => console.error("Feed worker failed:", err));
       }, 1000);
     });
   })
