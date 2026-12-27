@@ -2,8 +2,8 @@ import { LogoMark, Wordmark } from "./Logo.js";
 
 /**
  * Full-page brand loader used while the app boots or a route chunk loads.
- * Warm oat canvas, the 3D ApplyEmail emblem with its built-in flight motion,
- * and a calm progress sweep.
+ * Solid green canvas, the cream monogram with soft square ripples that echo
+ * the tile, and a quiet typing-dot caption.
  */
 export function LoadingScreen({
   label = "Loading ApplyEmail",
@@ -14,38 +14,34 @@ export function LoadingScreen({
 }) {
   return (
     <main
-      className="loading-screen relative grid min-h-screen place-items-center overflow-hidden bg-[#f7f3eb] px-5"
+      className="loading-screen relative grid min-h-screen place-items-center overflow-hidden px-5"
       role="status"
       aria-live="polite"
       aria-busy="true"
       aria-label={label}
     >
-      <div className="pointer-events-none absolute -left-24 top-[8%] size-72 rounded-full border border-[#e4ddcd]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-28 bottom-[4%] size-80 rounded-full border border-[#e4ddcd]" aria-hidden="true" />
-      <div className="pointer-events-none absolute left-[16%] top-[20%] size-2 rounded-full bg-[#f55b43]/60" aria-hidden="true" />
-      <div className="pointer-events-none absolute right-[18%] top-[28%] size-1.5 rounded-full bg-[#26a665]/70" aria-hidden="true" />
-      <div className="pointer-events-none absolute bottom-[18%] left-[28%] size-1 rounded-full bg-[#1e855b]/30" aria-hidden="true" />
-
-      <div className="relative flex w-full max-w-[360px] flex-col items-center text-center">
-        <div className="loading-emblem relative grid size-[112px] place-items-center">
-          <span className="absolute inset-2 rounded-full bg-[#fffdfa]/85 shadow-[0_26px_56px_-28px_rgba(14,65,47,0.45)]" aria-hidden="true" />
-          <span className="loading-emblem-ring absolute -inset-1 rounded-full border border-dashed border-[#8fe6b8]" aria-hidden="true" />
-          <span className="absolute inset-[13px] rounded-full border border-[#e4ddcd]" aria-hidden="true" />
-          <LogoMark size={72} className="relative drop-shadow-[0_14px_24px_rgba(14,65,47,0.28)]" />
+      <div className="loading-stage relative flex w-full max-w-[380px] flex-col items-center text-center">
+        <div className="loading-emblem relative grid size-[168px] place-items-center">
+          <span className="loading-ripple loading-ripple-a" aria-hidden="true" />
+          <span className="loading-ripple loading-ripple-b" aria-hidden="true" />
+          <span className="loading-ripple loading-ripple-c" aria-hidden="true" />
+          <LogoMark size={88} className="loading-logo relative" />
         </div>
 
-        <div className="mt-7 flex items-center gap-2.5">
-          <Wordmark className="text-[27px] text-[#17150f]" />
-        </div>
+        <Wordmark className="loading-wordmark mt-6 text-[30px] text-[#17150f]" />
 
-        <p className="mt-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#163a2a]">
+        <p className="loading-caption mt-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-[#163a2a]">
           {caption}
+          <span className="loading-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
         </p>
 
-        <div className="mt-6 h-1.5 w-44 overflow-hidden rounded-full bg-[#e6dfd2]">
-          <span className="loading-bar block h-full w-1/2 rounded-full bg-[#1e855b]" />
-        </div>
-        <p className="mt-3 text-[11px] text-[#163a2a]">A calmer way to reach out.</p>
+        <p className="loading-tagline mt-5 text-[11px] font-medium text-[#163a2a]">
+          A calmer way to reach out.
+        </p>
       </div>
     </main>
   );
