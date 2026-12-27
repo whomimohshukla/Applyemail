@@ -30,6 +30,8 @@ const workspaceNav: NavItem[] = [
   { label: "Contacts", path: "/contacts", match: (path) => path === "/contacts" }
 ];
 
+const publicSectionIds = ["for-you", "how-it-works", "pricing"] as const;
+
 function appNavigate(path: string) {
   const navigate = (window as unknown as { appNavigate?: (path: string) => void }).appNavigate;
   if (navigate) {
@@ -85,11 +87,13 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
   const [profileOpen, setProfileOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [elevated, setElevated] = useState(false);
+  const [activeSection, setActiveSection] = useState<string | null>(null);
   const [user, setUser] = useState<HeaderUser | null>(cachedUser ?? null);
   const [signingOut, setSigningOut] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
   const profileButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobilePanelRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressRef = useRef<HTMLSpanElement | null>(null);
   const currentPath = window.location.pathname;
 
   // Keep the mobile panel mounted long enough to play its close animation.
@@ -102,23 +106,67 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
     return () => window.clearTimeout(timer);
   }, [mobileOpen]);
 
-  // Scroll: a single passive, rAF-throttled listener that only flips the
-  // bar's border/shadow once past 8px. No progress bar, no polling interval.
+  // Scroll: one passive, rAF-throttled listener drives the elevated glass bar,
+  // the reading-progress line, and the active in-page section highlight. The
+  // progress line is updated imperatively so scrolling never re-renders React.
   useEffect(() => {
     let ticking = false;
+    let lastElevated: boolean | null = null;
+    let lastSection: string | null = null;
+
     const update = () => {
       ticking = false;
-      setElevated(window.scrollY > 8);
+      const scrollY = window.scrollY;
+
+      const nextElevated = scrollY > 10;
+      if (nextElevated !== lastElevated) {
+        lastElevated = nextElevated;
+        setElevated(nextElevated);
+      }
+
+      const scrollable = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const progress = Math.min(1, Math.max(0, scrollY / scrollable));
+      const progressBar = scrollProgressRef.current;
+      if (progressBar) {
+        progressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
+
+      if (!signedIn) {
+        // The marker sits a little below the sticky bar so a section becomes
+        // active as its heading settles into view.
+        const marker = scrollY + Math.min(190, window.innerHeight * 0.32);
+        let current: string | null = null;
+        for (const id of publicSectionIds) {
+          const section = document.getElementById(id);
+          if (!section) continue;
+          const top = section.getBoundingClientRect().top + scrollY;
+          const bottom = top + section.offsetHeight;
+          if (marker >= top && marker < bottom) current = id;
+        }
+        if (current !== lastSection) {
+          lastSection = current;
+          setActiveSection(current);
+        }
+      }
     };
-    const onScroll = () => {
+
+    const requestUpdate = () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(update);
     };
+
     update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", requestUpdate, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", requestUpdate);
+      window.removeEventListener("resize", requestUpdate);
+    };
+  }, [signedIn]);
 
   // Real identity for the avatar/menu, fetched once (module-cached).
   useEffect(() => {
@@ -232,38 +280,60 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
       </a>
       <header
         ref={headerRef}
-        className={`site-header ${barElevated ? "site-header-elevated" : ""}`}
+        className={`site-header ${barElevated ? "site-header-elevated" : ""} ${elevated ? "site-header-scrolled" : ""}`}
       >
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:gap-5 sm:px-6">
+        <div className="site-header-inner mx-auto flex w-full max-w-6xl items-center gap-3 px-4 sm:gap-5 sm:px-6">
           <button
             type="button"
             onClick={() => go(signedIn ? "/workspace" : "/")}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-full text-[17px] font-semibold tracking-[-.045em] text-neutral-900 transition-opacity hover:opacity-80"
+            className="site-logo inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-full text-[17px] font-semibold tracking-[-.045em] text-neutral-900 transition-opacity hover:opacity-80"
             aria-label="ApplyEmail home"
           >
-            <LogoMark size={30} />
+            <span className="site-logo-mark inline-flex shrink-0">
+              <LogoMark size={30} />
+            </span>
             <Wordmark />
           </button>
 
           {!signedIn ? (
             <>
-              <nav className="hidden flex-1 items-center justify-center gap-7 md:flex" aria-label="Main navigation">
-                <a className="site-nav-link" href="#how-it-works">How it works</a>
-                <a className="site-nav-link" href="#for-you">Who it's for</a>
-                <a className="site-nav-link" href="#pricing">Pricing</a>
-                <button
-                  type="button"
-                  className="site-nav-link"
-                  onClick={() => (onWatchTour ? onWatchTour() : setTourOpen(true))}
-                >
-                  Product tour
-                </button>
+              <nav className="hidden flex-1 items-center justify-center md:flex" aria-label="Main navigation">
+                <div className="site-public-nav">
+                  <a
+                    className={`site-nav-link ${activeSection === "how-it-works" ? "site-nav-link-active" : ""}`}
+                    aria-current={activeSection === "how-it-works" ? "location" : undefined}
+                    href="#how-it-works"
+                  >
+                    How it works
+                  </a>
+                  <a
+                    className={`site-nav-link ${activeSection === "for-you" ? "site-nav-link-active" : ""}`}
+                    aria-current={activeSection === "for-you" ? "location" : undefined}
+                    href="#for-you"
+                  >
+                    Who it's for
+                  </a>
+                  <a
+                    className={`site-nav-link ${activeSection === "pricing" ? "site-nav-link-active" : ""}`}
+                    aria-current={activeSection === "pricing" ? "location" : undefined}
+                    href="#pricing"
+                  >
+                    Pricing
+                  </a>
+                  <button
+                    type="button"
+                    className="site-nav-link"
+                    onClick={() => (onWatchTour ? onWatchTour() : setTourOpen(true))}
+                  >
+                    Product tour
+                  </button>
+                </div>
               </nav>
               <div className="ml-auto flex items-center gap-1.5 md:ml-0">
                 <button type="button" onClick={() => go("/login")} className="site-nav-link px-2.5 max-md:hidden">
                   Sign in
                 </button>
-                <button type="button" onClick={() => go("/signup")} className="group inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#1e855b] px-4 text-[13px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(30,133,91,.9)] transition hover:-translate-y-0.5 hover:bg-[#186b49] hover:shadow-[0_16px_30px_-14px_rgba(30,133,91,.9)] max-md:hidden">
+                <button type="button" onClick={() => go("/signup")} className="site-header-cta group inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#1e855b] px-4 text-[13px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(30,133,91,.9)] transition hover:-translate-y-0.5 hover:bg-[#186b49] hover:shadow-[0_16px_30px_-14px_rgba(30,133,91,.9)] max-md:hidden">
                   Get started
                   <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
@@ -392,6 +462,10 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
               <span className="site-burger-line" />
             </span>
           </button>
+        </div>
+
+        <div className="site-scroll-progress" aria-hidden="true">
+          <span ref={scrollProgressRef} className="site-scroll-progress-bar" />
         </div>
 
         {mobileRendered && (
