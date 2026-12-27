@@ -30,7 +30,7 @@ const workspaceNav: NavItem[] = [
   { label: "Contacts", path: "/contacts", match: (path) => path === "/contacts" }
 ];
 
-const publicSectionIds = ["for-you", "how-it-works", "pricing"] as const;
+const publicSectionIds = ["features", "for-you", "how-it-works", "pricing"] as const;
 
 function appNavigate(path: string) {
   const navigate = (window as unknown as { appNavigate?: (path: string) => void }).appNavigate;
@@ -300,6 +300,13 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
               <nav className="hidden flex-1 items-center justify-center md:flex" aria-label="Main navigation">
                 <div className="site-public-nav">
                   <a
+                    className={`site-nav-link ${activeSection === "features" ? "site-nav-link-active" : ""}`}
+                    aria-current={activeSection === "features" ? "location" : undefined}
+                    href="#features"
+                  >
+                    Features
+                  </a>
+                  <a
                     className={`site-nav-link ${activeSection === "how-it-works" ? "site-nav-link-active" : ""}`}
                     aria-current={activeSection === "how-it-works" ? "location" : undefined}
                     href="#how-it-works"
@@ -539,6 +546,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                   <p className="site-mobile-section-label">Menu</p>
                   <div className="grid gap-1.5">
                     {[
+                      { label: "Features", href: "#features" },
                       { label: "How it works", href: "#how-it-works" },
                       { label: "Who it's for", href: "#for-you" },
                       { label: "Pricing", href: "#pricing" }
@@ -555,7 +563,7 @@ export function SiteHeader({ signedIn = false, onWatchTour }: { signedIn?: boole
                     ))}
                     <button
                       type="button"
-                      style={{ animationDelay: "84ms" }}
+                      style={{ animationDelay: "112ms" }}
                       onClick={() => {
                         setMobileOpen(false);
                         if (onWatchTour) onWatchTour();

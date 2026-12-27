@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   BarChart3,
   Briefcase,
+  Building2,
   Check,
   ClipboardList,
   Clock,
@@ -24,6 +25,7 @@ import {
   HeartHandshake,
   Laptop,
   Mail,
+  Megaphone,
   PenTool,
   Play,
   Reply,
@@ -32,6 +34,7 @@ import {
   ShieldCheck,
   Shuffle,
   Sparkles,
+  Target,
   Users,
   X
 } from "lucide-react";
@@ -216,13 +219,137 @@ const companyMatches = [
   }
 ];
 
+const features = [
+  {
+    icon: Building2,
+    kicker: "Discover",
+    title: "Public Company Feed",
+    copy: "A continuously refreshed stream of real companies pulled from YC, Remotive, Arbeitnow, SEC EDGAR Form D and careers-page job postings. Browse everything, filter by Hiring, Funding or Remote, and search any company.",
+    points: [
+      "Auto-refreshes every 30 minutes",
+      "Infinite scroll — save any company to your workspace",
+      "Anonymous, rounded “verified by people” counts"
+    ]
+  },
+  {
+    icon: FileText,
+    kicker: "Profile",
+    title: "Resume to search-ready profile",
+    copy: "Upload a PDF or DOCX resume and review the extracted profile — headline, skills, roles, projects and achievements. Edit anything before it powers your matches, drafts and search preferences.",
+    points: [
+      "PDF or DOCX up to 8 MB",
+      "Editable profile and saved default filters"
+    ]
+  },
+  {
+    icon: Search,
+    kicker: "Research",
+    title: "Evidence-backed shortlist",
+    copy: "The research agent searches live public sources and returns companies matched to your experience, with a fit score, fit explanation, hiring signals, team details and links to the evidence. Filter by industry, location, team size or remote-friendly.",
+    points: [
+      "10+ matches when evidence supports it",
+      "Thin evidence means fewer matches — never invented ones"
+    ]
+  },
+  {
+    icon: Target,
+    kicker: "Lead Finder",
+    title: "Research from a link or a name",
+    copy: "Paste a LinkedIn person or company URL, a company website, a person's name or a company name. ApplyEmail resolves the real company, gathers public evidence and ranks the best-fit people to contact.",
+    points: [
+      "Works on every plan, no resume required",
+      "Save ranked people straight to Contacts"
+    ]
+  },
+  {
+    icon: Users,
+    kicker: "People",
+    title: "Decision-makers, not generic inboxes",
+    copy: "Discover named founders, executives, recruiters and senior team members from public sources. On Starter and Pro, verified work emails and phone numbers are resolved for you in a searchable contacts directory.",
+    points: [
+      "Verified work emails and phone numbers on paid plans",
+      "Primary-email choice and LinkedIn lookup"
+    ]
+  },
+  {
+    icon: PenTool,
+    kicker: "Writing",
+    title: "Persona-aware email drafts",
+    copy: "Every draft is grounded in your resume and the company's actual work — and written for the recipient's real role. Founders, founding engineers, recruiters, senior peers and other teams each get a different, relevant angle.",
+    points: [
+      "Override the recipient type when you know better",
+      "Tone, length and custom polish instructions"
+    ]
+  },
+  {
+    icon: Send,
+    kicker: "Quick Send",
+    title: "Turn any post into an email",
+    copy: "Paste a job post, LinkedIn post, DM or email thread. Any email address or phone number is extracted exactly as written, the company is verified with live evidence, and a short, post-specific email is drafted for you.",
+    points: [
+      "Contact details are never invented",
+      "Opens a WhatsApp chat when a phone number is present"
+    ]
+  },
+  {
+    icon: ShieldCheck,
+    kicker: "Sending",
+    title: "Reviewed, then sent from your Gmail",
+    copy: "Connect your own Gmail through Google OAuth. You see the recipient, subject, body and attached resume before anything sends — nothing goes out in the background, and expired or revoked access is surfaced so you can reconnect.",
+    points: [
+      "Confirm-before-send in every flow",
+      "Resume attached automatically; facts and links checked"
+    ]
+  },
+  {
+    icon: Reply,
+    kicker: "Follow-up",
+    title: "Follow-ups that stop on reply",
+    copy: "One polite follow-up is scheduled per sent email — 4 days after a direct or Quick Send email, 7 days for campaigns. The moment a Gmail reply is detected it is cancelled automatically.",
+    points: [
+      "Replies inbox with threads and AI reply drafts",
+      "Edit, send, reschedule or cancel from one place"
+    ]
+  },
+  {
+    icon: Megaphone,
+    kicker: "Campaigns",
+    title: "One company or a whole list",
+    copy: "Build a campaign for one company's shortlist, or paste a bulk email list across companies. Each recipient gets an editable draft — with {{companyName}} personalization in bulk mode — and you control every send.",
+    points: [
+      "Test emails, send delays and pause / resume / cancel",
+      "Per-recipient drafts, follow-up schedule and stats"
+    ]
+  },
+  {
+    icon: ClipboardList,
+    kicker: "Records",
+    title: "Every send, in one searchable record",
+    copy: "Search your sent history with full message view, reply state and follow-up status. The All details register keeps every sent email — person, company, contact details, subject, resume and campaign — in one flat table.",
+    points: [
+      "Export to CSV, PDF and Word (DOCX)",
+      "Owner attribution on PDF and Word exports"
+    ]
+  },
+  {
+    icon: Sparkles,
+    kicker: "Assistant",
+    title: "Ava, the product assistant",
+    copy: "Ask Ava how ApplyEmail works, what a plan includes or how to shape your search. Answers come from current product facts and your profile — like keeping the product tour one message away.",
+    points: [
+      "Signed-in assistant chat, rate limited and private",
+      "Explains plans, research, writing and follow-ups"
+    ]
+  }
+];
+
 const loopSteps = [
   {
     number: "01",
-    icon: FileText,
-    title: "Add your experience",
-    copy: "Upload your resume and review the extracted profile — skills, roles, projects and the achievements worth mentioning. Then describe the companies you want to meet.",
-    detail: "PDF or DOCX · editable profile",
+    icon: Globe,
+    title: "Start with the feed or your resume",
+    copy: "Browse the public Company Feed for fresh hiring, funding and remote signals, or upload your resume (PDF or DOCX) and review the extracted profile. Then describe the companies you want to meet.",
+    detail: "Company Feed · PDF or DOCX · editable profile",
     iconBg: "#dff5e9",
     iconFg: "#1e855b"
   },
@@ -230,7 +357,7 @@ const loopSteps = [
     number: "02",
     icon: Search,
     title: "Get a sourced shortlist",
-    copy: "A research agent searches public sources and returns companies matched to your experience, with fit explanations, hiring signals and links to the evidence behind each one.",
+    copy: "A research agent searches live public sources and returns companies matched to your experience, with fit explanations, hiring signals and links to the evidence behind each one. Lead Finder works from a link or name too.",
     detail: "10+ matches when evidence supports it",
     iconBg: "#fde0db",
     iconFg: "#a72a17"
@@ -239,7 +366,7 @@ const loopSteps = [
     number: "03",
     icon: Users,
     title: "Reach the right person",
-    copy: "Open a match to find founders, executives and senior team members from public sources. On Starter and Pro, verified work emails and phone numbers are resolved for you.",
+    copy: "Open a match to find founders, executives, recruiters and senior team members from public sources. On Starter and Pro, verified work emails and phone numbers are resolved in your searchable Contacts directory.",
     detail: "Decision-makers, not generic inboxes",
     iconBg: "#fceecd",
     iconFg: "#947015"
@@ -247,15 +374,15 @@ const loopSteps = [
   {
     number: "04",
     icon: Send,
-    title: "Send once, follow up for free",
-    copy: "Review a personal email grounded in your resume and that company's work, attach your resume, and send from your own Gmail. The follow-up is scheduled — and cancelled the moment they reply.",
+    title: "Write once, send, follow up",
+    copy: "Review a persona-aware email grounded in your resume and that company's work, attach your resume, and send from your own Gmail. Use Quick Send or campaigns, then let the follow-up go out only if nobody replies.",
     detail: "Nothing sends without your approval",
     iconBg: "#d5f2e3",
     iconFg: "#186b46"
   }
 ];
 
-const flowRail = ["Resume", "Research", "People", "Send", "Follow-up"];
+const flowRail = ["Feed", "Resume", "Research", "Outreach", "Follow-up"];
 
 const plans = [
   {
@@ -264,10 +391,11 @@ const plans = [
     cadence: "forever",
     summary: "For a first, focused search.",
     features: [
+      "Public Company Feed access",
       "3 company searches each month",
       "Sourced matches with fit explanations",
       "Hiring signals and company details",
-      "People discovery from public sources",
+      "Public people discovery",
       "Draft preview in the workspace"
     ],
     cta: "Start free",
@@ -282,8 +410,8 @@ const plans = [
       "30 company searches each month",
       "Everything in Free",
       "Verified work emails and phone numbers",
-      "Personal email drafts from your resume",
-      "Send from your own Gmail",
+      "Persona-aware drafts with tone and polish",
+      "Quick Send + Gmail sending",
       "Automatic follow-ups and campaigns"
     ],
     cta: "Choose Starter",
@@ -309,27 +437,43 @@ const plans = [
 const faqs = [
   {
     q: "Is ApplyEmail a bulk cold-email tool?",
-    a: "No. It is a research-first workspace. Companies have to be grounded in public evidence, and every email is written for one person at one company. You review the recipient, subject, body and resume before anything sends."
+    a: "No. It is a research-first workspace. Companies and people are grounded in public evidence, and every email is written for one person at one company. You review the recipient, subject, body and resume before anything sends — even in campaigns."
+  },
+  {
+    q: "What is the public Company Feed?",
+    a: "A shared feed of real companies pulled from public sources — YC, Remotive, Arbeitnow, SEC EDGAR Form D and careers-page job postings — refreshed every 30 minutes. Filter by All, Hiring, Funding or Remote, search any company, save it to your workspace, or add an anonymous verification. Verification counts only appear in rounded ranges and never show your name; you can opt out in Settings."
   },
   {
     q: "Where do the companies and people come from?",
-    a: "Public web sources and professional profiles. Every match includes links to the evidence behind it, and hiring signals should always be checked at the source before you act on them. When the evidence is thin, ApplyEmail returns fewer matches rather than inventing companies."
+    a: "Public web sources and professional profiles. Every research match includes links to the evidence behind it, and hiring signals should always be checked at the source before you act on them. When the evidence is thin, ApplyEmail returns fewer matches rather than inventing companies."
   },
   {
     q: "Does it send from my email?",
-    a: "Yes — from your own connected Gmail, with your resume attached, and only after you press send. ApplyEmail never sends in the background without your approval."
+    a: "Yes — from your own connected Gmail, with your resume attached, and only after you confirm the recipient, subject, body and resume. ApplyEmail never sends in the background without your approval."
+  },
+  {
+    q: "How does persona-aware drafting work?",
+    a: "ApplyEmail detects the recipient's role and angles the email accordingly: founders and founding engineers get an ownership-focused note, recruiters get fit and availability, senior engineers and product peers get proof-of-work. You can override the recipient type, add polish instructions, and edit every line. Facts, contact details, links, sign-off and resume attachment are checked before sending."
+  },
+  {
+    q: "What is Quick Send?",
+    a: "Paste a job post, LinkedIn post, DM or email thread. ApplyEmail extracts any email address or phone number exactly as written, verifies the company with live evidence, and drafts a short email for that post. You can attach your resume, send from Gmail, or open a WhatsApp chat when a phone number is present."
   },
   {
     q: "What happens when someone replies?",
-    a: "The reply lands in your Follow-ups inbox and the scheduled follow-up is cancelled automatically. AI can draft a response, but you still edit and approve it before it goes out."
+    a: "The reply lands in your Follow-ups inbox and the scheduled follow-up is cancelled automatically. AI can draft a response, but you still edit and approve it before it goes out from the same thread."
+  },
+  {
+    q: "Can I run campaigns or a bulk email list?",
+    a: "Yes. Build a campaign for one company or paste a bulk email list across companies. Each recipient gets an editable draft (with {{companyName}} personalization in bulk mode), plus test emails, send delays, pause/resume/cancel controls, follow-ups and stats. You still confirm before anything is sent."
   },
   {
     q: "Do I need a paid plan?",
-    a: "Free includes 3 company searches a month, sourced matches and people discovery. Starter and Pro unlock verified work emails and phone numbers, sending, campaigns, automatic follow-ups and full sent history."
+    a: "Free includes the public Company Feed, 3 company searches a month, sourced matches and public people discovery. Starter and Pro unlock verified work emails and phone numbers, persona-aware drafts, Quick Send, Gmail sending, campaigns, automatic follow-ups and the Contacts directory. Pro adds a larger allowance and the full sent and follow-up workspace."
   },
   {
     q: "Can I use it without a resume?",
-    a: "Lead Finder can research a specific company without one. Adding a resume improves fit ranking and lets ApplyEmail write a personal draft grounded in your actual experience."
+    a: "Yes. The Company Feed and Lead Finder work without a resume — paste a link, company or person name and research from there. Adding a resume improves fit ranking and lets ApplyEmail write a personal draft grounded in your actual experience."
   },
   {
     q: "Is it useful for a career switch or a return after a break?",
@@ -518,7 +662,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
                 <span style={{ background: "#fceecd", color: "#947015" }}>NG</span>
                 <span style={{ background: "#dcf3e8", color: "#218a5f" }}>+6</span>
               </span>
-              Research-first, human-approved
+              Public Company Feed · research-first · human-approved
             </span>
 
             <h1 className="lp-display lp-hero-title lp-rise" style={{ "--lp-delay": "70ms" } as CSSProperties}>
@@ -536,9 +680,10 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
             </p>
 
             <p className="lp-hero-sub lp-rise" style={{ "--lp-delay": "170ms" } as CSSProperties}>
-              Turn your resume into a sourced shortlist of companies, find the people worth
-              contacting, and send one personal email from your own Gmail. The follow-up is
-              scheduled — and cancelled the moment someone replies.
+              Explore a live public Company Feed, turn your resume into an evidence-backed
+              shortlist, find the people worth writing to, and draft a persona-aware email
+              grounded in your work. Send from your own Gmail — with Quick Send, campaigns and
+              follow-ups that stop the moment someone replies.
             </p>
 
             <div className="lp-hero-actions lp-rise" style={{ "--lp-delay": "230ms" } as CSSProperties}>
@@ -556,7 +701,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
 
             <ul className="lp-hero-proof lp-rise" style={{ "--lp-delay": "290ms" } as CSSProperties}>
               <li>Free · 3 searches a month</li>
-              <li>No credit card</li>
+              <li>Company Feed included</li>
               <li>Sends from your Gmail</li>
             </ul>
           </div>
@@ -727,6 +872,57 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
             </div>
             <p className="lp-tour-caption">Search, shortlist, write, send — in one flow.</p>
           </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------ Features */}
+      <section id="features" data-reveal className="lp-section lp-features">
+        <div className="lp-shell">
+          <div className="lp-section-head lp-section-head-center">
+            <p className="lp-eyebrow">All features</p>
+            <h2 className="lp-display lp-section-title">
+              Everything from discovery to <em>follow-up.</em>
+            </h2>
+            <p className="lp-section-sub">
+              One workspace replaces the job board, the research tabs, the writing doc and the
+              follow-up reminder. Here is exactly what is inside — and what each part does.
+            </p>
+          </div>
+
+          <div className="lp-feature-grid">
+            {features.map((feature, index) => (
+              <article
+                key={feature.title}
+                data-reveal
+                style={{ "--reveal-delay": `${(index % 3) * 45}ms` } as CSSProperties}
+                className="lp-feature"
+              >
+                <div className="lp-feature-top">
+                  <span className="lp-feature-icon">
+                    <Glyph icon={feature.icon} size={18} />
+                  </span>
+                  <span className="lp-feature-kicker">{feature.kicker}</span>
+                </div>
+                <h3 className="lp-feature-title">{feature.title}</h3>
+                <p className="lp-feature-copy">{feature.copy}</p>
+                <ul className="lp-feature-points">
+                  {feature.points.map((point) => (
+                    <li key={point}>
+                      <Check size={11} strokeWidth={3} aria-hidden="true" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+
+          <p className="lp-personas-note lp-features-note">
+            Every plan includes the public Company Feed and research workspace.{" "}
+            <button type="button" onClick={() => navigate("/signup")}>
+              Create your free account <ArrowRight size={12} />
+            </button>
+          </p>
         </div>
       </section>
 
@@ -913,8 +1109,9 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
                   "The same email to everyone",
                   "Guessed or scraped addresses",
                   "No idea who actually decides",
+                  "Templates that ignore the person's role",
                   "A follow-up only if you remember",
-                  "Replies scattered across inboxes"
+                  "Replies and records scattered everywhere"
                 ].map((item) => (
                   <li key={item}>
                     <span className="lp-compare-mark lp-compare-mark-x">
@@ -931,10 +1128,11 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
               <p className="lp-compare-label lp-compare-label-light">The ApplyEmail loop</p>
               <ul className="lp-compare-list lp-compare-list-light">
                 {[
-                  "Companies matched to your resume",
-                  "Every match linked to its source",
+                  "A live public Company Feed, refreshed every 30 min",
+                  "Companies matched to your resume, with sources",
                   "Verified work emails for decision-makers",
-                  "One reviewed email, sent from your Gmail",
+                  "Persona-aware drafts grounded in your work",
+                  "Quick Send, campaigns and confirm-before-send Gmail",
                   "Follow-up scheduled — cancelled on reply"
                 ].map((item) => (
                   <li key={item}>
@@ -954,17 +1152,17 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
               {
                 icon: Globe,
                 title: "Grounded in evidence",
-                copy: "Every company comes with source links and a fit explanation. When the evidence is thin, you get fewer matches — never invented ones."
+                copy: "Every feed entry and research match carries its public source. Companies come with fit reasoning and hiring signals — and when evidence is thin, you get fewer matches, never invented ones."
               },
               {
                 icon: ShieldCheck,
                 title: "Human in the loop",
-                copy: "You check the recipient, subject, body and resume before anything sends. ApplyEmail prepares the work; you make the call."
+                copy: "You check the recipient, subject, body and resume before anything sends — from a single draft, Quick Send or a campaign. Feed verification is anonymous and rounded, with privacy controls in Settings."
               },
               {
                 icon: Reply,
                 title: "Follow-through built in",
-                copy: "Follow-ups are scheduled automatically and cancelled the moment someone replies. Replies land in one calm inbox."
+                copy: "Follow-ups are scheduled automatically and cancelled the moment someone replies. Replies, AI reply drafts and every sent record live in one calm workspace."
               }
             ].map((value, index) => (
               <article
@@ -1130,6 +1328,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
 
             <nav className="lp-footer-col" aria-label="Product">
               <p className="lp-footer-heading">Product</p>
+              <a href="#features">All features</a>
               <a href="#how-it-works">How it works</a>
               <a href="#for-you">Who it's for</a>
               <a href="#pricing">Pricing</a>
