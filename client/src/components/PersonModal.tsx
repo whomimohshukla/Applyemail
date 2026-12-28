@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { companyLogoCdnUrl } from "./CompanyLogo.js";
 import { createPortal } from "react-dom";
 import {
   Award,
@@ -482,7 +483,7 @@ export function PersonModal({
               <div className="rounded-xl border border-neutral-200 bg-white p-3">
                 <div className="flex items-start gap-3">
                   {company.logoUrl && !/linkedin\.com|licdn\.com/i.test(company.logoUrl) ? (
-                    <img src={company.logoUrl} alt="" className="size-10 shrink-0 rounded-lg border border-neutral-200 object-contain p-1" referrerPolicy="no-referrer" />
+                    <img src={companyLogoCdnUrl(company.logoUrl)} alt="" className="size-10 shrink-0 rounded-lg border border-neutral-200 object-contain p-1" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                   ) : (
                     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-neutral-900 text-[11px] font-bold text-white">{initials(company.name ?? companyLabel)}</span>
                   )}

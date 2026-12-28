@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent
 } from "react";
+import { companyLogoCdnUrl } from "../components/CompanyLogo.js";
 import { TourVideo } from "../components/TourVideo.js";
 import { Glyph } from "../components/Glyph.js";
 import { SiteHeader } from "../components/SiteHeader.js";
@@ -741,7 +742,7 @@ export function HomePage({ navigate }: { navigate: (path: string) => void }) {
                 <div className="lp-match">
                   <span className="lp-match-logo is-real">
                     <img
-                      src="https://www.google.com/s2/favicons?domain=getflex.com&sz=128"
+                      src={companyLogoCdnUrl("https://www.google.com/s2/favicons?domain=getflex.com&sz=128")}
                       alt=""
                       loading="lazy"
                       decoding="async"
