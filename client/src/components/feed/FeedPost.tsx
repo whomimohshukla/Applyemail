@@ -20,11 +20,13 @@ import { Glyph } from "../Glyph.js";
 import { feedCompanyTypeLabel, type PublicFeedCompany } from "../../lib/feed-api.js";
 import {
   hostOf,
+  linkedinCompanyHref,
   primarySignalOf,
   relativeTime,
   SIGNAL_STYLES,
   websiteHrefOf
 } from "./feed-utils.js";
+import { LinkedInIcon } from "./LinkedInIcon.js";
 
 const FALLBACK_BARS = [
   "bg-[#1e855b]",
@@ -299,6 +301,16 @@ export function CompanyPost({
             <span>Source</span>
           </a>
         ) : null}
+        <a
+          href={linkedinCompanyHref(company)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="feed-action-btn is-link is-linkedin"
+          title={`Find ${company.name} on LinkedIn`}
+        >
+          <LinkedInIcon size={15} />
+          <span>LinkedIn</span>
+        </a>
       </footer>
     </article>
   );

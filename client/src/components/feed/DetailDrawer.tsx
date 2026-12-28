@@ -25,11 +25,13 @@ import {
 import {
   formatDate,
   hostOf,
+  linkedinCompanyHref,
   relativeTime,
   SIGNAL_STYLES,
   SOURCE_KIND_LABELS,
   websiteHrefOf
 } from "./feed-utils.js";
+import { LinkedInIcon } from "./LinkedInIcon.js";
 import { VerifiedBadge } from "./FeedPost.js";
 
 export function DetailDrawer({
@@ -211,6 +213,15 @@ export function DetailDrawer({
                   <Glyph icon={Globe2} size={14} /> Website <Glyph icon={ArrowUpRight} size={12} />
                 </a>
               ) : null}
+              <a
+                href={linkedinCompanyHref(company)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="feed-detail-btn is-link"
+                title={`Find ${company.name} on LinkedIn`}
+              >
+                <LinkedInIcon size={14} /> LinkedIn <Glyph icon={ArrowUpRight} size={12} />
+              </a>
             </div>
 
             {company.description ? (

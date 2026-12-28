@@ -123,6 +123,31 @@ export function websiteHrefOf(website?: string | null) {
   }
 }
 
+/**
+ * Open a company's public LinkedIn presence. Uses an exact company page when a
+ * public source provides one; otherwise opens a LinkedIn company search for the
+ * company name so the link is always useful without guessing a slug or exposing
+ * any user-owned data.
+ */
+export function linkedinCompanyHref(company: PublicFeedCompany): string {
+  const candidates = [
+    ...(company.sources ?? []).map((source) => source.url),
+    company.logoUrl ?? ""
+  ];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate);
+      const host = url.hostname.replace(/^www\./, "").toLowerCase();
+      if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+        if (/^\/company\/[^/]+/i.test(url.pathname)) return url.toString();
+      }
+    } catch {
+      // Ignore malformed public source URLs.
+    }
+  }
+  return `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(company.name)}`;
+}
+
 export function relativeTime(value: string | null | undefined) {
   if (!value) return "";
   const date = new Date(value);

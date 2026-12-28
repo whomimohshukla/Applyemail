@@ -15242,7 +15242,19 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
   transform: none;
 }
 
-/* ── Mobile feed bottom bar ── */
+/* ── Mobile feed bottom bar + LinkedIn link ── */
+.feed-action-btn.is-linkedin {
+  border-color: #d5e8dd;
+  background: #f4fbf7;
+  color: #176849;
+}
+
+.feed-action-btn.is-linkedin:hover:not(:disabled) {
+  border-color: #a0e8c3;
+  background: #e3f8ec;
+  color: #0f4f36;
+}
+
 .feed-bottom-nav {
   display: none;
 }
@@ -15326,6 +15338,23 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 
   body:has(.feed-bottom-nav) .chat-launcher,
   body:has(.feed-bottom-nav) .chat-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .feed-post-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .feed-action-btn {
+    min-width: 0;
+    padding: 0 5px;
+    font-size: 10.5px;
+  }
+
+  .feed-action-btn.is-link > svg:last-child {
     display: none;
   }
 }
