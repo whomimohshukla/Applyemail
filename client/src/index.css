@@ -15051,90 +15051,124 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
   color: #0f4f36;
 }
 
-.feed-bottom-nav {
+.mobile-bottom-nav {
   display: none;
 }
 
-@media (max-width: 680px) {
-  .feed-bottom-nav {
+@keyframes mobile-dock-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mobile-dock-indicator {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 767px) {
+  .mobile-bottom-nav {
     position: fixed;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 70;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 80;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
-    border-top: 1px solid #e6dfd2;
-    background: rgba(251, 248, 242, 0.96);
-    backdrop-filter: blur(14px);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-    box-shadow: 0 -12px 30px -24px rgba(23, 21, 15, 0.55);
+    border: 1px solid rgba(23, 21, 15, 0.09);
+    border-radius: 24px;
+    background: rgba(255, 253, 250, 0.56);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    padding: 6px;
+    box-shadow:
+      0 18px 44px -28px rgba(23, 21, 15, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    animation: mobile-dock-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  .feed-bottom-item {
+  .mobile-bottom-item {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
     min-width: 0;
-    min-height: 52px;
+    min-height: 50px;
     border: 0;
-    border-radius: 14px;
+    border-radius: 17px;
     background: transparent;
-    color: #6b6457;
+    color: #17150f;
     font-size: 10px;
     font-weight: 650;
     line-height: 1.1;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 180ms ease, color 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .feed-bottom-icon {
+  .mobile-bottom-item:active {
+    transform: scale(0.93);
+  }
+
+  .mobile-bottom-icon {
     display: grid;
     place-items: center;
     width: 28px;
     height: 24px;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .feed-bottom-item.is-menu {
-    color: #144a33;
-    font-weight: 700;
-  }
-
-  .feed-bottom-item.is-menu .feed-bottom-icon {
-    width: 34px;
-    border-radius: 9px;
-    background: #e3f8ec;
+  .mobile-bottom-item.is-active {
+    background: rgba(38, 166, 101, 0.12);
     color: #176849;
   }
 
-  .feed-bottom-item.is-active {
-    color: #144a33;
+  .mobile-bottom-item.is-active .mobile-bottom-icon {
+    transform: translateY(-1px) scale(1.07);
   }
 
-  .feed-bottom-item.is-active .feed-bottom-icon {
-    color: #1e855b;
+  .mobile-bottom-item.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #26a665;
+    animation: mobile-dock-indicator 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  .feed-bottom-item:focus-visible {
+  .mobile-bottom-item.is-menu {
+    color: #176849;
+  }
+
+  .mobile-bottom-item:focus-visible {
     outline: 2px solid #26a665;
     outline-offset: -2px;
   }
 
-  /* Keep the floating quick controls above the bottom bar, not behind it. */
+  /* Leave room below page content for the floating dock on every page. */
+  body.has-workspace-shell {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  body.has-workspace-shell .chat-launcher {
+    right: 16px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+  }
+
+  /* Keep the feed's floating quick controls above the dock. */
   .feed-quick-nav {
     right: max(12px, env(safe-area-inset-right));
-    bottom: calc(78px + env(safe-area-inset-bottom));
+    bottom: calc(88px + env(safe-area-inset-bottom));
   }
 
   .feed-layout {
-    padding-bottom: calc(168px + env(safe-area-inset-bottom));
-  }
-
-  body:has(.feed-bottom-nav) .chat-launcher,
-  body:has(.feed-bottom-nav) .chat-panel {
-    display: none;
+    padding-bottom: calc(176px + env(safe-area-inset-bottom));
   }
 }
 
@@ -15156,15 +15190,26 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 }
 
 @media (max-width: 335px) {
-  .feed-bottom-item {
+  .mobile-bottom-item {
     font-size: 9px;
     letter-spacing: -0.01em;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .feed-bottom-nav {
+  .mobile-bottom-nav {
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    animation: none;
+  }
+
+  .mobile-bottom-item,
+  .mobile-bottom-icon {
+    transition: none;
+  }
+
+  .mobile-bottom-item.is-active::after {
+    animation: none;
   }
 }
 
@@ -15215,55 +15260,183 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
   backdrop-filter: blur(7px);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-glass-surface,
+  .sidebar-backdrop-bg,
+  .mobile-bottom-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ── Pro feed top bar, search and multi-colour cards ── */
+.feed-appbar {
+  background: rgba(251, 248, 242, 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+.feed-appbar::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #1e855b 0%, #e2ae36 34%, #f55b43 68%, #26a665 100%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.feed-tabs {
+  border-color: rgba(23, 21, 15, 0.08);
+  background: rgba(240, 235, 224, 0.8);
+}
+
+.feed-tab.is-active {
+  background: linear-gradient(135deg, #144a33 0%, #1e855b 100%);
+  box-shadow: 0 8px 18px -10px rgba(20, 74, 51, 0.85);
+}
+
+.feed-tab[data-tab="hiring"]:not(.is-active) svg { color: #1e855b; }
+.feed-tab[data-tab="funding"]:not(.is-active) svg { color: #c68c12; }
+.feed-tab[data-tab="new"]:not(.is-active) svg { color: #f55b43; }
+.feed-tab[data-tab="remote"]:not(.is-active) svg { color: #2b6655; }
+.feed-tab.is-active svg { color: #fffdfa; }
+
+.feed-search-input {
+  border-radius: 999px;
+  border-color: rgba(23, 21, 15, 0.11);
+  background: rgba(255, 253, 250, 0.94);
+  box-shadow: inset 0 1px 2px rgba(23, 21, 15, 0.04);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.feed-search-input:focus {
+  border-color: #26a665;
+  background: #fffdfa;
+  box-shadow: 0 0 0 3px rgba(38, 166, 101, 0.16);
+}
+
+.feed-refresh-btn {
+  border-radius: 999px;
+  background: rgba(255, 253, 250, 0.94);
+}
+
+.feed-post {
+  --feed-accent: #26a665;
+}
+
+.feed-post::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    380px 160px at 100% 0%,
+    color-mix(in srgb, var(--feed-accent) 12%, transparent),
+    transparent 72%
+  );
+}
+
+.feed-post-accent {
+  background: linear-gradient(
+    180deg,
+    var(--feed-accent) 0%,
+    color-mix(in srgb, var(--feed-accent) 38%, #ffffff) 100%
+  );
+}
+
 @media (max-width: 680px) {
-  /* Match the floating glass treatment of the sidebar on the mobile feed bar. */
-  .feed-bottom-nav {
-    left: 10px;
-    right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 22px;
-    background: linear-gradient(160deg, rgba(22, 89, 65, 0.88), rgba(11, 49, 36, 0.86));
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    backdrop-filter: blur(20px) saturate(150%);
-    box-shadow:
-      0 22px 50px -24px rgba(7, 34, 24, 0.72),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    color: #f7f5f0;
+  .feed-appbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
   }
 
-  .feed-bottom-item {
-    color: rgba(255, 255, 255, 0.72);
+  .feed-appbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    grid-template-areas: "left tools tools" "tabs tabs tabs";
+    column-gap: 8px;
+    row-gap: 8px;
+    padding: max(8px, env(safe-area-inset-top)) 12px 8px;
   }
 
-  .feed-bottom-item.is-menu,
-  .feed-bottom-item.is-active {
-    color: #fffdfa;
+  .feed-appbar-left {
+    grid-area: left;
+    order: 0;
+    flex: 0 0 auto;
   }
 
-  .feed-bottom-item.is-menu .feed-bottom-icon {
-    background: rgba(255, 255, 255, 0.16);
-    color: #fffdfa;
+  .feed-menu-btn {
+    display: none;
   }
 
-  .feed-bottom-item.is-active .feed-bottom-icon {
-    color: #8fe0b6;
+  .feed-brand-word {
+    font-size: 18px;
   }
 
-  .feed-quick-nav {
-    bottom: calc(86px + env(safe-area-inset-bottom));
+  .feed-appbar-tools {
+    grid-area: tools;
+    order: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0;
+    gap: 6px;
+  }
+
+  .feed-appbar-tools .feed-search {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  .feed-search-input {
+    height: 40px;
+    /* 16px avoids automatic zoom when focusing inputs on iOS. */
+    font-size: 16px;
+    padding: 0 34px 0 36px;
+  }
+
+  .feed-search-icon {
+    left: 13px;
+    color: #176849;
+  }
+
+  .feed-refresh-btn {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .feed-refresh-label {
+    display: none;
+  }
+
+  .feed-tabs {
+    grid-area: tabs;
+    order: 0;
+    flex: none;
+    min-height: 38px;
+  }
+
+  .feed-tab {
+    min-height: 30px;
   }
 
   .feed-layout {
-    padding-bottom: calc(176px + env(safe-area-inset-bottom));
+    padding-top: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-glass-surface,
-  .sidebar-backdrop-bg,
-  .feed-bottom-nav {
+  .feed-appbar {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .feed-post::before {
+    background: none;
   }
 }

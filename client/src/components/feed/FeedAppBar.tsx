@@ -86,6 +86,7 @@ export function FeedAppBar({
                 title={item.hint}
                 onClick={() => onTabChange(item.id)}
                 className={`feed-tab ${tab === item.id ? "is-active" : ""}`}
+                data-tab={item.id}
               >
                 <Glyph icon={Icon} size={13} strokeWidth={2.1} />
                 {item.label}

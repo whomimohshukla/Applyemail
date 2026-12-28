@@ -34,6 +34,7 @@ export const FEED_TABS: FeedTabMeta[] = [
 
 export const SIGNAL_STYLES: Record<PublicFeedSignal["type"], {
   label: string;
+  accent: string;
   pill: string;
   bar: string;
   box: string;
@@ -42,6 +43,7 @@ export const SIGNAL_STYLES: Record<PublicFeedSignal["type"], {
 }> = {
   HIRING: {
     label: "Hiring",
+    accent: "#1e855b",
     pill: "border-[#a0e8c3] bg-[#dff5e9] text-[#176849]",
     bar: "bg-[#1e855b]",
     box: "border-[#bfe8d1] bg-[#effaf3]",
@@ -50,6 +52,7 @@ export const SIGNAL_STYLES: Record<PublicFeedSignal["type"], {
   },
   SEED_FUNDING: {
     label: "Funding",
+    accent: "#d99b1f",
     pill: "border-[#efce7e] bg-[#fcefcc] text-[#7e6119]",
     bar: "bg-[#e2ae36]",
     box: "border-[#f0d9a0] bg-[#fff8e6]",
@@ -58,6 +61,7 @@ export const SIGNAL_STYLES: Record<PublicFeedSignal["type"], {
   },
   REMOTE: {
     label: "Remote",
+    accent: "#f55b43",
     pill: "border-[#f8a496] bg-[#fde0db] text-[#9e200f]",
     bar: "bg-[#f55b43]",
     box: "border-[#f8c4ba] bg-[#fff2ef]",
@@ -66,6 +70,7 @@ export const SIGNAL_STYLES: Record<PublicFeedSignal["type"], {
   },
   NEW_COMPANY: {
     label: "New",
+    accent: "#26a665",
     pill: "border-[#b1eecd] bg-[#e3f8ec] text-[#176849]",
     bar: "bg-[#26a665]",
     box: "border-[#c7eed9] bg-[#f1fbf5]",
@@ -74,6 +79,7 @@ export const SIGNAL_STYLES: Record<PublicFeedSignal["type"], {
   },
   EXPANSION: {
     label: "Expanding",
+    accent: "#615c50",
     pill: "border-[#d5ccbc] bg-[#f2ede2] text-[#4c463b]",
     bar: "bg-[#615c50]",
     box: "border-[#e2dbcf] bg-[#faf7f0]",

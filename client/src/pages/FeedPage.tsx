@@ -8,7 +8,6 @@ import { useFeedQuery } from "../hooks/useFeedQuery.js";
 import type { PublicFeedCompany } from "../lib/feed-api.js";
 import { DetailDrawer } from "../components/feed/DetailDrawer.js";
 import { FeedAppBar } from "../components/feed/FeedAppBar.js";
-import { FeedBottomNav } from "../components/feed/FeedBottomNav.js";
 import { FeedFilterBar } from "../components/feed/FeedFilterBar.js";
 import { FeedHero } from "../components/feed/FeedHero.js";
 import { FeedQuickNav } from "../components/feed/FeedQuickNav.js";
@@ -249,12 +248,6 @@ export function FeedPage({ navigate }: { navigate: (path: string) => void }) {
         loading={catalog.loading}
         lastRefreshedAt={catalog.lastRefreshedAt}
         onRefresh={() => void actions.refresh()}
-        hidden={Boolean(detailId)}
-      />
-
-      <FeedBottomNav
-        navigate={navigate}
-        onOpenMenu={() => shell?.openNavigation()}
         hidden={Boolean(detailId)}
       />
 

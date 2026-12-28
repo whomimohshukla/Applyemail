@@ -28,13 +28,7 @@ import {
 } from "./feed-utils.js";
 import { LinkedInIcon } from "./LinkedInIcon.js";
 
-const FALLBACK_BARS = [
-  "bg-[#1e855b]",
-  "bg-[#f55b43]",
-  "bg-[#e2ae36]",
-  "bg-[#26a665]",
-  "bg-[#2b6655]"
-];
+const FALLBACK_ACCENTS = ["#1e855b", "#f55b43", "#d99b1f", "#26a665", "#2b6655"];
 
 function hashName(name: string) {
   let hash = 0;
@@ -42,8 +36,8 @@ function hashName(name: string) {
   return Math.abs(hash);
 }
 
-function fallbackBar(name: string) {
-  return FALLBACK_BARS[hashName(name) % FALLBACK_BARS.length]!;
+function fallbackAccent(name: string) {
+  return FALLBACK_ACCENTS[hashName(name) % FALLBACK_ACCENTS.length]!;
 }
 
 export function VerifiedBadge({
@@ -87,7 +81,8 @@ export function CompanyPost({
   const style = primary ? SIGNAL_STYLES[primary.type] : null;
   const SignalIcon = style?.icon ?? Sparkles;
   const domain = hostOf(company.website);
-  const bar = style?.bar ?? fallbackBar(company.name);
+  const bar = style?.bar ?? "bg-[#2b6655]";
+  const accent = style?.accent ?? fallbackAccent(company.name);
   const newest = relativeTime(company.newestAt || company.lastVerifiedAt);
   const newestTitle = company.newestAt || company.lastVerifiedAt
     ? new Date(company.newestAt || company.lastVerifiedAt || "").toLocaleString()
@@ -99,7 +94,10 @@ export function CompanyPost({
   return (
     <article
       className="feed-post group"
-      style={{ "--feed-delay": `${Math.min(index, 8) * 45}ms` } as React.CSSProperties}
+      style={{
+        "--feed-delay": `${Math.min(index, 8) * 45}ms`,
+        "--feed-accent": accent
+      } as React.CSSProperties}
     >
       <span className={`feed-post-accent ${bar}`} aria-hidden="true" />
 

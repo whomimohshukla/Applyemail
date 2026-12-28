@@ -22,6 +22,7 @@ import {
   type LucideIcon
 } from "lucide-react";
 import { LogoMark, Wordmark } from "./Logo.js";
+import { MobileBottomNav } from "./MobileBottomNav.js";
 import { UserAvatar } from "./UserAvatar.js";
 import { FlowShowcase } from "./FlowShowcase.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
@@ -903,6 +904,12 @@ export function WorkspaceShell({
       <div className={feedFullscreen
         ? "workspace-content min-h-screen is-feed-fullscreen"
         : "workspace-content min-h-screen pt-16 lg:pt-0"}>{children}</div>
+
+      <MobileBottomNav
+        pathname={pathname}
+        navigate={go}
+        onOpenMenu={() => setMobileOpen(true)}
+      />
 
       {mobileOpen && createPortal(
         <div className={`sidebar-backdrop fixed inset-0 z-[90]${feedFullscreen ? "" : " lg:hidden"}`}>
