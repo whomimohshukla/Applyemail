@@ -1957,6 +1957,11 @@ select.field-input:disabled {
   body:has(.sidebar-backdrop) .chat-launcher,
   body:has(.sidebar-backdrop) .chat-panel { display: none; }
 
+  /* The fullscreen feed's app bar uses z-index 50. Give the mobile navigation
+     portal an explicit stacking context above it so feed tabs and controls
+     never paint over the drawer's own navigation items. */
+  .sidebar-backdrop { z-index: 90; }
+
   @media (max-width: 1023px) {
     .workspace-skip { top: 12px; }
   }
