@@ -30,6 +30,19 @@ function websiteHref(website?: string | null) {
   }
 }
 
+/**
+ * Serve remote company logos through wsrv.nl, a free image cache/resize
+ * service backed by Cloudflare's global CDN. It converts favicons and model
+ * logos to small WebP images cached at 300+ edge locations, avoiding slow
+ * third-party image hosts and repeated origin fetches.
+ */
+export function companyLogoCdnUrl(source: string): string {
+  if (source.startsWith("data:") || source.startsWith("blob:")) return source;
+  const normalized = source.startsWith("//") ? `https:${source}` : source;
+  if (!/^https?:\/\//i.test(normalized)) return normalized;
+  return `https://wsrv.nl/?url=${encodeURIComponent(normalized)}&w=128&h=128&fit=contain&output=webp&maxage=604800`;
+}
+
 // LinkedIn's own mark is not a company logo. When a lead only has a LinkedIn
 // URL (or a LinkedIn-hosted image), show the initials tile instead.
 function isLinkedInHost(host: string | null) {
@@ -40,8 +53,9 @@ function isLinkedInHost(host: string | null) {
 }
 
 /**
- * Real company logo with graceful fallbacks:
- * model-provided logo → Clearbit logo → Google favicon → initials tile.
+ * Real company logo with graceful fallbacks, all accelerated by the free
+ * Cloudflare-backed image CDN:
+ * model-provided logo → Google favicon → DuckDuckGo icon → initials tile.
  * Never renders a broken image.
  */
 export function CompanyLogo({
@@ -67,13 +81,11 @@ export function CompanyLogo({
 
   const candidates = useMemo(() => {
     const list: string[] = [];
-    if (logoUrl && !isLinkedInHost(hostOf(logoUrl))) list.push(logoUrl);
+    if (logoUrl && !isLinkedInHost(hostOf(logoUrl))) list.push(companyLogoCdnUrl(logoUrl));
     const domain = hostOf(website);
     if (domain && !isLinkedInHost(domain)) {
-      // Favicon is far more reliable than Clearbit (whose logo API is being
-      // retired), so try it first and keep Clearbit as a last resort.
-      list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
-      list.push(`https://logo.clearbit.com/${domain}?size=128`);
+      list.push(companyLogoCdnUrl(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`));
+      list.push(companyLogoCdnUrl(`https://icons.duckduckgo.com/ip3/${domain}.ico`));
     }
     return list;
   }, [logoUrl, website]);
@@ -111,6 +123,7 @@ export function CompanyLogo({
             loaded ? "opacity-100" : "opacity-0"
           }`}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={() => {
