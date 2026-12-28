@@ -12684,22 +12684,20 @@ body {
 .stream-writing {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid #cfe8da;
-  background:
-    radial-gradient(120% 100% at 0% 0%, rgba(134, 198, 161, 0.16), transparent 55%),
-    linear-gradient(180deg, #fbfdfb 0%, #f4faf6 100%);
+  border-radius: 16px;
+  border: 1px solid #e1e6e4;
+  background: #ffffff;
   padding: 1.1rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 18px 40px -34px rgba(23, 99, 71, 0.45);
+  box-shadow: 0 18px 44px -34px rgba(15, 23, 20, 0.35);
 }
 
 .stream-scribble {
   display: block;
   height: 0.5rem;
   border-radius: 999px;
-  background: linear-gradient(90deg, #e4f1e9 0%, #cfe8da 45%, #e9f5ee 100%);
+  background: linear-gradient(90deg, #ecefed 0%, #f6f8f7 45%, #ecefed 90%);
   background-size: 200% 100%;
-  animation: stream-scribble-pulse 1.5s ease-in-out infinite;
+  animation: stream-scribble-pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes stream-scribble-pulse {
@@ -15240,6 +15238,48 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 
 .workspace-ui .settings-feed-switch:not(:disabled):hover {
   transform: none;
+}
+
+/* AI compose-window drafting state */
+.compose-draft-dot {
+  animation: compose-draft-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes compose-draft-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.compose-draft-ring {
+  animation: compose-draft-spin 0.9s linear infinite;
+}
+
+@keyframes compose-draft-spin {
+  to { transform: rotate(360deg); }
+}
+
+.compose-draft-skeleton {
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ecefed 0%, #f6f8f7 45%, #ecefed 90%);
+  background-size: 220% 100%;
+  animation: compose-draft-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes compose-draft-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -80% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compose-draft-dot,
+  .compose-draft-ring,
+  .compose-draft-skeleton {
+    animation: none;
+  }
+  .compose-draft-skeleton {
+    background: #ecefed;
+  }
 }
 
 /* ── Mobile feed bottom bar + LinkedIn link ── */

@@ -1294,7 +1294,16 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
           "Writing a personal note",
           "Checking the details"
         ]}
-        footnote="Nothing sends yet — you'll review every word before the email leaves."
+        footnote="Nothing sends until you review it."
+        compose={{
+          recipient: {
+            name: form?.personName || result?.contact.fullName,
+            email: form?.email || result?.contact.email
+          },
+          company: form?.companyName || result?.company.name,
+          roleLabel: form?.hiringRole || quickPersona.label,
+          resumeName: resume?.fileName
+        }}
       />
 
       <SendingOverlay
