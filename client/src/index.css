@@ -15241,3 +15241,104 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 .workspace-ui .settings-feed-switch:not(:disabled):hover {
   transform: none;
 }
+
+/* ── Mobile feed bottom bar ── */
+.feed-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .feed-bottom-nav {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 70;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    border-top: 1px solid #e6dfd2;
+    background: rgba(251, 248, 242, 0.96);
+    backdrop-filter: blur(14px);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 30px -24px rgba(23, 21, 15, 0.55);
+  }
+
+  .feed-bottom-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: #6b6457;
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1.1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .feed-bottom-icon {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 24px;
+  }
+
+  .feed-bottom-item.is-menu {
+    color: #144a33;
+    font-weight: 700;
+  }
+
+  .feed-bottom-item.is-menu .feed-bottom-icon {
+    width: 34px;
+    border-radius: 9px;
+    background: #e3f8ec;
+    color: #176849;
+  }
+
+  .feed-bottom-item.is-active {
+    color: #144a33;
+  }
+
+  .feed-bottom-item.is-active .feed-bottom-icon {
+    color: #1e855b;
+  }
+
+  .feed-bottom-item:focus-visible {
+    outline: 2px solid #26a665;
+    outline-offset: -2px;
+  }
+
+  /* Keep the floating quick controls above the bottom bar, not behind it. */
+  .feed-quick-nav {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  .feed-layout {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+  }
+
+  body:has(.feed-bottom-nav) .chat-launcher,
+  body:has(.feed-bottom-nav) .chat-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 335px) {
+  .feed-bottom-item {
+    font-size: 9px;
+    letter-spacing: -0.01em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-bottom-nav {
+    backdrop-filter: none;
+  }
+}
