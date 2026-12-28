@@ -11,6 +11,33 @@ import {
 } from "../lib/feed-api.js";
 import { abortableDelay } from "../components/feed/feed-utils.js";
 
+const REFRESH_POLL_INTERVAL_MS = 2500;
+const REFRESH_WAIT_LIMIT_MS = 5 * 60 * 1000;
+
+/**
+ * Poll a running refresh until it settles or the wait limit expires. Returns
+ * null when the caller aborted or the job is still running at the deadline.
+ */
+async function waitForFeedRefreshSettlement(
+  controller: AbortController
+): Promise<FeedRefreshStatus | null> {
+  const deadline = Date.now() + REFRESH_WAIT_LIMIT_MS;
+  while (!controller.signal.aborted && Date.now() < deadline) {
+    await abortableDelay(REFRESH_POLL_INTERVAL_MS, controller.signal);
+    if (controller.signal.aborted) return null;
+    try {
+      const status = await getFeedRefreshStatus(controller.signal);
+      if (!status.running && status.state !== "queued" && status.state !== "running") {
+        return status;
+      }
+    } catch (pollError) {
+      if (pollError instanceof DOMException && pollError.name === "AbortError") return null;
+      // Transient status errors: keep polling until the deadline.
+    }
+  }
+  return null;
+}
+
 /**
  * Save, verify and manual-refresh actions with their in-flight state. Kept
  * separate from list loading so components only receive the actions they use.
@@ -100,6 +127,70 @@ export function useFeedActions(options: {
     }
   }, [onVerified, verifiedIds, verifyingId]);
 
+  const applyRefreshOutcome = useCallback((finalStatus: FeedRefreshStatus | null) => {
+    if (finalStatus?.retryAfterSeconds && finalStatus.retryAfterSeconds > 0) {
+      startCooldown(finalStatus.retryAfterSeconds);
+    }
+    onFeedStale();
+    if (finalStatus?.state === "completed") {
+      const created = finalStatus.result?.createdCompanies ?? 0;
+      const published = finalStatus.result?.published ?? 0;
+      toast.success("Company Feed refreshed", {
+        description: published > 0 || created > 0
+          ? `${published} public update${published === 1 ? "" : "s"} across ${created} new compan${created === 1 ? "y" : "ies"}.`
+          : "Public sources checked. Stored companies are up to date."
+      });
+    } else if (finalStatus?.state === "failed") {
+      toast.error("Feed refresh failed", {
+        description: finalStatus.error ?? "Please try again shortly."
+      });
+    } else {
+      toast.info("Refresh is still running in the background", {
+        description: "Stored companies are shown for now. The feed reloads automatically when the refresh finishes, or open Feed again in a few minutes."
+      });
+    }
+  }, [onFeedStale, startCooldown]);
+
+  // Re-attach to a refresh that is already running when the feed opens (for
+  // example after a reload or returning later): keep the busy state accurate
+  // and automatically reload the stream as soon as it completes.
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    (async () => {
+      try {
+        const status = await getFeedRefreshStatus(controller.signal);
+        if (!active || controller.signal.aborted) return;
+        if (status.retryAfterSeconds > 0) startCooldown(status.retryAfterSeconds);
+        if (!status.running && status.state !== "queued" && status.state !== "running") return;
+        if (refreshInFlightRef.current) return;
+        refreshRunAbort.current = controller;
+        refreshInFlightRef.current = true;
+        setRefreshing(true);
+        const finalStatus = await waitForFeedRefreshSettlement(controller);
+        if (!active || controller.signal.aborted) return;
+        applyRefreshOutcome(finalStatus);
+      } catch (statusError) {
+        if (statusError instanceof DOMException && statusError.name === "AbortError") return;
+        // Best-effort: the manual refresh action still surfaces any error.
+      } finally {
+        if (active && refreshRunAbort.current === controller) {
+          refreshRunAbort.current = null;
+          refreshInFlightRef.current = false;
+          setRefreshing(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+      controller.abort();
+      if (refreshRunAbort.current === controller) {
+        refreshRunAbort.current = null;
+        refreshInFlightRef.current = false;
+      }
+    };
+  }, [applyRefreshOutcome, startCooldown]);
+
   const refresh = useCallback(async () => {
     if (refreshInFlightRef.current || refreshing || cooldownSeconds > 0) return;
     const controller = new AbortController();
@@ -128,45 +219,9 @@ export function useFeedActions(options: {
         });
       }
 
-      const deadline = Date.now() + 120_000;
-      let finalStatus: FeedRefreshStatus | null = null;
-      while (!controller.signal.aborted && Date.now() < deadline) {
-        await abortableDelay(2500, controller.signal);
-        if (controller.signal.aborted) return;
-        try {
-          const status = await getFeedRefreshStatus(controller.signal);
-          if (!status.running && status.state !== "queued" && status.state !== "running") {
-            finalStatus = status;
-            break;
-          }
-        } catch (pollError) {
-          if (pollError instanceof DOMException && pollError.name === "AbortError") return;
-          // Transient status errors: keep polling until the deadline.
-        }
-      }
+      const finalStatus = await waitForFeedRefreshSettlement(controller);
       if (controller.signal.aborted) return;
-
-      if (finalStatus?.retryAfterSeconds && finalStatus.retryAfterSeconds > 0) {
-        startCooldown(finalStatus.retryAfterSeconds);
-      }
-      onFeedStale();
-      if (finalStatus?.state === "completed") {
-        const created = finalStatus.result?.createdCompanies ?? 0;
-        const published = finalStatus.result?.published ?? 0;
-        toast.success("Company Feed refreshed", {
-          description: published > 0 || created > 0
-            ? `${published} public update${published === 1 ? "" : "s"} across ${created} new compan${created === 1 ? "y" : "ies"}.`
-            : "Public sources checked. Stored companies are up to date."
-        });
-      } else if (finalStatus?.state === "failed") {
-        toast.error("Feed refresh failed", {
-          description: finalStatus.error ?? "Please try again shortly."
-        });
-      } else {
-        toast.info("Refresh is still running", {
-          description: "Stored companies are shown for now — refresh again in a minute to see new results."
-        });
-      }
+      applyRefreshOutcome(finalStatus);
     } catch (refreshError) {
       if (refreshError instanceof DOMException && refreshError.name === "AbortError") return;
       toast.error(refreshError instanceof Error ? refreshError.message : "Could not start a feed refresh.");
@@ -175,7 +230,7 @@ export function useFeedActions(options: {
       refreshInFlightRef.current = false;
       setRefreshing(false);
     }
-  }, [cooldownSeconds, onFeedStale, refreshing, startCooldown]);
+  }, [applyRefreshOutcome, cooldownSeconds, onFeedStale, refreshing, startCooldown]);
 
   return {
     savedIds,
