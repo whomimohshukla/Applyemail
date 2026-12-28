@@ -12995,7 +12995,7 @@ body {
   width: 100%;
   max-width: 1168px;
   margin: 0 auto;
-  padding: 20px 20px 64px;
+  padding: 20px 20px 100px;
 }
 
 .feed-stream {
@@ -14657,6 +14657,117 @@ body {
   background: #9c9384;
 }
 
+/* ── Floating quick navigation: refresh + bottom/top jumps ── */
+.feed-quick-nav {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid #ddd5c7;
+  border-radius: 999px;
+  background: #fffdfa;
+  box-shadow:
+    0 22px 46px -20px rgba(23, 21, 15, 0.42),
+    0 4px 12px -6px rgba(23, 21, 15, 0.18);
+}
+
+@keyframes feed-quick-nav-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feed-quick-nav {
+    animation: feed-quick-nav-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+.feed-quick-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 88px;
+  height: 44px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: #144a33;
+  color: #fffdfa;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.feed-quick-refresh:hover:not(:disabled) {
+  background: #1e855b;
+}
+
+.feed-quick-refresh:disabled {
+  cursor: default;
+}
+
+.feed-quick-refresh.is-refreshing {
+  background: #176849;
+}
+
+.feed-quick-refresh.is-cooldown {
+  background: #f0ebe0;
+  color: #6b6457;
+}
+
+.feed-quick-refresh:focus-visible,
+.feed-quick-icon:focus-visible {
+  outline: 2px solid #26a665;
+  outline-offset: 2px;
+}
+
+.feed-quick-divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 3px;
+  background: #e4ddd0;
+}
+
+.feed-quick-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #2b2820;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.feed-quick-icon:hover:not(:disabled) {
+  background: #eef7f1;
+  color: #176849;
+}
+
+.feed-quick-icon:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.feed-quick-icon.is-top {
+  background: #f7f2e9;
+  color: #144a33;
+}
+
+.feed-quick-icon.is-top:hover:not(:disabled) {
+  background: #e3f4eb;
+  color: #176849;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html:has(.feed-page) {
     scroll-behavior: smooth;
@@ -14785,7 +14896,7 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
   }
 
   .feed-layout {
-    padding: 14px 12px 56px;
+    padding: 14px 12px 118px;
   }
 
   .feed-stream {
@@ -14924,7 +15035,17 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
   .feed-layout {
     padding-left: max(12px, env(safe-area-inset-left));
     padding-right: max(12px, env(safe-area-inset-right));
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: calc(118px + env(safe-area-inset-bottom));
+  }
+
+  .feed-quick-nav {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .feed-quick-refresh {
+    min-width: 0;
+    padding: 0 13px;
   }
 
   .feed-type-chip {
