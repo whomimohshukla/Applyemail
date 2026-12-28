@@ -555,6 +555,11 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
   }
 
   const formWhatsappUrl = form ? whatsappUrl(form.phone) : null;
+  const recipientName = form?.personName || result?.contact.fullName || "";
+  const recipientEmail = form?.email || result?.contact.email || "";
+  const recipientLabel = recipientName && recipientEmail
+    ? `${recipientName} <${recipientEmail}>`
+    : recipientName || recipientEmail;
 
   return (
     <main className="workspace-ui app-aurora min-h-screen pb-28 text-neutral-900">
@@ -1264,6 +1269,7 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
       <SendingOverlay
         open={analyzing}
         eyebrow="READING POST"
+        statusLabel="Reading"
         icon={Sparkles}
         title="Reading the post"
         subtitle="Pulling out the person, company and email from the text — this can take a moment."
@@ -1308,8 +1314,15 @@ export function QuickSendPage({ navigate }: { navigate: (path: string, state?: u
 
       <SendingOverlay
         open={sending}
+        eyebrow="SENDING"
+        statusLabel="Sending"
         title="Sending your email"
-        subtitle={`To ${form?.personName || result?.contact.fullName || "your contact"} at ${form?.email || result?.contact.email || "the selected address"}`}
+        subtitle={form?.companyName ? `Draft for ${form.companyName}` : undefined}
+        rows={[
+          ...(recipientLabel ? [{ label: "To", value: recipientLabel }] : []),
+          ...(draft?.subject ? [{ label: "Subject", value: draft.subject }] : [])
+        ]}
+        attachmentName={resume?.fileName ?? null}
         footnote="Sending from your Gmail with your resume attached. Keep this tab open."
       />
 

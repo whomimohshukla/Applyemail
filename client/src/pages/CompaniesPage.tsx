@@ -3653,6 +3653,7 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
       <SendingOverlay
         open={findingAutoLookup}
         eyebrow={drafting ? "WRITING DRAFT" : "FINDING EMAIL"}
+        statusLabel={drafting ? "Writing" : "Searching"}
         icon={Search}
         title={
           drafting && findingContact
@@ -3713,12 +3714,22 @@ export function CompaniesPage({ navigate }: { navigate: (path: string) => void }
 
       <SendingOverlay
         open={sending}
+        eyebrow="SENDING"
+        statusLabel="Sending"
         title={selectedSendEmails.length > 1 ? `Sending to all ${selectedSendEmails.length} emails` : "Sending your email"}
         subtitle={
           selectedSendEmails.length > 1
             ? `${selectedSendEmails.length} addresses for ${selectedContact?.fullName ?? "your contact"} — each gets its own copy and follow-up`
             : `To ${selectedContact?.fullName ?? "your contact"} at ${selectedContact?.email ?? "the selected address"}`
         }
+        rows={
+          selectedSendEmails.length > 1
+            ? [{ label: "To", value: `${selectedSendEmails.length} recipients · ${selectedContact?.fullName ?? "your contact"}` }]
+            : selectedContact?.email
+              ? [{ label: "To", value: `${selectedContact.fullName} <${selectedContact.email}>` }]
+              : undefined
+        }
+        attachmentName={detail?.resumeFileName ?? null}
         steps={[
           "Preparing your message",
           "Attaching your resume",

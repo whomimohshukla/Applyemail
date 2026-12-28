@@ -941,6 +941,8 @@ export default function CampaignDetailPage({
 
       <SendingOverlay
         open={startBusy}
+        eyebrow="CAMPAIGN"
+        statusLabel="Starting"
         title="Starting your campaign"
         subtitle={`Scheduling ${recipients.length} ${recipients.length === 1 ? 'email' : 'emails'} from your Gmail`}
         steps={[

@@ -935,6 +935,7 @@ export function LeadFinderPage({ navigate }: { navigate: Navigate }) {
       <SendingOverlay
         open={discovering}
         eyebrow="LEAD FINDER"
+        statusLabel="Searching"
         icon={Telescope}
         title="Finding your best contact"
         subtitle={
@@ -954,6 +955,7 @@ export function LeadFinderPage({ navigate }: { navigate: Navigate }) {
       <SendingOverlay
         open={saving}
         eyebrow="SAVING CONTACTS"
+        statusLabel="Saving"
         icon={UserPlus}
         title={savingTitle}
         subtitle={
