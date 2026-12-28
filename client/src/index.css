@@ -15167,3 +15167,103 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
     backdrop-filter: none;
   }
 }
+
+/* ── Consistent floating glass sidebar (desktop + mobile drawer) ── */
+.sidebar-glass-surface {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(22, 89, 65, 0.88) 0%, rgba(11, 49, 36, 0.86) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow:
+    0 30px 70px -28px rgba(7, 34, 24, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+@media (min-width: 1024px) {
+  .app-sidebar.sidebar-glass-surface {
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: calc(var(--sidebar-width, 280px) - 24px);
+    height: auto;
+  }
+
+  .sidebar-resizer {
+    top: 18px;
+    right: 2px;
+    bottom: 18px;
+    border-radius: 999px;
+  }
+
+  .sidebar-resizer:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.sidebar-drawer.sidebar-glass-surface {
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  width: min(320px, calc(100vw - 24px));
+  height: auto;
+}
+
+.sidebar-backdrop-bg {
+  background: rgba(8, 38, 27, 0.52);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+
+@media (max-width: 680px) {
+  /* Match the floating glass treatment of the sidebar on the mobile feed bar. */
+  .feed-bottom-nav {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(22, 89, 65, 0.88), rgba(11, 49, 36, 0.86));
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+    box-shadow:
+      0 22px 50px -24px rgba(7, 34, 24, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    color: #f7f5f0;
+  }
+
+  .feed-bottom-item {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .feed-bottom-item.is-menu,
+  .feed-bottom-item.is-active {
+    color: #fffdfa;
+  }
+
+  .feed-bottom-item.is-menu .feed-bottom-icon {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fffdfa;
+  }
+
+  .feed-bottom-item.is-active .feed-bottom-icon {
+    color: #8fe0b6;
+  }
+
+  .feed-quick-nav {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  .feed-layout {
+    padding-bottom: calc(176px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-glass-surface,
+  .sidebar-backdrop-bg,
+  .feed-bottom-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

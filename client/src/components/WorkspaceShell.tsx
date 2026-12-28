@@ -770,7 +770,7 @@ export function WorkspaceShell({
       <a href="#main-content" className="skip-link workspace-skip">Skip to content</a>
 
       {!feedFullscreen && (
-      <aside className="app-sidebar hidden lg:flex" style={{ width: sidebarWidth }} aria-label="Workspace sidebar">
+      <aside className="app-sidebar sidebar-glass-surface hidden lg:flex" aria-label="Workspace sidebar">
         <SidebarContent {...shared} />
         <button
           type="button"
@@ -927,7 +927,7 @@ export function WorkspaceShell({
               const endX = event.changedTouches[0]?.clientX;
               if (startX !== null && endX !== undefined && startX - endX > 64) setMobileOpen(false);
             }}
-            className="sidebar-drawer absolute inset-y-0 left-0 flex w-[min(320px,86vw)] flex-col bg-[#0e412f] text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]"
+            className="sidebar-drawer sidebar-glass-surface absolute left-0 flex w-[min(320px,86vw)] flex-col text-white"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
               <BrandLockup small onClick={() => { setMobileOpen(false); go("/feed"); }} />
