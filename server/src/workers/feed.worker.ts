@@ -24,6 +24,7 @@ const ACTIVE_KEY = "applyemail:feed:refresh:active";
 const COOLDOWN_KEY = "applyemail:feed:refresh:cooldown";
 const STATUS_KEY = "applyemail:feed:refresh:status";
 const ACTIVE_TTL_SECONDS = 15 * 60;
+const ACTIVE_HEARTBEAT_MS = 60 * 1000;
 const STATUS_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export type FeedRefreshState = "idle" | "queued" | "running" | "completed" | "failed";
@@ -176,6 +177,25 @@ async function releaseKey(key: string, token: string): Promise<void> {
     );
   } catch {
     // The TTL cleans up abandoned locks.
+  }
+}
+
+async function renewKey(key: string, token: string, ttlSeconds: number): Promise<boolean> {
+  try {
+    const renewed = await withTimeout(
+      cacheRedis.eval(
+        "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('expire', KEYS[1], ARGV[2]) else return 0 end",
+        1,
+        key,
+        token,
+        String(ttlSeconds)
+      ),
+      800,
+      "feed refresh lock renew"
+    );
+    return renewed === 1;
+  } catch {
+    return false;
   }
 }
 
@@ -342,6 +362,17 @@ function getWorker() {
           result: null
         });
 
+        // A real refresh can take longer than the lock TTL when upstream
+        // sources or the database are slow. Keep the lock alive while this
+        // job is running so status never falsely reports it as interrupted
+        // and another request cannot start a parallel refresh.
+        const heartbeat = token
+          ? setInterval(() => {
+            void renewKey(ACTIVE_KEY, token, ACTIVE_TTL_SECONDS);
+          }, ACTIVE_HEARTBEAT_MS)
+          : null;
+        heartbeat?.unref?.();
+
         try {
           const result = await runFeedRefresh({ trigger });
           await writeStoredStatus({
@@ -381,6 +412,7 @@ function getWorker() {
           });
           throw error;
         } finally {
+          if (heartbeat) clearInterval(heartbeat);
           if (token) await releaseKey(ACTIVE_KEY, token);
           else await clearKey(ACTIVE_KEY);
         }
