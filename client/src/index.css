@@ -12647,7 +12647,7 @@ body {
 
 .feed-search {
   position: relative;
-  width: 220px;
+  width: 280px;
   min-width: 150px;
 }
 
@@ -15304,17 +15304,27 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 .feed-tab.is-active svg { color: #fffdfa; }
 
 .feed-search-input {
+  height: 42px;
   border-radius: 999px;
-  border-color: rgba(23, 21, 15, 0.11);
-  background: rgba(255, 253, 250, 0.94);
+  border-color: rgba(23, 21, 15, 0.1);
+  background: rgba(255, 253, 250, 0.96);
+  color: #17150f;
   box-shadow: inset 0 1px 2px rgba(23, 21, 15, 0.04);
   transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.feed-search-input::placeholder {
+  color: #8a8171;
 }
 
 .feed-search-input:focus {
   border-color: #26a665;
   background: #fffdfa;
   box-shadow: 0 0 0 3px rgba(38, 166, 101, 0.16);
+}
+
+.feed-search-icon {
+  color: #176849;
 }
 
 .feed-refresh-btn {
@@ -15355,9 +15365,9 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 
   .feed-appbar-inner {
     display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
-    grid-template-areas: "left tools tools" "tabs tabs tabs";
-    column-gap: 8px;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas: "left tools" "tabs tabs";
+    column-gap: 10px;
     row-gap: 8px;
     padding: max(8px, env(safe-area-inset-top)) 12px 8px;
   }
@@ -15392,26 +15402,15 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
   }
 
   .feed-search-input {
-    height: 40px;
+    height: 42px;
     /* 16px avoids automatic zoom when focusing inputs on iOS. */
     font-size: 16px;
-    padding: 0 34px 0 36px;
+    padding: 0 34px 0 38px;
   }
 
   .feed-search-icon {
-    left: 13px;
+    left: 14px;
     color: #176849;
-  }
-
-  .feed-refresh-btn {
-    width: 40px;
-    min-width: 40px;
-    height: 40px;
-    padding: 0;
-  }
-
-  .feed-refresh-label {
-    display: none;
   }
 
   .feed-tabs {
@@ -15427,6 +15426,13 @@ html:has(.feed-page)::-webkit-scrollbar-thumb:hover {
 
   .feed-layout {
     padding-top: 12px;
+  }
+}
+
+@media (max-width: 375px) {
+  /* Give the search pill the room it needs on small phones. */
+  .feed-brand-word {
+    display: none;
   }
 }
 

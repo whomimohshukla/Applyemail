@@ -108,10 +108,7 @@ export function FeedPage({ navigate }: { navigate: (path: string) => void }) {
         onSearchInputChange={queryState.setSearchInput}
         onClearSearch={queryState.clearSearch}
         refreshing={actions.refreshing}
-        cooldownSeconds={actions.cooldownSeconds}
         loading={catalog.loading}
-        onRefresh={() => void actions.refresh()}
-        lastRefreshedAt={catalog.lastRefreshedAt}
       />
 
       <div className="feed-layout">
